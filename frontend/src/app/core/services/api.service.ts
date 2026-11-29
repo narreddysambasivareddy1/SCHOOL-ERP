@@ -199,8 +199,10 @@ export class ApiService {
     return this.http.post<any>(`${this.base}/schools/${schoolId}/enquiries/${id}/notes`, { note, action });
   }
 
-  getRegistrationSummary(schoolId: string) {
-    return this.http.get<any>(`${this.base}/schools/${schoolId}/registrations/summary`);
+  getRegistrationSummary(schoolId: string, academicYearId?: string) {
+    let params = new HttpParams();
+    if (academicYearId) params = params.set('academicYearId', academicYearId);
+    return this.http.get<any>(`${this.base}/schools/${schoolId}/registrations/summary`, { params });
   }
   getRegistrations(schoolId: string, filters: Record<string, string | number | undefined> = {}) {
     let params = new HttpParams();
@@ -226,6 +228,9 @@ export class ApiService {
   }
   registrationAcknowledgement(schoolId: string, id: string) {
     return this.http.get(`${this.base}/schools/${schoolId}/registrations/${id}/acknowledgement`, { responseType: 'text' });
+  }
+  registrationReceipt(schoolId: string, id: string) {
+    return this.http.get(`${this.base}/schools/${schoolId}/registrations/${id}/receipt`, { responseType: 'text' });
   }
   rejectRegistrationDocument(schoolId: string, documentId: string, reason: string) {
     return this.http.post<any>(`${this.base}/schools/${schoolId}/registrations/documents/${documentId}/reject`, { reason });

@@ -1,5 +1,8 @@
+using System.Reflection;
 using FluentAssertions;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
+using SchoolERP.API.Controllers;
 using SchoolERP.Application.DTOs;
 using SchoolERP.Domain.Entities;
 using SchoolERP.Domain.Enums;
@@ -112,6 +115,128 @@ public class RegistrationServiceTests
         saved.VerifiedAt.Should().NotBeNull();
         saved.ReviewNote.Should().Be("Photo is unreadable");
         (await db.AuditEvents.AnyAsync(a => a.Action == "RegistrationDocumentRejected")).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Fee_IsPostedToTheLedger_AndRemainsAfterCancellation()
+    {
+        var (db, school, tenant, year, cls, section) = await Seed();
+        var svc = new RegistrationService(db, new AuditService(db));
+        var created = await svc.CreateAsync(school, tenant, Request(year, cls, section, "Leela", "9000002222", 800), "cashier", CancellationToken.None);
+        var id = IdOf(created);
+
+        await svc.PayFeeAsync(school, tenant, id, new PayRegistrationFeeRequest(800, "UPI"), "cashier", CancellationToken.None);
+        var payment = await db.Payments.SingleAsync();
+        payment.Amount.Should().Be(800m);
+        payment.Method.Should().Be("UPI");
+        payment.ReceiptNumber.Should().StartWith("RFE-");
+        payment.Status.Should().Be(PaymentStatus.Successful);
+        payment.StudentId.Should().BeNull();
+        payment.CreatedBy.Should().Be("cashier");
+
+        await svc.CancelAsync(school, tenant, id, "officer", CancellationToken.None);
+        (await db.Payments.CountAsync()).Should().Be(1);
+        (await db.StudentRegistrations.SingleAsync()).FeeReceiptNumber.Should().Be(payment.ReceiptNumber);
+        (await db.AuditEvents.AnyAsync(a => a.Action == "RegistrationCancelled")).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Confirm_RequiresVerifiedDocuments_AndDoesNotCreateASecondStudentOrPayment()
+    {
+        var (db, school, tenant, year, cls, section) = await Seed();
+        var svc = new RegistrationService(db, new AuditService(db));
+        var created = await svc.CreateAsync(school, tenant, Request(year, cls, section, "Kabir", "9000003333", 1200), "officer", CancellationToken.None);
+        var id = IdOf(created);
+        await svc.PayFeeAsync(school, tenant, id, new PayRegistrationFeeRequest(1200, "Cash"), "officer", CancellationToken.None);
+
+        var blocked = () => svc.ConfirmAsync(school, tenant, id, "officer", CancellationToken.None);
+        await blocked.Should().ThrowAsync<InvalidOperationException>().WithMessage("*Photo (Missing)*Identity (Missing)*TransferCertificate (Missing)*");
+        (await db.Students.CountAsync()).Should().Be(0);
+
+        foreach (var kind in new[] { StudentDocumentKind.Photo, StudentDocumentKind.Identity, StudentDocumentKind.TransferCertificate })
+            db.StudentDocuments.Add(new StudentDocument { TenantId = tenant, SchoolId = school, RegistrationId = id, Kind = kind, FileName = kind + ".pdf" });
+        await db.SaveChangesAsync();
+        var pending = () => svc.ConfirmAsync(school, tenant, id, "officer", CancellationToken.None);
+        await pending.Should().ThrowAsync<InvalidOperationException>().WithMessage("*Pending*");
+
+        foreach (var doc in await db.StudentDocuments.Where(d => d.RegistrationId == id).ToListAsync())
+            await svc.VerifyDocumentAsync(school, tenant, doc.Id, "officer", CancellationToken.None);
+
+        var confirmed = await svc.ConfirmAsync(school, tenant, id, "officer", CancellationToken.None);
+        var studentId = (Guid)confirmed.GetType().GetProperty("studentId")!.GetValue(confirmed)!;
+        var again = await svc.ConfirmAsync(school, tenant, id, "officer", CancellationToken.None);
+        ((Guid)again.GetType().GetProperty("studentId")!.GetValue(again)!).Should().Be(studentId);
+        (await db.Students.CountAsync()).Should().Be(1);
+        (await db.Payments.CountAsync()).Should().Be(1);
+        (await db.Payments.SingleAsync()).StudentId.Should().Be(studentId);
+        (await db.StudentGuardians.CountAsync()).Should().Be(1);
+        (await db.StudentEnrollments.CountAsync()).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Summary_List_AndEdit_StayInsideTheSchoolYear()
+    {
+        var (db, school, tenant, year, cls, section) = await Seed();
+        var otherYear = Guid.NewGuid();
+        db.AcademicYears.Add(new AcademicYear { Id = otherYear, TenantId = tenant, SchoolId = school, Name = "2027-28", StartDate = new DateOnly(2027, 6, 1), EndDate = new DateOnly(2028, 3, 31) });
+        await db.SaveChangesAsync();
+        var svc = new RegistrationService(db, new AuditService(db));
+        await svc.CreateAsync(school, tenant, Request(year, cls, section, "Asha", "9000004444", 100), "admin", CancellationToken.None);
+        var second = await svc.CreateAsync(school, tenant, Request(year, cls, section, "Dev", "9000005555", 100), "admin", CancellationToken.None);
+        await svc.CreateAsync(school, tenant, Request(otherYear, cls, section, "Other", "9000006666", 100), "admin", CancellationToken.None);
+
+        var summary = await svc.SummaryAsync(school, tenant, year, CancellationToken.None);
+        summary.GetType().GetProperty("total")!.GetValue(summary).Should().Be(2);
+        ((System.Collections.IEnumerable)summary.GetType().GetProperty("funnel")!.GetValue(summary)!).Cast<object>().Should().NotBeEmpty();
+        ((System.Collections.IEnumerable)summary.GetType().GetProperty("trend")!.GetValue(summary)!).Cast<object>().Should().HaveCount(14);
+
+        var page = await svc.ListAsync(school, tenant, "Dev", year, cls, null, null, "unpaid", null, "Registered", "name", false, 1, 1, CancellationToken.None);
+        page.GetType().GetProperty("total")!.GetValue(page).Should().Be(1);
+        var broad = await svc.ListAsync(school, tenant, null, year, null, null, null, null, null, null, "created", true, 1, 1, CancellationToken.None);
+        broad.GetType().GetProperty("total")!.GetValue(broad).Should().Be(2);
+
+        var id = IdOf(second);
+        await svc.UpdateAsync(school, tenant, id, Request(year, cls, section, "Deven", "9000005555", 100), "admin", CancellationToken.None);
+        var detail = await svc.GetAsync(school, tenant, id, CancellationToken.None);
+        detail.GetType().GetProperty("FirstName")!.GetValue(detail).Should().Be("Deven");
+        ((System.Collections.IEnumerable)detail.GetType().GetProperty("documentBlockers")!.GetValue(detail)!).Cast<object>().Should().HaveCount(3);
+    }
+
+    [Fact]
+    public void AdmissionActions_AreLimitedToAdmissionAuthority()
+    {
+        RolesOf(nameof(RegistrationsController.Confirm)).Should().Be("SchoolAdmin,PlatformSuperAdmin,AdmissionOfficer");
+        RolesOf(nameof(RegistrationsController.Cancel)).Should().Be("SchoolAdmin,PlatformSuperAdmin,AdmissionOfficer");
+        RolesOf(nameof(RegistrationsController.Verify)).Should().Be("SchoolAdmin,PlatformSuperAdmin,AdmissionOfficer");
+        RolesOf(nameof(RegistrationsController.RejectDocument)).Should().Be("SchoolAdmin,PlatformSuperAdmin,AdmissionOfficer");
+        var desk = typeof(RegistrationsController).GetCustomAttribute<AuthorizeAttribute>()!.Roles;
+        desk.Should().Contain("FrontOffice");
+        desk.Should().NotContain("Teacher");
+    }
+
+    private static string? RolesOf(string method) =>
+        typeof(RegistrationsController).GetMethod(method)!.GetCustomAttribute<AuthorizeAttribute>()!.Roles;
+
+    private static Guid IdOf(object created) => (Guid)created.GetType().GetProperty("Id")!.GetValue(created)!;
+
+    private static CreateRegistrationRequest Request(Guid year, Guid cls, Guid section, string first, string phone, decimal fee) =>
+        new(year, first, "Rao", new DateOnly(2016, 1, 2), "Female", cls, section, "Meera Rao", phone, null, "Mother", fee);
+
+    private static async Task<(AppDbContext Db, Guid School, Guid Tenant, Guid Year, Guid Class, Guid Section)> Seed()
+    {
+        var db = NewDb();
+        var tenant = Guid.NewGuid();
+        var school = Guid.NewGuid();
+        var year = Guid.NewGuid();
+        var cls = Guid.NewGuid();
+        var section = Guid.NewGuid();
+        db.Tenants.Add(new Tenant { Id = tenant, Name = "T", Slug = "t" + tenant.ToString("N")[..6] });
+        db.Schools.Add(new School { Id = school, TenantId = tenant, Name = "S" });
+        db.AcademicYears.Add(new AcademicYear { Id = year, TenantId = tenant, SchoolId = school, Name = "2026-27", StartDate = new DateOnly(2026, 6, 1), EndDate = new DateOnly(2027, 3, 31) });
+        db.Classes.Add(new Class { Id = cls, TenantId = tenant, SchoolId = school, Name = "Grade 1" });
+        db.Sections.Add(new Section { Id = section, TenantId = tenant, ClassId = cls, Name = "A", Capacity = 30 });
+        await db.SaveChangesAsync();
+        return (db, school, tenant, year, cls, section);
     }
 
     private static AppDbContext NewDb()

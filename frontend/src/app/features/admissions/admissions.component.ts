@@ -93,7 +93,7 @@ export class AdmissionsComponent implements OnInit {
 
   ngOnInit() {
     if (!this.ctx.schoolId) { this.loading.set(false); return; }
-    this.api.getRegistrationSummary(this.ctx.schoolId).subscribe({
+    this.api.getRegistrationSummary(this.ctx.schoolId, this.ctx.academicYearId || undefined).subscribe({
       next: data => this.summary.set(data ?? {}),
       error: () => this.error.set('Could not load the admissions summary.')
     });

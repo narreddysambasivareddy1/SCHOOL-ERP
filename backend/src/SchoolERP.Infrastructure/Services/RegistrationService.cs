@@ -1,3 +1,4 @@
+using System.Data;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -12,26 +13,50 @@ namespace SchoolERP.Infrastructure.Services;
 
 public class RegistrationService(AppDbContext db, IAuditService audit)
 {
-    public async Task<object> SummaryAsync(Guid schoolId, Guid tenantId, CancellationToken ct)
+    public async Task<object> SummaryAsync(Guid schoolId, Guid tenantId, Guid? academicYearId, CancellationToken ct)
     {
         var query = db.StudentRegistrations.Where(r => r.SchoolId == schoolId && r.TenantId == tenantId);
+        if (academicYearId is Guid yearId) query = query.Where(r => r.AcademicYearId == yearId);
         var today = DateTime.UtcNow.Date;
         var total = await query.CountAsync(ct);
         var confirmed = await query.CountAsync(r => r.Status == RegistrationStatus.Confirmed, ct);
         var rejected = await query.CountAsync(r => r.Status == RegistrationStatus.Rejected, ct);
+        var registered = await query.CountAsync(r => r.Status == RegistrationStatus.Registered, ct);
+        var feeCollected = await query.CountAsync(r => r.FeePaid, ct);
         var pendingDocuments = await query.CountAsync(r => r.Status != RegistrationStatus.Rejected && r.Status != RegistrationStatus.Confirmed
             && (!db.StudentDocuments.Any(d => d.RegistrationId == r.Id && d.TenantId == tenantId)
                 || db.StudentDocuments.Any(d => d.RegistrationId == r.Id && d.TenantId == tenantId && !d.Verified)), ct);
+        var feePending = await query.CountAsync(r => !r.FeePaid && r.Status != RegistrationStatus.Rejected && r.Status != RegistrationStatus.Confirmed, ct);
+        var statusRows = await query.GroupBy(r => r.Status).Select(g => new { status = g.Key, count = g.Count() }).ToListAsync(ct);
+        var trendStart = today.AddDays(-13);
+        var recent = await query.Where(r => r.CreatedAt >= trendStart).Select(r => r.CreatedAt).ToListAsync(ct);
+        var trend = Enumerable.Range(0, 14).Select(offset =>
+        {
+            var day = trendStart.AddDays(offset);
+            return new { date = day.ToString("yyyy-MM-dd"), count = recent.Count(created => created.Date == day) };
+        }).ToArray();
         return new
         {
             total,
+            academicYearId,
             newToday = await query.CountAsync(r => r.CreatedAt >= today, ct),
             pendingDocuments,
-            feePending = await query.CountAsync(r => !r.FeePaid && r.Status != RegistrationStatus.Rejected && r.Status != RegistrationStatus.Confirmed, ct),
+            feePending,
             confirmed,
             rejected,
             conversionPercent = total == 0 ? 0 : Math.Round(confirmed * 100m / total, 1),
-            byClass = await ClassConversionAsync(schoolId, tenantId, ct)
+            byClass = await ClassConversionAsync(schoolId, tenantId, academicYearId, ct),
+            byStatus = statusRows.Select(row => new { status = row.status.ToString(), row.count }).ToArray(),
+            trend,
+            funnel = new object[]
+            {
+                new { stage = "Registered", count = registered },
+                new { stage = "Documents pending", count = pendingDocuments },
+                new { stage = "Fee pending", count = feePending },
+                new { stage = "Fee collected", count = feeCollected },
+                new { stage = "Confirmed", count = confirmed },
+                new { stage = "Cancelled", count = rejected }
+            }
         };
     }
 
@@ -110,6 +135,7 @@ public class RegistrationService(AppDbContext db, IAuditService audit)
             sectionName = await db.Sections.Where(s => s.Id == reg.PreferredSectionId).Select(s => s.Name).FirstOrDefaultAsync(ct),
             documents, payments, audits,
             checklist = RequiredChecklist(documents.Select(d => (Enum.Parse<StudentDocumentKind>(d.Kind), d.Verified, d.VerifiedAt))),
+            documentBlockers = Blockers(documents.Select(d => (Enum.Parse<StudentDocumentKind>(d.Kind), d.Verified, d.VerifiedAt))),
             feeMethod = await FeeMethodAsync(tenantId, id, ct),
             stage = Stage(reg, documents.Count, documents.Count(d => d.Verified))
         };
@@ -184,113 +210,164 @@ public class RegistrationService(AppDbContext db, IAuditService audit)
         var reg = await Require(schoolId, tenantId, id, ct);
         if (reg.Status == RegistrationStatus.Confirmed)
             throw new InvalidOperationException("A confirmed admission cannot be cancelled here.");
+        if (reg.Status == RegistrationStatus.Rejected)
+            return new { reg.Id, status = reg.Status.ToString(), paymentRetained = reg.FeePaid };
         reg.Status = RegistrationStatus.Rejected;
         reg.UpdatedBy = actor;
         await db.SaveChangesAsync(ct);
-        await audit.LogAsync(tenantId, actor, "RegistrationCancelled", "StudentRegistration", reg.Id.ToString());
-        return new { reg.Id, status = reg.Status.ToString() };
+        await audit.LogAsync(tenantId, actor, "RegistrationCancelled", "StudentRegistration", reg.Id.ToString(),
+            newValues: new { paymentRetained = reg.FeePaid, reg.FeeReceiptNumber });
+        return new { reg.Id, status = reg.Status.ToString(), paymentRetained = reg.FeePaid };
     }
 
     public async Task<object> PayFeeAsync(Guid schoolId, Guid tenantId, Guid id, PayRegistrationFeeRequest req, string actor, CancellationToken ct)
     {
-        var reg = await Require(schoolId, tenantId, id, ct);
-        if (reg.Status == RegistrationStatus.Confirmed)
-            throw new InvalidOperationException("Registration is already confirmed.");
-        if (reg.Status == RegistrationStatus.Rejected)
-            throw new InvalidOperationException("A cancelled registration cannot take a payment.");
-        if (reg.FeePaid)
-            throw new InvalidOperationException("The registration fee has already been collected.");
-        if (reg.RegistrationFeeAmount <= 0)
-            throw new InvalidOperationException("The saved registration fee must be greater than zero.");
-        if (req.Amount <= 0)
-            throw new InvalidOperationException("The payment amount must be greater than zero.");
-        if (req.Amount != reg.RegistrationFeeAmount)
-            throw new InvalidOperationException("Collect the saved registration fee. The draft amount is not used.");
-        var method = PaymentMethod(req.Method);
-        reg.FeePaid = true;
-        reg.FeeReceiptNumber = $"RFE-{DateTime.UtcNow.Year}-{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}";
-        reg.Status = RegistrationStatus.FeePaid;
-        reg.UpdatedBy = actor;
-        await db.SaveChangesAsync(ct);
-        await audit.LogAsync(tenantId, actor, "RegistrationFeeCollected", "StudentRegistration", reg.Id.ToString(), newValues: new { reg.FeeReceiptNumber, reg.RegistrationFeeAmount, method });
-        return new { reg.Id, reg.RegistrationNumber, reg.FeeReceiptNumber, reg.RegistrationFeeAmount, method, status = reg.Status.ToString() };
+        return await InTransactionAsync(async () =>
+        {
+            var reg = await Require(schoolId, tenantId, id, ct);
+            if (reg.Status == RegistrationStatus.Confirmed)
+                throw new InvalidOperationException("Registration is already confirmed.");
+            if (reg.Status == RegistrationStatus.Rejected)
+                throw new InvalidOperationException("A cancelled registration cannot take a payment.");
+            if (reg.FeePaid || !string.IsNullOrEmpty(reg.FeeReceiptNumber))
+                throw new InvalidOperationException("The registration fee has already been collected.");
+            if (reg.RegistrationFeeAmount <= 0)
+                throw new InvalidOperationException("The saved registration fee must be greater than zero.");
+            if (req.Amount <= 0)
+                throw new InvalidOperationException("The payment amount must be greater than zero.");
+            if (req.Amount != reg.RegistrationFeeAmount)
+                throw new InvalidOperationException("Collect the saved registration fee. The draft amount is not used.");
+            var method = PaymentMethod(req.Method);
+            var paidAt = DateTime.UtcNow;
+            var receipt = await NextReceiptAsync(schoolId, tenantId, paidAt, ct);
+            reg.FeePaid = true;
+            reg.FeeReceiptNumber = receipt;
+            reg.Status = RegistrationStatus.FeePaid;
+            reg.UpdatedBy = actor;
+            db.Payments.Add(new Payment
+            {
+                TenantId = tenantId,
+                SchoolId = schoolId,
+                StudentId = reg.StudentId,
+                AcademicYearId = reg.AcademicYearId,
+                Amount = reg.RegistrationFeeAmount,
+                Status = PaymentStatus.Successful,
+                Method = method,
+                ReceiptNumber = receipt,
+                PaidAt = paidAt,
+                CreatedBy = actor
+            });
+            await db.SaveChangesAsync(ct);
+            await audit.LogAsync(tenantId, actor, "RegistrationFeeCollected", "StudentRegistration", reg.Id.ToString(),
+                newValues: new { reg.FeeReceiptNumber, reg.RegistrationFeeAmount, method, paidAt });
+            return (object)new { reg.Id, reg.RegistrationNumber, reg.FeeReceiptNumber, reg.RegistrationFeeAmount, method, paidAt, status = reg.Status.ToString() };
+        }, ct);
     }
 
     public async Task<object> ConfirmAsync(Guid schoolId, Guid tenantId, Guid id, string actor, CancellationToken ct)
     {
-        var reg = await Require(schoolId, tenantId, id, ct);
-        if (reg.Status == RegistrationStatus.Confirmed && reg.StudentId is not null)
-            return new { reg.Id, reg.RegistrationNumber, reg.AdmissionNumber, reg.StudentId, status = "Confirmed" };
-        if (!reg.FeePaid)
-            throw new InvalidOperationException("Collect the registration fee before seat confirmation.");
+        return await InTransactionAsync(async () =>
+        {
+            var reg = await Require(schoolId, tenantId, id, ct);
+            if (reg.Status == RegistrationStatus.Confirmed && reg.StudentId is not null)
+                return (object)new { reg.Id, reg.RegistrationNumber, admissionNumber = reg.AdmissionNumber, studentId = reg.StudentId, status = "Confirmed" };
+            if (!reg.FeePaid || string.IsNullOrEmpty(reg.FeeReceiptNumber))
+                throw new InvalidOperationException("Collect the registration fee before seat confirmation.");
+            await EnsurePlacement(schoolId, tenantId, reg.AcademicYearId, reg.PreferredClassId, reg.PreferredSectionId, ct);
 
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-        var count = await db.Students.CountAsync(s => s.SchoolId == schoolId, ct);
-        var admission = $"STU-{DateTime.UtcNow.Year}-{count + 1:D4}";
-        var student = new Student
-        {
-            TenantId = tenantId,
-            SchoolId = schoolId,
-            StudentCode = admission,
-            FirstName = reg.FirstName,
-            LastName = reg.LastName,
-            DateOfBirth = reg.DateOfBirth,
-            PhotoUrl = reg.PhotoUrl,
-            Status = StudentStatus.Active,
-            CreatedBy = actor
-        };
-        student.Enrollments.Add(new StudentEnrollment
-        {
-            TenantId = tenantId,
-            AcademicYearId = reg.AcademicYearId,
-            ClassId = reg.PreferredClassId,
-            SectionId = reg.PreferredSectionId,
-            EffectiveFrom = DateOnly.FromDateTime(DateTime.UtcNow),
-            CreatedBy = actor
-        });
-        var names = reg.GuardianName.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
-        var guardian = new Guardian
-        {
-            TenantId = tenantId,
-            FirstName = names[0],
-            LastName = names.Length > 1 ? names[1] : "",
-            Phone = reg.GuardianPhone,
-            Email = reg.GuardianEmail,
-            CreatedBy = actor
-        };
-        student.Guardians.Add(new StudentGuardian
-        {
-            TenantId = tenantId,
-            Guardian = guardian,
-            Relationship = reg.Relationship,
-            IsPrimary = true,
-            ReceivesNotifications = true
-        });
-        db.Students.Add(student);
-        await db.SaveChangesAsync(ct);
+            var documents = await db.StudentDocuments.Where(d => d.SchoolId == schoolId && d.TenantId == tenantId && d.RegistrationId == reg.Id)
+                .Select(d => new { d.Kind, d.Verified, d.VerifiedAt }).ToListAsync(ct);
+            var blockers = Blockers(documents.Select(d => (d.Kind, d.Verified, d.VerifiedAt)));
+            if (blockers.Length > 0)
+                throw new InvalidOperationException("Admission cannot be confirmed until required documents are verified: " + string.Join(", ", blockers) + ".");
 
-        foreach (var doc in await db.StudentDocuments.Where(d => d.RegistrationId == reg.Id).ToListAsync(ct))
-            doc.StudentId = student.Id;
-
-        reg.StudentId = student.Id;
-        reg.AdmissionNumber = admission;
-        reg.Status = RegistrationStatus.Confirmed;
-        reg.ConfirmedBy = actor;
-        reg.ConfirmedAt = DateTime.UtcNow;
-        if (!string.IsNullOrEmpty(reg.FeeReceiptNumber) && !await db.Payments.AnyAsync(p => p.SchoolId == schoolId && p.TenantId == tenantId && p.ReceiptNumber == reg.FeeReceiptNumber, ct))
-        {
-            var method = await FeeMethodAsync(tenantId, reg.Id, ct) ?? "Cash";
-            db.Payments.Add(new Payment
+            Student student;
+            string admission;
+            if (reg.StudentId is Guid existingId)
             {
-                TenantId = tenantId, SchoolId = schoolId, StudentId = student.Id, AcademicYearId = reg.AcademicYearId,
-                Amount = reg.RegistrationFeeAmount, Status = PaymentStatus.Successful, Method = method,
-                ReceiptNumber = reg.FeeReceiptNumber, PaidAt = reg.ConfirmedAt, CreatedBy = actor
-            });
-        }
-        await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
-        await audit.LogAsync(tenantId, actor, "AdmissionConfirmed", "StudentRegistration", reg.Id.ToString(), newValues: new { admission });
-        return new { reg.Id, reg.RegistrationNumber, admissionNumber = admission, studentId = student.Id, status = "Confirmed" };
+                student = await db.Students.FirstOrDefaultAsync(s => s.Id == existingId && s.SchoolId == schoolId && s.TenantId == tenantId && !s.IsDeleted, ct)
+                    ?? throw new InvalidOperationException("The linked student does not belong to this school.");
+                admission = reg.AdmissionNumber ?? student.StudentCode;
+            }
+            else
+            {
+                var count = await db.Students.CountAsync(s => s.SchoolId == schoolId, ct);
+                admission = $"STU-{DateTime.UtcNow.Year}-{count + 1:D4}";
+                while (await db.Students.AnyAsync(s => s.SchoolId == schoolId && s.StudentCode == admission, ct))
+                    admission = $"STU-{DateTime.UtcNow.Year}-{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}";
+                student = new Student
+                {
+                    TenantId = tenantId,
+                    SchoolId = schoolId,
+                    StudentCode = admission,
+                    FirstName = reg.FirstName,
+                    LastName = reg.LastName,
+                    DateOfBirth = reg.DateOfBirth,
+                    PhotoUrl = reg.PhotoUrl,
+                    Status = StudentStatus.Active,
+                    CreatedBy = actor
+                };
+                student.Enrollments.Add(new StudentEnrollment
+                {
+                    TenantId = tenantId,
+                    AcademicYearId = reg.AcademicYearId,
+                    ClassId = reg.PreferredClassId,
+                    SectionId = reg.PreferredSectionId,
+                    EffectiveFrom = DateOnly.FromDateTime(DateTime.UtcNow),
+                    CreatedBy = actor
+                });
+                var names = reg.GuardianName.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+                var guardian = new Guardian
+                {
+                    TenantId = tenantId,
+                    FirstName = names.Length == 0 ? "Guardian" : names[0],
+                    LastName = names.Length > 1 ? names[1] : "",
+                    Phone = reg.GuardianPhone,
+                    Email = reg.GuardianEmail,
+                    CreatedBy = actor
+                };
+                student.Guardians.Add(new StudentGuardian
+                {
+                    TenantId = tenantId,
+                    Guardian = guardian,
+                    Relationship = reg.Relationship,
+                    IsPrimary = true,
+                    ReceivesNotifications = true
+                });
+                db.Students.Add(student);
+                await db.SaveChangesAsync(ct);
+            }
+
+            foreach (var doc in await db.StudentDocuments.Where(d => d.RegistrationId == reg.Id && d.TenantId == tenantId).ToListAsync(ct))
+                doc.StudentId = student.Id;
+
+            var payment = await db.Payments.FirstOrDefaultAsync(p => p.SchoolId == schoolId && p.TenantId == tenantId && p.ReceiptNumber == reg.FeeReceiptNumber, ct);
+            if (payment is null)
+            {
+                var method = await FeeMethodAsync(tenantId, reg.Id, ct) ?? "Cash";
+                db.Payments.Add(new Payment
+                {
+                    TenantId = tenantId, SchoolId = schoolId, StudentId = student.Id, AcademicYearId = reg.AcademicYearId,
+                    Amount = reg.RegistrationFeeAmount, Status = PaymentStatus.Successful, Method = method,
+                    ReceiptNumber = reg.FeeReceiptNumber, PaidAt = DateTime.UtcNow, CreatedBy = actor
+                });
+            }
+            else
+            {
+                if (payment.Amount != reg.RegistrationFeeAmount)
+                    throw new InvalidOperationException("The ledger amount does not match the saved registration fee.");
+                payment.StudentId = student.Id;
+            }
+
+            reg.StudentId = student.Id;
+            reg.AdmissionNumber = admission;
+            reg.Status = RegistrationStatus.Confirmed;
+            reg.ConfirmedBy = actor;
+            reg.ConfirmedAt = DateTime.UtcNow;
+            await db.SaveChangesAsync(ct);
+            await audit.LogAsync(tenantId, actor, "AdmissionConfirmed", "StudentRegistration", reg.Id.ToString(), newValues: new { admission, reg.FeeReceiptNumber });
+            return (object)new { reg.Id, reg.RegistrationNumber, admissionNumber = admission, studentId = student.Id, status = "Confirmed" };
+        }, ct);
     }
 
     public async Task<object> IssueBonafideAsync(Guid schoolId, Guid tenantId, Guid registrationId, string actor, CancellationToken ct)
@@ -311,34 +388,40 @@ public class RegistrationService(AppDbContext db, IAuditService audit)
         return new { reg.BonafideNumber, reg.AdmissionNumber, actor };
     }
 
-    public string AcknowledgementHtml(StudentRegistration reg, string schoolName)
-    {
-        const string css = "body{font-family:Georgia,serif;padding:32px;color:#17365D}h1{margin:0}table{width:100%;border-collapse:collapse;margin-top:24px}td{border:1px solid #d9e2ec;padding:8px}";
-        return "<html><head><title>" + reg.RegistrationNumber + "</title><style>" + css + "</style></head><body>"
-            + "<h1>" + System.Net.WebUtility.HtmlEncode(schoolName) + "</h1><p>Walk-in registration acknowledgement</p><table>"
-            + "<tr><td>Registration No.</td><td>" + reg.RegistrationNumber + "</td></tr>"
-            + "<tr><td>Student</td><td>" + System.Net.WebUtility.HtmlEncode(reg.FirstName) + " " + System.Net.WebUtility.HtmlEncode(reg.LastName) + "</td></tr>"
-            + "<tr><td>Date of birth</td><td>" + reg.DateOfBirth + "</td></tr>"
-            + "<tr><td>Guardian</td><td>" + System.Net.WebUtility.HtmlEncode(reg.GuardianName) + " · " + reg.GuardianPhone + "</td></tr>"
-            + "<tr><td>Registration fee</td><td>" + reg.RegistrationFeeAmount + (reg.FeePaid ? " · paid " + reg.FeeReceiptNumber : " · unpaid") + "</td></tr>"
-            + "<tr><td>Status</td><td>" + reg.Status + "</td></tr>"
-            + "</table><p>Print this page or use the browser Save as PDF action.</p></body></html>";
-    }
+    public string AcknowledgementHtml(StudentRegistration reg, string schoolName) =>
+        Printable("Registration acknowledgement", reg.RegistrationNumber, schoolName, new (string, string)[]
+        {
+            ("Registration No.", reg.RegistrationNumber),
+            ("Student", reg.FirstName + " " + reg.LastName),
+            ("Date of birth", reg.DateOfBirth.ToString("yyyy-MM-dd")),
+            ("Guardian", reg.GuardianName + " · " + reg.GuardianPhone),
+            ("Registration fee", reg.RegistrationFeeAmount.ToString("0.00") + (reg.FeePaid ? " · paid " + reg.FeeReceiptNumber : " · unpaid")),
+            ("Status", reg.Status.ToString())
+        }, "This acknowledgement records the walk-in registration. Use the browser print or Save as PDF action.");
 
-    public string AdmissionFormHtml(StudentRegistration reg, string schoolName)
-    {
-        const string css = "body{font-family:Georgia,serif;padding:32px;color:#17365D}h1{margin:0}table{width:100%;border-collapse:collapse;margin-top:24px}td{border:1px solid #d9e2ec;padding:8px}";
-        return "<html><head><title>" + reg.AdmissionNumber + "</title><style>" + css + "</style></head><body>"
-            + "<h1>" + System.Net.WebUtility.HtmlEncode(schoolName) + "</h1><p>Admission Form</p><table>"
-            + "<tr><td>Registration No.</td><td>" + reg.RegistrationNumber + "</td></tr>"
-            + "<tr><td>Admission No.</td><td>" + reg.AdmissionNumber + "</td></tr>"
-            + "<tr><td>Student</td><td>" + System.Net.WebUtility.HtmlEncode(reg.FirstName) + " " + System.Net.WebUtility.HtmlEncode(reg.LastName) + "</td></tr>"
-            + "<tr><td>Date of birth</td><td>" + reg.DateOfBirth + "</td></tr>"
-            + "<tr><td>Guardian</td><td>" + System.Net.WebUtility.HtmlEncode(reg.GuardianName) + " · " + reg.GuardianPhone + "</td></tr>"
-            + "<tr><td>Fee receipt</td><td>" + reg.FeeReceiptNumber + "</td></tr>"
-            + "<tr><td>Confirmed</td><td>" + (reg.ConfirmedAt?.ToString("yyyy-MM-dd") ?? "") + " by " + System.Net.WebUtility.HtmlEncode(reg.ConfirmedBy) + "</td></tr>"
-            + "</table><p>Print this page or use the browser Save as PDF action for a signed copy.</p></body></html>";
-    }
+    public string AdmissionFormHtml(StudentRegistration reg, string schoolName) =>
+        Printable("Admission form", reg.AdmissionNumber ?? reg.RegistrationNumber, schoolName, new (string, string)[]
+        {
+            ("Registration No.", reg.RegistrationNumber),
+            ("Admission No.", reg.AdmissionNumber ?? ""),
+            ("Student", reg.FirstName + " " + reg.LastName),
+            ("Date of birth", reg.DateOfBirth.ToString("yyyy-MM-dd")),
+            ("Guardian", reg.GuardianName + " · " + reg.GuardianPhone),
+            ("Fee receipt", reg.FeeReceiptNumber ?? ""),
+            ("Confirmed", (reg.ConfirmedAt?.ToString("yyyy-MM-dd") ?? "") + " by " + (reg.ConfirmedBy ?? ""))
+        }, "Print this form or use the browser Save as PDF action for a signed copy.");
+
+    public string ReceiptHtml(StudentRegistration reg, string schoolName, string? method, DateTime? paidAt) =>
+        Printable("Fee receipt", reg.FeeReceiptNumber ?? reg.RegistrationNumber, schoolName, new (string, string)[]
+        {
+            ("Receipt No.", reg.FeeReceiptNumber ?? ""),
+            ("Registration No.", reg.RegistrationNumber),
+            ("Student", reg.FirstName + " " + reg.LastName),
+            ("Amount", reg.RegistrationFeeAmount.ToString("0.00")),
+            ("Method", method ?? ""),
+            ("Paid on", paidAt?.ToString("yyyy-MM-dd HH:mm") ?? ""),
+            ("Status", reg.FeePaid ? "Successful" : "Unpaid")
+        }, "This receipt is the registration fee entry. Cancellation keeps this payment history.");
 
     public async Task<StudentRegistration> Require(Guid schoolId, Guid tenantId, Guid id, CancellationToken ct) =>
         await db.StudentRegistrations.FirstOrDefaultAsync(r => r.Id == id && r.SchoolId == schoolId && r.TenantId == tenantId, ct)
@@ -426,9 +509,36 @@ public class RegistrationService(AppDbContext db, IAuditService audit)
         return new { imported = created };
     }
 
-    private async Task<List<object>> ClassConversionAsync(Guid schoolId, Guid tenantId, CancellationToken ct)
+    private async Task<object> InTransactionAsync(Func<Task<object>> action, CancellationToken ct)
     {
-        var grouped = await db.StudentRegistrations.Where(r => r.SchoolId == schoolId && r.TenantId == tenantId)
+        if (!db.Database.IsRelational()) return await action();
+        var strategy = db.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(async () =>
+        {
+            await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+            var result = await action();
+            await tx.CommitAsync(ct);
+            return result;
+        });
+    }
+
+    private async Task<string> NextReceiptAsync(Guid schoolId, Guid tenantId, DateTime paidAt, CancellationToken ct)
+    {
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            var receipt = $"RFE-{paidAt.Year}-{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}";
+            var taken = await db.Payments.AnyAsync(p => p.SchoolId == schoolId && p.TenantId == tenantId && p.ReceiptNumber == receipt, ct)
+                || await db.StudentRegistrations.AnyAsync(r => r.SchoolId == schoolId && r.TenantId == tenantId && r.FeeReceiptNumber == receipt, ct);
+            if (!taken) return receipt;
+        }
+        throw new InvalidOperationException("Could not allocate a unique receipt number.");
+    }
+
+    private async Task<List<object>> ClassConversionAsync(Guid schoolId, Guid tenantId, Guid? academicYearId, CancellationToken ct)
+    {
+        var registrations = db.StudentRegistrations.Where(r => r.SchoolId == schoolId && r.TenantId == tenantId);
+        if (academicYearId is Guid yearId) registrations = registrations.Where(r => r.AcademicYearId == yearId);
+        var grouped = await registrations
             .GroupBy(r => r.PreferredClassId)
             .Select(g => new
             {
@@ -480,6 +590,27 @@ public class RegistrationService(AppDbContext db, IAuditService audit)
                     : "Rejected";
                 return (object)new { kind = kind.ToString(), status };
             }).ToArray();
+    }
+
+    private static string[] Blockers(IEnumerable<(StudentDocumentKind Kind, bool Verified, DateTime? VerifiedAt)> documents) =>
+        RequiredChecklist(documents)
+            .Select(item =>
+            {
+                var kind = item.GetType().GetProperty("kind")!.GetValue(item)!.ToString();
+                var status = item.GetType().GetProperty("status")!.GetValue(item)!.ToString();
+                return status == "Verified" ? null : $"{kind} ({status})";
+            })
+            .Where(item => item is not null)
+            .Select(item => item!)
+            .ToArray();
+
+    private static string Printable(string title, string documentNumber, string schoolName, (string Label, string Value)[] rows, string note)
+    {
+        const string css = "body{font-family:Georgia,serif;margin:0;color:#17365D;background:#f7f5ef}main{max-width:760px;margin:24px auto;padding:32px;background:#fff;border:1px solid #d9e2ec}h1{margin:0;font-size:28px}p{color:#526277}.kicker{letter-spacing:.14em;font-size:12px;text-transform:uppercase}table{width:100%;border-collapse:collapse;margin-top:24px}td{border:1px solid #d9e2ec;padding:10px}td:first-child{width:34%;font-weight:700;background:#f8fafc}";
+        var body = string.Join("", rows.Select(row => "<tr><td>" + System.Net.WebUtility.HtmlEncode(row.Label) + "</td><td>" + System.Net.WebUtility.HtmlEncode(row.Value) + "</td></tr>"));
+        return "<html><head><title>" + System.Net.WebUtility.HtmlEncode(documentNumber) + "</title><style>" + css + "</style></head><body><main>"
+            + "<div class=\"kicker\">" + System.Net.WebUtility.HtmlEncode(schoolName) + "</div><h1>" + System.Net.WebUtility.HtmlEncode(title) + "</h1><p>" + System.Net.WebUtility.HtmlEncode(documentNumber) + "</p><table>"
+            + body + "</table><p>" + System.Net.WebUtility.HtmlEncode(note) + "</p></main></body></html>";
     }
 
     private async Task<string?> FeeMethodAsync(Guid tenantId, Guid registrationId, CancellationToken ct)

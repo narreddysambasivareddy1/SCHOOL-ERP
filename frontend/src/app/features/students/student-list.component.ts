@@ -28,8 +28,28 @@ import { AuthService } from '../../core/auth/auth.service';
         <div class="eyebrow">STUDENT INFORMATION SYSTEM</div>
         <h1>Students</h1>
       </div>
-      <p-button label="+ Add student" (onClick)="openDialog()" [disabled]="!ctx.schoolId" />
+      <div class="header-actions">
+        @if (canEdit) { <p-button label="Import students" [outlined]="true" (onClick)="showImport = !showImport" /> }
+        <p-button label="+ Add student" (onClick)="openDialog()" [disabled]="!ctx.schoolId" />
+      </div>
     </div>
+
+    @if (showImport && canEdit) {
+      <section class="import-panel">
+        <div>
+          <h2>Bulk student import</h2>
+          <p>This import creates student records directly. It does not create walk-in registrations. Columns: firstName, lastName, dateOfBirth, className, sectionName, rollNumber, guardianName, guardianPhone.</p>
+        </div>
+        <div class="import-actions">
+          <a [href]="templateUrl" download>Download sample template</a>
+          <input type="file" accept=".csv,text/csv" (change)="onImportFile($event)" />
+          @if (importPreview()) {
+            <p>{{ importPreview().total }} rows · {{ importPreview().errors }} errors</p>
+            <p-button label="Commit valid import" [disabled]="importPreview().errors || !canEdit" (onClick)="commitImport()" />
+          }
+        </div>
+      </section>
+    }
 
     <div class="toolbar">
       <input pInputText [(ngModel)]="search" placeholder="Search name or student ID..." (input)="onSearch()" style="width:min(320px,100%)" />
@@ -204,6 +224,11 @@ import { AuthService } from '../../core/auth/auth.service';
   styles: [`
     :host { display:block; }
     .page-header { display:flex; align-items:center; justify-content:space-between; gap:16px; margin:0 0 22px; padding:0 0 18px; border-bottom:1px solid var(--line); }
+    .header-actions { display:flex; gap:8px; flex-wrap:wrap; }
+    .import-panel { display:flex; justify-content:space-between; gap:16px; margin:0 0 14px; padding:16px; border:1px solid #e9eaf2; border-radius:14px; background:#fff; }
+    .import-panel h2 { margin:0 0 6px; color:#252b45; font-size:16px; }
+    .import-panel p, .import-actions a { color:#737991; font-size:12px; }
+    .import-actions { display:flex; flex-direction:column; gap:8px; min-width:240px; }
     .page-header .eyebrow { color:#766de0; font-size:9px; font-weight:850; letter-spacing:.13em; }
     h1 { margin:5px 0 0; color:#252b45; font-size:29px; font-weight:790; letter-spacing:-.045em; }
     .toolbar { display:flex; align-items:center; gap:12px; margin:0 0 14px; padding:12px; border:1px solid #e9eaf2; border-radius:12px; background:#fff; }
@@ -260,6 +285,9 @@ export class StudentListComponent implements OnInit, OnDestroy {
   classes = signal<any[]>([]);
   sections = signal<any[]>([]);
   showDialog = false;
+  showImport = false;
+  importPreview = signal<any>(null);
+  private importFile: File | null = null;
   showProfile = false;
   showEdit = false;
   canEdit = false;
@@ -309,7 +337,32 @@ export class StudentListComponent implements OnInit, OnDestroy {
     this.canEdit = auth.hasRole('SchoolAdmin') || auth.hasRole('PlatformSuperAdmin') || auth.hasRole('AdmissionOfficer');
   }
 
+  get templateUrl() { return `/api/schools/${this.ctx.schoolId}/registrations/import/template`; }
+
   ngOnDestroy() { this.stopCamera(); }
+
+  onImportFile(ev: Event) {
+    const file = (ev.target as HTMLInputElement).files?.[0];
+    if (!file || !this.ctx.academicYearId) return;
+    this.importFile = file;
+    this.api.previewStudentImport(this.ctx.schoolId, this.ctx.academicYearId, file).subscribe({
+      next: data => this.importPreview.set(data),
+      error: () => this.msg.add({ severity: 'error', summary: 'Import', detail: 'Could not preview the import.' })
+    });
+  }
+
+  commitImport() {
+    if (!this.importFile || !this.canEdit) return;
+    this.api.commitStudentImport(this.ctx.schoolId, this.ctx.academicYearId, this.importFile).subscribe({
+      next: saved => {
+        this.msg.add({ severity: 'success', summary: 'Import', detail: `Imported ${saved.imported} students.` });
+        this.importPreview.set(null);
+        this.importFile = null;
+        this.load();
+      },
+      error: (e) => this.msg.add({ severity: 'error', summary: 'Import', detail: e?.error?.error || 'Import failed.' })
+    });
+  }
 
   ngOnInit() {
     this.load();

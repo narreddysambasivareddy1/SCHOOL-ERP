@@ -1502,7 +1502,7 @@ namespace SchoolERP.Infrastructure.Migrations
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 
-                    b.Property<Guid>("StudentId")
+                    b.Property<Guid?>("StudentId")
                         .HasColumnType("uuid");
 
                     b.Property<Guid>("TenantId")
@@ -3557,8 +3557,7 @@ namespace SchoolERP.Infrastructure.Migrations
                     b.HasOne("SchoolERP.Domain.Entities.Student", "Student")
                         .WithMany()
                         .HasForeignKey("StudentId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Cascade);
 
                     b.HasOne("SchoolERP.Domain.Entities.Tenant", "Tenant")
                         .WithMany()

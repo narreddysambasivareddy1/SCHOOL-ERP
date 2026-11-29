@@ -121,7 +121,7 @@ public class FeeStructure : TenantEntity
 public class Payment : TenantEntity
 {
     public Guid SchoolId { get; set; }
-    public Guid StudentId { get; set; }
+    public Guid? StudentId { get; set; }
     public Guid? AcademicYearId { get; set; }
     public Student? Student { get; set; }
     public decimal Amount { get; set; }

@@ -15,8 +15,8 @@ namespace SchoolERP.API.Controllers;
 public class RegistrationsController(RegistrationService registrations, AppDbContext db, IWebHostEnvironment env) : ControllerBase
 {
     [HttpGet("summary")]
-    public async Task<IActionResult> Summary(Guid schoolId, CancellationToken ct)
-        => Ok(await registrations.SummaryAsync(schoolId, Tenant(), ct));
+    public async Task<IActionResult> Summary(Guid schoolId, [FromQuery] Guid? academicYearId, CancellationToken ct)
+        => Ok(await registrations.SummaryAsync(schoolId, Tenant(), academicYearId, ct));
 
     [HttpGet]
     public async Task<IActionResult> List(Guid schoolId, [FromQuery] string? search, [FromQuery] Guid? academicYearId, [FromQuery] Guid? classId, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, [FromQuery] string? feeStatus, [FromQuery] string? documentStatus, [FromQuery] string? status, [FromQuery] string? sort, [FromQuery] bool desc = true, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken ct = default)
@@ -80,6 +80,18 @@ public class RegistrationsController(RegistrationService registrations, AppDbCon
         var reg = await registrations.Require(schoolId, Tenant(), id, ct);
         var school = await db.Schools.AsNoTracking().FirstAsync(s => s.Id == schoolId && s.TenantId == Tenant(), ct);
         return Content(registrations.AcknowledgementHtml(reg, school.Name), "text/html");
+    }
+
+    [HttpGet("{id:guid}/receipt")]
+    public async Task<IActionResult> Receipt(Guid schoolId, Guid id, CancellationToken ct)
+    {
+        var reg = await registrations.Require(schoolId, Tenant(), id, ct);
+        if (!reg.FeePaid || string.IsNullOrEmpty(reg.FeeReceiptNumber))
+            return BadRequest(new { error = "Collect the registration fee before printing a receipt." });
+        var school = await db.Schools.AsNoTracking().FirstAsync(s => s.Id == schoolId && s.TenantId == Tenant(), ct);
+        var payment = await db.Payments.AsNoTracking().FirstOrDefaultAsync(p =>
+            p.SchoolId == schoolId && p.TenantId == Tenant() && p.ReceiptNumber == reg.FeeReceiptNumber, ct);
+        return Content(registrations.ReceiptHtml(reg, school.Name, payment?.Method, payment?.PaidAt), "text/html");
     }
 
     [HttpGet("{id:guid}/admission-form")]

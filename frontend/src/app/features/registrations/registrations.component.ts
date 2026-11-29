@@ -26,13 +26,17 @@ type Section = 'dashboard' | 'register' | 'list' | 'documents' | 'fees' | 'confi
 
       @if (toast()) { <div class="toast" [class.bad]="toastKind()==='bad'">{{ toast() }}</div> }
 
-      <nav class="tabs" aria-label="Admissions sections">
+      <div class="workspace">
+      <nav class="rail" aria-label="Admissions sections">
+        <div class="rail-label">Workspace</div>
         @for (item of menu; track item.id) {
-          <button type="button" [class.on]="section()===item.id" (click)="go(item.id)">
-            <i [class]="item.icon"></i> {{ item.label }}
+          <button type="button" [class.on]="section()===item.id" (click)="go(item.id)" [title]="item.label">
+            <i [class]="item.icon"></i>
+            <span>{{ item.label }}</span>
           </button>
         }
       </nav>
+      <div class="workspace-main">
 
       @if (booting()) {
         <div class="metrics">
@@ -55,42 +59,87 @@ type Section = 'dashboard' | 'register' | 'list' | 'documents' | 'fees' | 'confi
         }
       </ol>
 
+      @if (loadError()) { <div class="alert">{{ loadError() }}</div> }
+
       @if (section()==='dashboard') {
-        <div class="panel split">
-          <div>
-            <h2>Today's desk</h2>
-            <p class="hint">{{ summary().conversionPercent }}% of registrations are confirmed admissions.</p>
-            @if (!rows().length) { <div class="empty">No registrations are stored for this school yet. Start with a walk-in.</div> }
+        <div class="insight">
+          <div class="panel">
+            <h2>Admission funnel</h2>
+            <p class="hint">Counts for the selected academic year, from the full registration ledger.</p>
+            @if (!(summary().funnel || []).length) { <div class="empty">The funnel appears after the first registration.</div> }
             @else {
-              @for (row of rows().slice(0, 6); track row.id) {
-                <button type="button" class="lead" (click)="openProfile(row)">
-                  <strong>{{ row.registrationNumber }}</strong>
-                  <span>{{ row.firstName }} {{ row.lastName }} · {{ row.className || 'Class pending' }} · {{ row.feePaid ? 'Fee paid' : 'Fee pending' }}</span>
-                  <em class="badge">{{ row.status }}</em>
-                </button>
+              @for (step of summary().funnel; track step.stage) {
+                <div class="bar-row">
+                  <span>{{ step.stage }}</span>
+                  <div class="bar"><i [style.width.%]="share(step.count)"></i></div>
+                  <strong>{{ step.count }}</strong>
+                </div>
               }
             }
           </div>
-          <div>
-            <h2>Class conversion</h2>
+          <div class="panel">
+            <h2>Registration trend</h2>
+            <p class="hint">New registrations over the last 14 days.</p>
+            <div class="trend">
+              @for (day of summary().trend || []; track day.date) {
+                <div [title]="day.date + ': ' + day.count" class="col">
+                  <i [style.height.%]="trendHeight(day.count)"></i>
+                  <span>{{ day.date.slice(8) }}</span>
+                </div>
+              }
+            </div>
+          </div>
+          <div class="panel">
+            <h2>Status distribution</h2>
+            @if (!(summary().byStatus || []).length) { <div class="empty">Status counts appear after the first registration.</div> }
+            @else {
+              @for (row of summary().byStatus; track row.status) {
+                <div class="bar-row">
+                  <span class="badge">{{ row.status }}</span>
+                  <div class="bar"><i [style.width.%]="share(row.count)"></i></div>
+                  <strong>{{ row.count }}</strong>
+                </div>
+              }
+            }
+          </div>
+          <div class="panel">
+            <h2>Class-wise conversion</h2>
             @if (!(summary().byClass || []).length) { <div class="empty">Conversion appears after the first registration.</div> }
             @else {
               @for (row of summary().byClass; track row.classId) {
-                <div class="lead static">
-                  <strong>{{ row.className }}</strong>
-                  <span>{{ row.confirmed }} confirmed of {{ row.total }} · {{ row.conversionPercent }}%</span>
+                <div class="bar-row">
+                  <span>{{ row.className }}</span>
+                  <div class="bar"><i [style.width.%]="row.conversionPercent"></i></div>
+                  <strong>{{ row.confirmed }}/{{ row.total }}</strong>
                 </div>
               }
             }
           </div>
         </div>
+        <div class="panel">
+          <h2>Today's desk</h2>
+          <p class="hint">{{ summary().conversionPercent }}% of this year's registrations are confirmed admissions.</p>
+          @if (!rows().length) { <div class="empty"><strong>No registrations yet</strong><span>Start with a walk-in to open the desk.</span></div> }
+          @else {
+            @for (row of rows().slice(0, 6); track row.id) {
+              <button type="button" class="lead" (click)="openProfile(row)">
+                <span class="avatar">{{ initials(row) }}</span>
+                <strong>{{ row.registrationNumber }}</strong>
+                <span>{{ row.firstName }} {{ row.lastName }} · {{ row.className || 'Class pending' }} · {{ row.feePaid ? 'Fee paid' : 'Fee pending' }}</span>
+                <em class="badge" [class.good]="row.status==='Confirmed'" [class.warn]="row.status==='FeePaid'" [class.bad]="row.status==='Rejected'">{{ row.status }}</em>
+              </button>
+            }
+          }
+        </div>
       }
 
       @if (section()==='register') {
         <form class="panel wizard" (ngSubmit)="formStep < 5 ? nextStep() : finish()">
-          <div class="stepper">
+          <div class="stepper" aria-label="Registration steps">
             @for (label of formSteps; track label; let i = $index) {
-              <button type="button" [class.on]="formStep===i" [class.done]="formStep>i" (click)="jump(i)">{{ i + 1 }}. {{ label }}</button>
+              <button type="button" [class.on]="formStep===i" [class.done]="formStep>i" (click)="jump(i)" [title]="label">
+                <em>{{ formStep>i ? '✓' : i + 1 }}</em>{{ label }}
+              </button>
             }
           </div>
           @if (formError()) { <div class="alert">{{ formError() }}</div> }
@@ -236,7 +285,12 @@ type Section = 'dashboard' | 'register' | 'list' | 'documents' | 'fees' | 'confi
                   @for (row of rows(); track row.id) {
                     <tr>
                       <td>{{ row.registrationNumber }}</td>
-                      <td>{{ row.firstName }} {{ row.lastName }}</td>
+                      <td>
+                        <span class="who">
+                          <span class="avatar">{{ initials(row) }}</span>
+                          <span><strong>{{ row.firstName }} {{ row.lastName }}</strong><small>{{ row.guardianName }}</small></span>
+                        </span>
+                      </td>
                       <td>{{ row.guardianPhone }}</td>
                       <td>{{ row.className }} · {{ row.sectionName }}</td>
                       <td><span class="badge" [class.good]="row.feePaid" [class.warn]="!row.feePaid">{{ row.feePaid ? 'Paid' : 'Pending' }} · {{ row.registrationFeeAmount }}</span></td>
@@ -245,14 +299,14 @@ type Section = 'dashboard' | 'register' | 'list' | 'documents' | 'fees' | 'confi
                           <span class="badge mini" [class.good]="item.status==='Verified'" [class.warn]="item.status==='Pending'" [class.bad]="item.status==='Rejected'" [class.miss]="item.status==='Missing'">{{ shortKind(item.kind) }} {{ item.status }}</span>
                         }
                       </td>
-                      <td><span class="badge">{{ row.status }}</span></td>
+                      <td><span class="badge" [class.good]="row.status==='Confirmed'" [class.warn]="row.status==='FeePaid'" [class.bad]="row.status==='Rejected'">{{ row.status }}</span></td>
                       <td class="row-actions">
-                        <button type="button" class="ghost" (click)="openProfile(row)">Profile</button>
+                        <button type="button" class="ghost" title="Open the registration profile" (click)="openProfile(row)">Profile</button>
                         @if (section()==='fees' && !row.feePaid && row.status!=='Rejected') {
-                          <button type="button" (click)="openProfile(row); ask('pay')">Collect {{ row.registrationFeeAmount }}</button>
+                          <button type="button" title="Collect the saved registration fee" (click)="openProfile(row); ask('pay')">Collect {{ row.registrationFeeAmount }}</button>
                         }
                         @if (section()==='confirm' && canDecide && row.feePaid && row.status!=='Confirmed' && row.status!=='Rejected') {
-                          <button type="button" (click)="openProfile(row); ask('confirm')">Confirm seat</button>
+                          <button type="button" title="Confirm only when required documents are verified" (click)="openProfile(row); ask('confirm')">Confirm seat</button>
                         }
                       </td>
                     </tr>
@@ -291,47 +345,56 @@ type Section = 'dashboard' | 'register' | 'list' | 'documents' | 'fees' | 'confi
               </tbody>
             </table>
           }
-          <h3>Bulk student import</h3>
-          <p class="hint">This import creates student records directly. It does not create walk-in registrations. Columns: firstName, lastName, dateOfBirth, className, sectionName, rollNumber, guardianName, guardianPhone.</p>
-          <a [href]="templateUrl" download>Download sample template</a>
-          <input type="file" accept=".csv,text/csv" (change)="onFile($event)" />
-          @if (preview()) {
-            <p>{{ preview().total }} rows · {{ preview().errors }} errors</p>
-            <button type="button" [disabled]="preview().errors || !canDecide" (click)="commit()">Commit valid import</button>
-            @if (!canDecide) { <p class="hint">Only an admission officer or school admin can commit an import.</p> }
-          }
+          <p class="hint">Bulk student import now lives in Student Management. It creates student records directly and is no longer part of walk-in registration.</p>
         </div>
       }
+      </div>
+      </div>
 
       @if (detail()) {
         <div class="drawer">
           <div class="panel profile">
             <div class="profile-head">
-              <div>
-                <h2>{{ detail().firstName }} {{ detail().lastName }}</h2>
-                <p>{{ detail().registrationNumber }} · {{ detail().stage }}</p>
+              <div class="who">
+                <span class="avatar lg">{{ initials(detail()) }}</span>
+                <div>
+                  <h2>{{ detail().firstName }} {{ detail().lastName }}</h2>
+                  <p>{{ detail().registrationNumber }} · {{ detail().stage }}</p>
+                </div>
               </div>
               <button type="button" class="ghost" (click)="detail.set(null)">Close</button>
             </div>
+            <h3>Student</h3>
             <div class="grid">
               <div><span>Date of birth</span><strong>{{ detail().dateOfBirth }}</strong></div>
-              <div><span>Guardian</span><strong>{{ detail().guardianName }} · {{ detail().guardianPhone }}</strong></div>
-              <div><span>Email</span><strong>{{ detail().guardianEmail || '—' }}</strong></div>
+              <div><span>Gender</span><strong>{{ detail().gender || '—' }}</strong></div>
               <div><span>Class</span><strong>{{ detail().className }} · {{ detail().sectionName }}</strong></div>
+              <div><span>Admission</span><strong>{{ detail().admissionNumber || 'Not confirmed' }}</strong></div>
+            </div>
+            <h3>Guardian</h3>
+            <div class="grid">
+              <div><span>Name</span><strong>{{ detail().guardianName }}</strong></div>
+              <div><span>Phone</span><strong>{{ detail().guardianPhone }}</strong></div>
+              <div><span>Email</span><strong>{{ detail().guardianEmail || '—' }}</strong></div>
+              <div><span>Relationship</span><strong>{{ detail().relationship || '—' }}</strong></div>
+            </div>
+            <h3>Fee and admission progress</h3>
+            <div class="grid">
               <div><span>Saved fee</span><strong>{{ detail().registrationFeeAmount }}</strong></div>
               <div><span>Receipt</span><strong>{{ detail().feeReceiptNumber || 'Not collected' }} {{ detail().feeMethod ? '· ' + detail().feeMethod : '' }}</strong></div>
-              <div><span>Admission</span><strong>{{ detail().admissionNumber || 'Not confirmed' }}</strong></div>
               <div><span>Bonafide</span><strong>{{ detail().bonafideNumber || 'Not issued' }}</strong></div>
+              <div><span>Progress</span><strong>{{ detail().stage }}</strong></div>
             </div>
             <div class="actions">
               <button type="button" class="ghost" (click)="edit(detail())" [disabled]="detail().status==='Confirmed' || detail().status==='Rejected'">Edit</button>
               <button type="button" (click)="ask('pay')" [disabled]="detail().feePaid || detail().status==='Rejected'">Collect saved fee</button>
               @if (canDecide) {
-                <button type="button" (click)="ask('confirm')" [disabled]="detail().status==='Confirmed' || !detail().feePaid">Confirm admission</button>
-                <button type="button" class="ghost" (click)="ask('cancel')" [disabled]="detail().status==='Confirmed' || detail().status==='Rejected'">Cancel registration</button>
+                <button type="button" (click)="ask('confirm')" [disabled]="detail().status==='Confirmed' || !detail().feePaid || blockers().length" [title]="blockers().length ? 'Missing or rejected: ' + blockers().join(', ') : 'Confirm this admission'">Confirm admission</button>
+                <button type="button" class="ghost" (click)="ask('cancel')" [disabled]="detail().status==='Confirmed' || detail().status==='Rejected'" title="Cancellation keeps the registration and any receipt">Cancel registration</button>
                 <button type="button" class="ghost" (click)="bonafide()">Issue bonafide</button>
               }
               <button type="button" class="ghost" (click)="printAck(detail().id)">Print acknowledgement</button>
+              @if (detail().feeReceiptNumber) { <button type="button" class="ghost" (click)="printReceipt(detail().id)">Print receipt</button> }
               @if (detail().admissionNumber) { <button type="button" class="ghost" (click)="printForm(detail().id)">Print admission form</button> }
             </div>
             <h3>Documents</h3>
@@ -367,10 +430,13 @@ type Section = 'dashboard' | 'register' | 'list' | 'documents' | 'fees' | 'confi
                 }
               </div>
             } @empty { <div class="empty">No documents uploaded yet.</div> }
-            <h3>Fee history</h3>
+            @if (blockers().length) {
+              <div class="alert">Required before confirmation: {{ blockers().join(', ') }}.</div>
+            }
+            <h3>Payments</h3>
             @for (pay of detail().payments || []; track pay.id) {
               <p>{{ pay.receiptNumber }} · {{ pay.amount }} · {{ pay.status }} · {{ pay.method }} · {{ pay.paidAt }}</p>
-            } @empty { <p class="hint">No ledger receipt is stored yet. Collecting the fee writes the receipt. Confirming the seat posts that receipt to the student payment ledger.</p> }
+            } @empty { <p class="hint">No ledger receipt is stored yet. Collecting the fee writes the receipt into the payment ledger immediately.</p> }
             <h3>Status timeline</h3>
             <p>Created {{ detail().createdAt }} by {{ detail().createdBy || 'staff' }}</p>
             @if (detail().feeReceiptNumber) { <p>Fee collected · {{ detail().feeReceiptNumber }}</p> }
@@ -387,7 +453,10 @@ type Section = 'dashboard' | 'register' | 'list' | 'documents' | 'fees' | 'confi
         <div class="modal">
           <div class="panel">
             <h2>{{ pendingAction()==='pay' ? 'Collect the saved fee' : pendingAction()==='confirm' ? 'Confirm this admission' : 'Cancel this registration' }}</h2>
-            <p>{{ pendingAction()==='pay' ? 'The receipt uses ' + (detail()?.registrationFeeAmount ?? '') + ', the fee stored on the registration.' : 'This action is written to the audit log.' }}</p>
+            <p>{{ pendingAction()==='pay' ? 'The receipt uses ' + (detail()?.registrationFeeAmount ?? '') + ', the fee stored on the registration. It is written to the payment ledger now.' : pendingAction()==='cancel' ? 'The registration is marked cancelled. Any receipt and ledger entry stay on the record.' : 'This action is written to the audit log.' }}</p>
+            @if (pendingAction()==='confirm' && blockers().length) {
+              <div class="alert">These documents are still missing, pending, or rejected: {{ blockers().join(', ') }}.</div>
+            }
             @if (pendingAction()==='pay') {
               <label class="stack">Method
                 <select [(ngModel)]="payMethod" name="payMethod"><option>Cash</option><option>UPI</option><option>Card</option><option>Bank transfer</option></select>
@@ -395,7 +464,7 @@ type Section = 'dashboard' | 'register' | 'list' | 'documents' | 'fees' | 'confi
             }
             <div class="actions">
               <button type="button" class="ghost" (click)="pendingAction.set(null)">Back</button>
-              <button type="button" (click)="runPending()">Continue</button>
+              <button type="button" (click)="runPending()" [disabled]="pendingAction()==='confirm' && blockers().length">Continue</button>
             </div>
           </div>
         </div>
@@ -403,75 +472,95 @@ type Section = 'dashboard' | 'register' | 'list' | 'documents' | 'fees' | 'confi
     </section>
   `,
   styles: [`
-    .desk { display: flex; flex-direction: column; gap: 14px; }
-    .hero { display: flex; justify-content: space-between; gap: 18px; align-items: flex-end; padding: 22px 24px; border-radius: 20px; border: 1px solid var(--glass-line, var(--line)); background: linear-gradient(135deg, rgba(255,255,255,.9), rgba(237,240,255,.78)); box-shadow: var(--glass-shadow, var(--shadow)); }
-    h1 { margin: 4px 0; font-size: 30px; letter-spacing: -.04em; color: var(--navy); }
-    h2, h3 { margin: 0 0 8px; color: var(--navy); }
+    .desk { display: flex; flex-direction: column; gap: 16px; }
+    .hero { display: flex; justify-content: space-between; gap: 18px; align-items: flex-end; padding: 26px 28px; border-radius: var(--glass-radius, 20px); border: 1px solid var(--glass-border, var(--line)); background: linear-gradient(145deg, var(--glass-surface-strong, rgba(255,255,255,.92)), var(--glass-highlight, rgba(240,239,255,.72))); box-shadow: var(--glass-shadow, var(--shadow)); backdrop-filter: blur(var(--glass-blur, 18px)); }
+    h1 { margin: 4px 0 6px; font-size: 32px; letter-spacing: -.045em; color: var(--navy); }
+    h2, h3 { margin: 14px 0 8px; color: var(--navy); letter-spacing: -.02em; }
+    .eyebrow { color: var(--primary); font-size: 11px; font-weight: 800; letter-spacing: .14em; }
     .crumbs, .hint, .empty { color: var(--muted); }
     .crumbs span { margin: 0 6px; }
-    .hero p { max-width: 640px; margin: 0; }
+    .hero p { max-width: 680px; margin: 0; }
+    .workspace { display: grid; grid-template-columns: 248px minmax(0, 1fr); gap: 16px; align-items: start; }
+    .workspace-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+    .rail { position: sticky; top: 12px; display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: 18px; border: 1px solid var(--glass-line, var(--line)); background: var(--glass-surface, rgba(255,255,255,.72)); box-shadow: var(--glass-shadow, var(--shadow-sm)); backdrop-filter: blur(var(--glass-blur, 18px)); }
+    .rail-label { padding: 6px 10px 8px; color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+    .rail button { display: flex; gap: 10px; align-items: center; width: 100%; text-align: left; border: 0; border-radius: 12px; padding: 10px 12px; background: transparent; color: var(--navy); }
+    .rail button.on { background: linear-gradient(135deg, var(--primary), var(--primary-hover)); color: white; box-shadow: 0 8px 18px color-mix(in srgb, var(--primary) 28%, transparent); }
     .primary, button { font: inherit; cursor: pointer; }
-    .primary, .actions button, .panel-head > button, .filters > button, .row-actions button { background: var(--primary); color: white; border: 0; border-radius: 12px; padding: 10px 14px; font-weight: 700; }
-    .primary { display: inline-flex; gap: 8px; align-items: center; }
+    .primary, .actions button:not(.ghost), .panel-head > button, .filters > button, .row-actions button:not(.ghost) { background: var(--primary); color: white; border: 0; border-radius: 12px; padding: 10px 14px; font-weight: 700; }
+    .primary { display: inline-flex; gap: 8px; align-items: center; box-shadow: 0 8px 18px color-mix(in srgb, var(--primary) 24%, transparent); }
     .ghost, .sort { background: transparent; color: var(--navy); border: 0; }
-    .row-actions .ghost, .actions .ghost, .doc .ghost { background: white; border: 1px solid var(--line); }
-    .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
-    .tabs button { display: inline-flex; gap: 8px; align-items: center; border: 1px solid var(--glass-line, var(--line)); background: rgba(255,255,255,.7); border-radius: 999px; padding: 8px 12px; color: var(--navy); }
-    .tabs button.on { background: var(--navy); color: white; }
+    .row-actions .ghost, .actions .ghost, .doc .ghost { background: var(--surface); border: 1px solid var(--glass-line, var(--line)); border-radius: 10px; padding: 8px 10px; }
+    button:disabled { opacity: .55; cursor: not-allowed; }
     .metrics { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
-    .metric, .skeleton { text-align: left; border: 1px solid var(--glass-line, var(--line)); border-radius: 18px; padding: 14px; background: rgba(255,255,255,.78); box-shadow: var(--shadow-sm); }
+    .metric, .skeleton { position: relative; overflow: hidden; text-align: left; border: 1px solid var(--glass-line, var(--line)); border-radius: 18px; padding: 14px 14px 14px 16px; background: var(--glass-surface-strong, rgba(255,255,255,.84)); box-shadow: var(--shadow-sm); }
+    .metric::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 3px; background: var(--primary); }
     .metric { color: inherit; }
-    .metric:hover { transform: translateY(-1px); border-color: #c9d2f5; }
+    .metric:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--primary) 35%, var(--line)); }
     .metric i { color: var(--primary); }
     .metric span, .grid span { display: block; color: var(--muted); font-size: 12px; }
-    .metric strong { display: block; font-size: 24px; color: var(--navy); }
-    .skeleton { min-height: 86px; background: linear-gradient(90deg, #eef2f8, #f8fafc, #eef2f8); background-size: 200% 100%; animation: shine 1.2s infinite; }
+    .metric strong { display: block; font-size: 26px; letter-spacing: -.04em; color: var(--navy); }
+    .skeleton { min-height: 92px; background: linear-gradient(90deg, #eef2f8, #f8fafc, #eef2f8); background-size: 200% 100%; animation: shine 1.2s infinite; }
     @keyframes shine { to { background-position: -100% 0; } }
     .track { display: flex; gap: 8px; list-style: none; padding: 0; margin: 0; flex-wrap: wrap; }
-    .track li { display: flex; gap: 8px; align-items: center; padding: 7px 10px; border-radius: 999px; background: rgba(255,255,255,.72); color: var(--muted); font-size: 12px; font-weight: 700; }
+    .track li { display: flex; gap: 8px; align-items: center; padding: 7px 10px; border-radius: 999px; background: var(--glass-surface, rgba(255,255,255,.72)); color: var(--muted); font-size: 12px; font-weight: 700; border: 1px solid var(--glass-line, transparent); }
     .track em { font-style: normal; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: #e7edf6; }
     .track li.done { background: var(--success-soft); color: var(--success); }
     .track li.now { outline: 2px solid var(--primary); color: var(--navy); }
-    .panel { background: rgba(255,255,255,.86); border: 1px solid var(--glass-line, var(--line)); border-radius: 20px; padding: 16px; box-shadow: var(--shadow); }
-    .split { display: grid; grid-template-columns: 1.4fr .8fr; gap: 18px; }
+    .panel { background: var(--glass-surface-strong, rgba(255,255,255,.88)); border: 1px solid var(--glass-line, var(--line)); border-radius: 20px; padding: 18px; box-shadow: var(--glass-shadow, var(--shadow)); }
+    .insight { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .bar-row { display: grid; grid-template-columns: minmax(110px, 160px) 1fr auto; gap: 8px; align-items: center; margin: 8px 0; }
+    .bar { height: 8px; border-radius: 99px; background: #eef1f8; overflow: hidden; }
+    .bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--primary), #8d86f0); }
+    .trend { display: flex; align-items: end; gap: 6px; min-height: 120px; }
+    .col { flex: 1; display: flex; flex-direction: column; justify-content: end; align-items: center; height: 120px; gap: 6px; }
+    .col i { display: block; width: 100%; min-height: 4px; border-radius: 8px 8px 2px 2px; background: linear-gradient(180deg, var(--primary), #c9c4fb); }
+    .col span { color: var(--muted); font-size: 10px; }
     .lead { display: flex; gap: 10px; align-items: center; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--line); background: transparent; padding: 10px 0; }
     .lead strong { min-width: 120px; }
     .lead span { flex: 1; color: var(--muted); }
-    .static { cursor: default; }
+    .who { display: flex; gap: 10px; align-items: center; }
+    .who small { display: block; color: var(--muted); }
+    .avatar { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 11px; background: var(--primary-soft); color: var(--primary); font-size: 11px; font-weight: 800; }
+    .avatar.lg { width: 48px; height: 48px; font-size: 14px; }
     .filters, .fields, .actions, .grid, .checks, .doc, .pager, .profile-head, .panel-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     .panel-head, .profile-head { justify-content: space-between; margin-bottom: 10px; }
     .filters > * { min-width: 150px; }
-    input, select { min-height: 38px; border: 1px solid var(--line); border-radius: 10px; padding: 0 10px; background: white; }
+    input, select { min-height: 40px; border: 1px solid var(--line); border-radius: 10px; padding: 0 10px; background: white; }
+    input:focus, select:focus { border-color: var(--primary); box-shadow: var(--focus); outline: none; }
     .fields label, .stack { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: var(--muted); flex: 1; min-width: 180px; }
     .fields b { color: var(--danger); }
-    .stepper { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
-    .stepper button { border-radius: 999px; padding: 6px 10px; background: #f4f7fb; color: var(--muted); }
-    .stepper button.on, .stepper button.done { color: var(--primary); background: var(--primary-soft); }
+    .stepper { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-bottom: 16px; }
+    .stepper button { display: flex; gap: 8px; align-items: center; border: 1px solid var(--line); border-radius: 14px; padding: 8px; background: #f7f8fc; color: var(--muted); text-align: left; }
+    .stepper em { font-style: normal; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: white; }
+    .stepper button.on, .stepper button.done { color: var(--primary); background: var(--primary-soft); border-color: transparent; }
     .table-wrap { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th, td { text-align: left; padding: 12px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+    tbody tr:hover { background: color-mix(in srgb, var(--primary-soft) 55%, white); }
     .sort { padding: 0; font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
-    .badge { border-radius: 999px; padding: 3px 8px; background: #eef3f8; font-size: 11px; font-weight: 700; }
+    .badge { border-radius: 999px; padding: 3px 8px; background: #eef3f8; font-size: 11px; font-weight: 700; white-space: nowrap; }
     .badge.mini { margin: 0 4px 4px 0; display: inline-block; }
     .badge.good { background: var(--success-soft); color: var(--success); }
     .badge.warn { background: var(--warn-soft); color: var(--warn); }
     .badge.bad { background: var(--danger-soft); color: var(--danger); }
     .badge.miss { background: #f4f6fa; color: var(--muted); }
-    .grid div { flex: 1; min-width: 180px; background: #f8fafc; border-radius: 12px; padding: 10px; }
-    .drawer, .modal { position: fixed; inset: 0; background: rgba(15, 35, 64, .38); display: grid; z-index: 30; overflow: auto; }
+    .grid div { flex: 1; min-width: 160px; background: color-mix(in srgb, var(--primary-soft) 45%, white); border-radius: 12px; padding: 10px; }
+    .drawer, .modal { position: fixed; inset: 0; background: rgba(18, 24, 48, .42); display: grid; z-index: 30; overflow: auto; backdrop-filter: blur(4px); }
     .drawer { justify-content: end; padding: 16px; }
     .modal { place-items: center; padding: 16px; }
-    .profile { width: min(760px, 100%); }
+    .modal .panel { width: min(480px, 100%); }
+    .profile { width: min(840px, 100%); }
     video { width: min(100%, 420px); max-height: 180px; background: #111827; border-radius: 12px; }
     .cam { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; }
-    .toast { position: fixed; right: 16px; bottom: 16px; background: var(--success-soft); color: var(--success); padding: 12px 14px; border-radius: 12px; z-index: 40; }
+    .toast { position: fixed; right: 16px; bottom: 16px; background: var(--success-soft); color: var(--success); padding: 12px 14px; border-radius: 12px; z-index: 40; box-shadow: var(--shadow); }
     .toast.bad, .alert { background: var(--danger-soft); color: var(--danger); }
-    .alert, .ok { padding: 8px 10px; border-radius: 10px; }
+    .alert, .ok { padding: 10px 12px; border-radius: 12px; }
     .ok { background: var(--success-soft); color: var(--success); }
-    .empty { padding: 22px; text-align: center; }
+    .empty { display: grid; gap: 4px; padding: 28px; text-align: center; }
     .row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
-    @media (max-width: 1100px) { .metrics, .split { grid-template-columns: 1fr 1fr; } }
-    @media (max-width: 720px) { .hero, .metrics, .split { display: flex; flex-direction: column; } .drawer { justify-content: stretch; } }
+    @media (max-width: 1100px) { .workspace, .metrics, .insight, .stepper { grid-template-columns: 1fr 1fr; } .rail { position: static; } }
+    @media (max-width: 720px) { .hero, .workspace, .metrics, .insight, .stepper { display: flex; flex-direction: column; } .drawer { justify-content: stretch; } .bar-row { grid-template-columns: 1fr; } }
   `]
 })
 export class RegistrationsComponent implements OnInit, OnDestroy {
@@ -505,7 +594,6 @@ export class RegistrationsComponent implements OnInit, OnDestroy {
   years = signal<any[]>([]);
   classes = signal<any[]>([]);
   sectionChoices = signal<any[]>([]);
-  preview = signal<any>(null);
   toast = signal<string | null>(null);
   toastKind = signal<'ok' | 'bad'>('ok');
   booting = signal(true);
@@ -514,6 +602,7 @@ export class RegistrationsComponent implements OnInit, OnDestroy {
   pendingAction = signal<'pay' | 'confirm' | 'cancel' | null>(null);
   issued = signal<any>(null);
   formError = signal<string | null>(null);
+  loadError = signal<string | null>(null);
   canDecide = false;
   page = 1;
   formStep = 0;
@@ -523,7 +612,6 @@ export class RegistrationsComponent implements OnInit, OnDestroy {
   sortKey = 'created';
   sortDesc = true;
   private summaryLoaded = false;
-  importFile: File | null = null;
   stream: MediaStream | null = null;
   filters = { search: '', academicYearId: '', classId: '', from: '', to: '', feeStatus: '', documentStatus: '', status: '' };
   form: any = this.blank();
@@ -531,8 +619,6 @@ export class RegistrationsComponent implements OnInit, OnDestroy {
   constructor(private api: ApiService, public ctx: SchoolContextService, auth: AuthService, private route: ActivatedRoute) {
     this.canDecide = auth.hasRole('SchoolAdmin') || auth.hasRole('PlatformSuperAdmin') || auth.hasRole('AdmissionOfficer');
   }
-
-  get templateUrl() { return `/api/schools/${this.ctx.schoolId}/registrations/import/template`; }
 
   ngOnInit() {
     const requested = this.route.snapshot.queryParamMap.get('section') as Section | null;
@@ -542,6 +628,7 @@ export class RegistrationsComponent implements OnInit, OnDestroy {
     }
     if (!this.ctx.schoolId) { this.booting.set(false); return; }
     this.form.academicYearId = this.ctx.academicYearId;
+    this.filters.academicYearId = this.ctx.academicYearId || '';
     this.api.getAcademicYears(this.ctx.schoolId).subscribe({ next: rows => this.years.set(rows ?? []) });
     this.api.getClasses(this.ctx.schoolId).subscribe({ next: rows => this.classes.set(rows ?? []) });
     this.reload();
@@ -562,10 +649,17 @@ export class RegistrationsComponent implements OnInit, OnDestroy {
   queueHint() {
     if (this.section() === 'documents') return 'Missing, pending, verified, and rejected documents are shown for each registration.';
     if (this.section() === 'fees') return 'Collection uses the fee saved on the registration. A second payment is rejected.';
-    if (this.section() === 'confirm') return 'A seat can be confirmed after the saved fee is collected.';
+    if (this.section() === 'confirm') return 'A seat can be confirmed after the saved fee is collected and Photo, Identity, and Transfer Certificate are verified.';
     return 'Search by registration number, student name, or guardian phone.';
   }
   mark(key: string) { return this.sortKey === key ? (this.sortDesc ? '↓' : '↑') : ''; }
+  initials(row: any) { return `${row?.firstName || '?'}`.slice(0, 1) + `${row?.lastName || ''}`.slice(0, 1); }
+  blockers() { return (this.detail()?.documentBlockers || (this.detail()?.checklist || []).filter((item: any) => item.status !== 'Verified').map((item: any) => `${item.kind} (${item.status})`)); }
+  share(count: number) { const total = Math.max(1, Number(this.summary().total) || 0); return Math.min(100, Math.round((Number(count) || 0) * 100 / total)); }
+  trendHeight(count: number) {
+    const max = Math.max(1, ...(this.summary().trend || []).map((day: any) => Number(day.count) || 0));
+    return Math.max(8, Math.round((Number(count) || 0) * 100 / max));
+  }
   shortKind(kind: string) { return kind === 'TransferCertificate' ? 'TC' : kind; }
 
   go(id: Section) {
@@ -611,9 +705,10 @@ export class RegistrationsComponent implements OnInit, OnDestroy {
 
   reload() {
     if (!this.ctx.schoolId) return;
-    this.api.getRegistrationSummary(this.ctx.schoolId).subscribe({
+    this.loadError.set(null);
+    this.api.getRegistrationSummary(this.ctx.schoolId, this.ctx.academicYearId || undefined).subscribe({
       next: data => { this.summaryLoaded = true; this.summary.set(data); },
-      error: () => this.summarize(this.rows())
+      error: () => { this.loadError.set('The admissions summary could not be loaded. Counts below stay on the last successful response.'); this.summarize(this.rows()); }
     });
     this.api.getRegistrations(this.ctx.schoolId, {
       ...this.filters, page: this.page, pageSize: 20, sort: this.sortKey, desc: this.sortDesc ? 'true' : 'false'
@@ -625,7 +720,7 @@ export class RegistrationsComponent implements OnInit, OnDestroy {
         this.booting.set(false);
         if (!this.summaryLoaded && parsed.items.length) this.summarize(parsed.items);
       },
-      error: () => { this.booting.set(false); this.show('Could not load registrations.', 'bad'); }
+      error: () => { this.booting.set(false); this.loadError.set('Registrations could not be loaded.'); this.show('Could not load registrations.', 'bad'); }
     });
   }
 
@@ -695,7 +790,7 @@ export class RegistrationsComponent implements OnInit, OnDestroy {
         this.busy.set(false);
         this.editingId = saved.id;
         this.issued.set({ ...(this.issued() || {}), ...saved });
-        this.api.getRegistration(this.ctx.schoolId, saved.id).subscribe({ next: data => this.packet.set(data) });
+        this.api.getRegistration(this.ctx.schoolId, saved.id).subscribe({ next: data => { this.packet.set(data); if (this.detail()?.id === saved.id) this.detail.set(data); } });
         this.reload();
         done();
       },
@@ -762,6 +857,7 @@ export class RegistrationsComponent implements OnInit, OnDestroy {
   }
 
   printAck(id: string) { this.printHtml(this.api.registrationAcknowledgement(this.ctx.schoolId, id)); }
+  printReceipt(id: string) { this.printHtml(this.api.registrationReceipt(this.ctx.schoolId, id)); }
   printForm(id: string) { this.printHtml(this.api.getAdmissionForm(this.ctx.schoolId, id)); }
   private printHtml(call: any) {
     call.subscribe({
@@ -846,24 +942,6 @@ export class RegistrationsComponent implements OnInit, OnDestroy {
       this.sendFile(new File([blob], 'live-photo.jpg', { type: 'image/jpeg' }), 'Photo', id);
       this.stopCam();
     }, 'image/jpeg', 0.9);
-  }
-
-  onFile(ev: Event) {
-    const file = (ev.target as HTMLInputElement).files?.[0];
-    if (!file || !this.ctx.academicYearId) return;
-    this.importFile = file;
-    this.api.previewStudentImport(this.ctx.schoolId, this.ctx.academicYearId, file).subscribe({
-      next: data => this.preview.set(data),
-      error: () => this.show('Could not preview the import.', 'bad')
-    });
-  }
-
-  commit() {
-    if (!this.importFile || !this.canDecide) return;
-    this.api.commitStudentImport(this.ctx.schoolId, this.ctx.academicYearId, this.importFile).subscribe({
-      next: saved => { this.show(`Imported ${saved.imported} students.`); this.preview.set(null); },
-      error: (e) => this.show(e?.error?.error || 'Import failed.', 'bad')
-    });
   }
 
   private fail(message: string) { this.formError.set(message); this.show(message, 'bad'); }
