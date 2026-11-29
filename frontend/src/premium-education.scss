@@ -494,3 +494,137 @@ app-home .preview-body { background: #fff; }
   app-home .nav-inner, app-home .hero-inner { width: min(100% - 28px,1200px); }
   app-home .nav-links { display: none; }
 }
+
+
+/* -------------------------------------------------------------------------
+   Cross-module Education SaaS finish: admissions, people, finance, academics
+   Scoped to the application workspace so public pages and auth remain intact.
+   ------------------------------------------------------------------------- */
+.main-content {
+  --module-ink: #202d49;
+  --module-muted: #77839b;
+  --module-line: #e6eaf2;
+  --module-surface: #fff;
+  color: var(--module-ink);
+}
+.main-content app-registrations,
+.main-content app-student-list,
+.main-content app-staff-list,
+.main-content app-fees,
+.main-content app-attendance,
+.main-content app-examinations { display: block; min-width: 0; }
+.main-content .page-header {
+  display: flex; align-items: flex-start; justify-content: space-between;
+  gap: 20px; margin: 0 0 22px; padding: 23px 26px;
+  border: 1px solid #e8ebf4; border-radius: 18px;
+  background: radial-gradient(circle at 92% 0,rgba(99,91,220,.09),transparent 18rem),#fff;
+  box-shadow: 0 5px 20px rgba(28,43,78,.035);
+}
+.main-content .page-header h1 { margin: 5px 0 6px; color: #202d49; font-size: clamp(23px,2.2vw,30px); font-weight: 820; letter-spacing: -.045em; }
+.main-content .page-header p, .main-content .page-header .text-muted { max-width: 720px; margin: 0; color: #78849b; font-size: 13px; line-height: 1.65; }
+.main-content .eyebrow { color: #625bd0; font-size: 10px; font-weight: 850; letter-spacing: .13em; }
+.main-content .toolbar, .main-content .filter-bar {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 10px;
+  margin: 0 0 17px; padding: 13px 15px; border: 1px solid #e8ebf3;
+  border-radius: 14px; background: #fff; box-shadow: 0 3px 12px rgba(28,43,78,.025);
+}
+.main-content input:not([type=checkbox]):not([type=radio]),
+.main-content select, .main-content textarea {
+  min-height: 40px; border: 1px solid #dfe4ee; border-radius: 10px;
+  background: #fff; color: #273653; padding: 9px 12px; font: inherit; font-size: 13px;
+  outline: none; transition: border-color .16s,box-shadow .16s;
+}
+.main-content input:focus, .main-content select:focus, .main-content textarea:focus {
+  border-color: #8d88e8; box-shadow: 0 0 0 3px rgba(98,88,223,.11);
+}
+.main-content .btn-primary, .main-content button.primary {
+  min-height: 40px; padding: 9px 15px; border: 1px solid #514bc5;
+  border-radius: 10px; background: linear-gradient(135deg,#6862df,#4e48bf);
+  color: #fff; font-size: 12px; font-weight: 760; box-shadow: 0 5px 12px rgba(81,74,196,.15);
+  cursor: pointer; transition: transform .16s,box-shadow .16s;
+}
+.main-content .btn-primary:hover, .main-content button.primary:hover { transform: translateY(-1px); box-shadow: 0 8px 17px rgba(81,74,196,.2); }
+.main-content .btn-ghost { min-height: 36px; border: 1px solid #e1e6f0; border-radius: 9px; background: #fff; color: #52617c; font-weight: 700; }
+.main-content .card, .main-content .session-card, .main-content .panel, .main-content .schedule {
+  border: 1px solid #e7ebf3; border-radius: 16px; background: #fff;
+  box-shadow: 0 5px 20px rgba(28,43,78,.035);
+}
+.main-content .card { padding: 19px; }
+.main-content .text-muted, .main-content .muted, .main-content .muted-sm { color: #7d89a0; }
+.main-content .alert, .main-content .alert-error { border: 1px solid #f3d5d5; border-radius: 11px; background: #fff7f7; color: #a13e48; padding: 11px 14px; }
+.main-content .ok, .main-content .badge-success { border-color: #ccebdc; border-radius: 999px; background: #effaf4; color: #26764e; }
+.main-content .empty-state, .main-content .empty { border: 1px dashed #dce2ee; border-radius: 14px; background: #fbfcff; color: #7b879d; padding: 30px 18px; text-align: center; }
+.main-content table, .main-content .p-datatable-table { width: 100%; border-collapse: separate; border-spacing: 0; }
+.main-content th, .main-content .p-datatable-thead > tr > th {
+  padding: 12px 14px; border-bottom: 1px solid #e9edf4; background: #f7f8fc;
+  color: #68758e; font-size: 10px; font-weight: 850; letter-spacing: .07em; text-transform: uppercase;
+}
+.main-content td, .main-content .p-datatable-tbody > tr > td {
+  padding: 13px 14px; border-bottom: 1px solid #edf0f5; color: #394762; font-size: 12px;
+}
+.main-content tbody tr:hover, .main-content .p-datatable-tbody > tr:hover { background: #fafaff; }
+.main-content .p-paginator { border: 0; border-top: 1px solid #edf0f5; background: #fff; }
+.main-content .form-grid { gap: 15px; }
+.main-content .field label, .main-content label { color: #66738c; font-size: 11px; font-weight: 750; }
+.main-content .dialog-footer { display: flex; justify-content: flex-end; gap: 9px; padding-top: 14px; }
+.main-content .profile { border: 1px solid #e7ebf3; border-radius: 15px; background: #fff; }
+.main-content .avatar, .main-content .portrait { border: 2px solid #fff; background: linear-gradient(145deg,#e9e9ff,#dfeaff); color: #514bc5; box-shadow: 0 0 0 1px #e2e6f1; font-weight: 850; }
+.main-content .metric, .main-content .session-meta { border: 1px solid #e8ebf3; border-radius: 14px; background: #fff; box-shadow: 0 4px 14px rgba(28,43,78,.03); }
+.main-content .metric strong { color: #202d49; }
+.main-content .metric small { color: #8792a7; }
+
+/* Walk-in registration: give the existing multi-step admissions workspace
+   a cohesive executive desk treatment without changing its workflows. */
+.main-content app-registrations .desk { display: block; color: #202d49; }
+.main-content app-registrations .hero {
+  display: flex; align-items: center; justify-content: space-between; gap: 22px;
+  margin: 0 0 19px; padding: 25px 28px; border: 1px solid #e5e8f4;
+  border-radius: 19px; background: radial-gradient(circle at 88% 8%,rgba(107,101,229,.14),transparent 20rem),linear-gradient(120deg,#fff,#f8f9ff);
+  box-shadow: 0 7px 22px rgba(30,43,79,.045);
+}
+.main-content app-registrations .hero h1 { margin: 5px 0 7px; color: #202d49; font-size: 29px; font-weight: 850; letter-spacing: -.05em; }
+.main-content app-registrations .hero p { max-width: 690px; margin: 0; color: #7a869d; font-size: 12px; line-height: 1.7; }
+.main-content app-registrations .crumbs { margin-bottom: 10px; color: #8792a8; font-size: 11px; font-weight: 650; }
+.main-content app-registrations .eyebrow { margin-bottom: 3px; }
+.main-content app-registrations .workspace { display: grid; grid-template-columns: 218px minmax(0,1fr); gap: 18px; align-items: start; }
+.main-content app-registrations .rail {
+  position: sticky; top: 18px; display: flex; flex-direction: column; gap: 5px;
+  padding: 12px; border: 1px solid #e7eaf3; border-radius: 16px; background: #fff;
+  box-shadow: 0 5px 18px rgba(28,43,78,.035);
+}
+.main-content app-registrations .rail-label { padding: 8px 10px; color: #9aa4b7; font-size: 9px; font-weight: 850; letter-spacing: .13em; }
+.main-content app-registrations .rail button {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px;
+  padding: 9px 11px; border: 0; border-radius: 9px; background: transparent;
+  color: #68758e; text-align: left; font-size: 11px; font-weight: 700; cursor: pointer;
+}
+.main-content app-registrations .rail button:hover,
+.main-content app-registrations .rail button.active { background: #f0efff; color: #514bc5; }
+.main-content app-registrations .workspace-main { min-width: 0; }
+.main-content app-registrations .metrics { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 11px; margin-bottom: 17px; }
+.main-content app-registrations .metric { min-width: 0; padding: 15px; }
+.main-content app-registrations .metric > strong { display: block; margin: 10px 0 4px; font-size: 25px; font-weight: 850; letter-spacing: -.04em; }
+.main-content app-registrations .metric > span, .main-content app-registrations .metric small { color: #8490a6; font-size: 10px; }
+.main-content app-registrations .track { overflow: hidden; height: 8px; border-radius: 99px; background: #edf0f7; }
+.main-content app-registrations .track > span, .main-content app-registrations .bar { border-radius: 99px; background: linear-gradient(90deg,#716be5,#4e49bd); }
+.main-content app-registrations .insight { border: 1px solid #e7eaf3; border-radius: 14px; background: #fff; padding: 16px; }
+.main-content app-registrations .panel { padding: 17px; }
+.main-content app-registrations .panel h2, .main-content app-registrations .panel h3 { color: #283653; font-size: 14px; font-weight: 800; }
+.main-content app-registrations .toast { border: 1px solid #ccebdc; border-radius: 11px; background: #f0fbf5; color: #26764e; padding: 11px 14px; }
+.main-content app-registrations .toast.bad { border-color: #f1d2d4; background: #fff6f6; color: #a13e48; }
+@media (max-width: 1050px) {
+  .main-content app-registrations .workspace { grid-template-columns: 1fr; }
+  .main-content app-registrations .rail { position: static; flex-direction: row; flex-wrap: wrap; }
+  .main-content app-registrations .rail-label { width: 100%; }
+}
+@media (max-width: 760px) {
+  .main-content .page-header, .main-content app-registrations .hero { align-items: flex-start; flex-direction: column; padding: 19px; }
+  .main-content app-registrations .metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .main-content app-registrations .rail { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .main-content .toolbar, .main-content .filter-bar { align-items: stretch; }
+}
+@media (max-width: 420px) {
+  .main-content app-registrations .metrics { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .main-content app-registrations .metric { padding: 11px; }
+  .main-content app-registrations .hero h1 { font-size: 24px; }
+}
