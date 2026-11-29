@@ -726,3 +726,70 @@ app-home .preview-body { background: #fff; }
  .main-content app-enquiry-desk .kpis { grid-template-columns:repeat(2,minmax(0,1fr)); }
  .main-content app-lesson-plans .plans-table-scroll { overflow-x:auto; }
 }
+
+
+/* Student, parent and teacher portals share one coherent SaaS visual language. */
+.main-content app-parent-dashboard, .main-content app-student-dashboard,
+.main-content app-teacher-dashboard { display:block; min-width:0; }
+.main-content app-parent-dashboard .welcome, .main-content app-student-dashboard .welcome,
+.main-content app-teacher-dashboard .welcome {
+ display:flex; align-items:center; justify-content:space-between; gap:18px;
+ margin:0 0 19px; padding:23px 26px; border:1px solid #e6e9f3; border-radius:18px;
+ background:radial-gradient(circle at 90% 10%,rgba(99,91,220,.11),transparent 19rem),#fff;
+ box-shadow:0 6px 20px rgba(28,43,78,.04);
+}
+.main-content app-parent-dashboard .welcome h1, .main-content app-student-dashboard .welcome h1,
+.main-content app-teacher-dashboard .welcome h1 { color:#202d49; font-size:27px; font-weight:850; letter-spacing:-.045em; }
+.main-content app-parent-dashboard .welcome p, .main-content app-student-dashboard .welcome p,
+.main-content app-teacher-dashboard .welcome p { color:#7b879d; font-size:12px; line-height:1.65; }
+.main-content app-parent-dashboard .stats-row, .main-content app-student-dashboard .stats-row,
+.main-content app-teacher-dashboard .stats-row { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin:0 0 19px; }
+.main-content app-parent-dashboard .stat-card, .main-content app-student-dashboard .stat-card,
+.main-content app-teacher-dashboard .stat-card {
+ display:flex; align-items:center; gap:13px; min-width:0; padding:16px;
+ border:1px solid #e7eaf3; border-radius:15px; background:#fff;
+ box-shadow:0 5px 18px rgba(28,43,78,.035);
+}
+.main-content app-parent-dashboard .stat-icon, .main-content app-student-dashboard .stat-icon,
+.main-content app-teacher-dashboard .stat-icon { display:grid; width:40px; height:40px; flex:0 0 40px; place-items:center; border-radius:12px; background:#f0efff; color:#5751c9; }
+.main-content app-parent-dashboard .stat-card strong, .main-content app-student-dashboard .stat-card strong,
+.main-content app-teacher-dashboard .stat-card strong { color:#202d49; font-size:23px; font-weight:850; }
+.main-content app-parent-dashboard .shortcuts, .main-content app-student-dashboard .shortcuts {
+ display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin:0 0 19px;
+}
+.main-content app-parent-dashboard .shortcuts a, .main-content app-student-dashboard .shortcuts a {
+ display:flex; align-items:center; gap:9px; min-height:53px; padding:11px 13px;
+ border:1px solid #e7eaf3; border-radius:12px; background:#fff; color:#56637d;
+ font-size:11px; font-weight:750; text-decoration:none; box-shadow:0 3px 12px rgba(28,43,78,.025);
+}
+.main-content app-parent-dashboard .shortcuts a:hover, .main-content app-student-dashboard .shortcuts a:hover {
+ border-color:#cbc9f2; background:#fafaff; color:#514bc5; transform:translateY(-1px);
+}
+.main-content app-parent-dashboard .panel, .main-content app-student-dashboard .panel,
+.main-content app-teacher-dashboard .panel {
+ min-width:0; padding:17px; border:1px solid #e7eaf3; border-radius:15px;
+ background:#fff; box-shadow:0 5px 18px rgba(28,43,78,.035);
+}
+.main-content app-parent-dashboard .content-grid, .main-content app-student-dashboard .content-grid,
+.main-content app-teacher-dashboard .dashboard-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:15px; }
+.main-content app-parent-dashboard .panel-heading, .main-content app-student-dashboard .panel-heading,
+.main-content app-teacher-dashboard .panel-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; padding-bottom:12px; border-bottom:1px solid #edf0f5; }
+.main-content app-parent-dashboard .panel-heading .eyebrow, .main-content app-student-dashboard .panel-heading .eyebrow,
+.main-content app-teacher-dashboard .panel-heading .eyebrow { color:#5963a0; font-size:10px; font-weight:850; letter-spacing:.1em; }
+.main-content app-teacher-dashboard .assignment-card { border:1px solid #e7eaf3; border-radius:13px; background:#fff; padding:14px; }
+.main-content app-teacher-dashboard .assignment-card:hover { border-color:#cbc9f2; box-shadow:0 7px 17px rgba(28,43,78,.06); }
+.main-content app-teacher-dashboard .action-row { display:flex; align-items:center; gap:11px; padding:12px 0; border-bottom:1px solid #edf0f5; }
+.main-content app-teacher-dashboard .action-icon { display:grid; width:35px; height:35px; place-items:center; border-radius:10px; background:#f0efff; color:#5751c9; }
+.main-content app-parent-dashboard .child-chip { border:1px solid #e3e7f0; border-radius:999px; background:#fff; color:#66738c; padding:7px 12px; font-size:11px; font-weight:750; }
+.main-content app-parent-dashboard .child-chip.selected { border-color:#cbc9f2; background:#f0efff; color:#514bc5; }
+@media(max-width:1000px) {
+ .main-content app-parent-dashboard .stats-row, .main-content app-student-dashboard .stats-row,
+ .main-content app-teacher-dashboard .stats-row { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .main-content app-parent-dashboard .shortcuts, .main-content app-student-dashboard .shortcuts { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media(max-width:700px) {
+ .main-content app-parent-dashboard .welcome, .main-content app-student-dashboard .welcome,
+ .main-content app-teacher-dashboard .welcome { align-items:flex-start; flex-direction:column; padding:19px; }
+ .main-content app-parent-dashboard .content-grid, .main-content app-student-dashboard .content-grid,
+ .main-content app-teacher-dashboard .dashboard-grid { grid-template-columns:1fr; }
+}
