@@ -323,3 +323,174 @@ button { -webkit-tap-highlight-color: transparent; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+
+/* Dashboard patterns shared by administrator, teacher, student and family workspaces */
+.main-content .welcome,
+.main-content .campus .mast {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin: 0 0 24px;
+  padding: 26px 28px;
+  border: 1px solid #e6e9fa;
+  border-radius: 20px;
+  background:
+    radial-gradient(circle at 88% 15%, rgba(113,119,238,.12), transparent 18rem),
+    linear-gradient(115deg,#fff 0%,#f7f8ff 100%);
+  box-shadow: var(--edu-shadow-sm);
+}
+.main-content .welcome h1,
+.main-content .campus .mast h1 {
+  margin: 7px 0 8px;
+  color: #1d2b49;
+  font-size: clamp(25px,2.6vw,34px);
+  font-weight: 820;
+  letter-spacing: -.05em;
+  line-height: 1.12;
+}
+.main-content .welcome p,
+.main-content .campus .mast .lede { color: #75829a; font-size: 13px; line-height: 1.6; }
+.main-content .primary-action,
+.main-content .gold-btn {
+  display: inline-flex;
+  min-height: 42px;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 0 16px;
+  border: 1px solid #4f46c8;
+  border-radius: 11px;
+  background: linear-gradient(135deg,#625ce0,#4942bd);
+  color: #fff;
+  box-shadow: 0 7px 16px rgba(79,70,200,.18);
+  font-size: 12px;
+  font-weight: 780;
+  text-decoration: none;
+}
+.main-content .primary-action:hover,
+.main-content .gold-btn:hover { background: #4038b4; transform: translateY(-1px); }
+.main-content .stats-row,
+.main-content .metric-strip {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 14px;
+  margin: 0 0 22px;
+}
+.main-content .stat-card,
+.main-content .metric {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid #e7ebf3;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: var(--edu-shadow-sm);
+  text-decoration: none;
+}
+.main-content .stat-card > span:last-child,
+.main-content .metric { color: #243451; }
+.main-content .stat-card small,
+.main-content .metric .metric-label { color: #77849c; font-size: 11px; font-weight: 750; }
+.main-content .stat-card strong,
+.main-content .metric > strong { display: block; margin: 4px 0; color: #1d2b49; font-size: 25px; font-weight: 820; letter-spacing: -.045em; }
+.main-content .stat-card em,
+.main-content .metric small { color: #929db0; font-size: 10px; font-style: normal; }
+.main-content .stat-icon,
+.main-content .metric .metric-label i,
+.main-content .campus .metric-label i {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  place-items: center;
+  border-radius: 13px;
+  background: #efefff;
+  color: #5550c8;
+  font-size: 16px;
+}
+.main-content .stat-icon.teal { background: #e8f7f4; color: #168b78; }
+.main-content .stat-icon.blue { background: #eaf3ff; color: #3478c8; }
+.main-content .stat-icon.violet { background: #f0edff; color: #6b55c9; }
+.main-content .dashboard-grid { display: grid; grid-template-columns: minmax(0,1.5fr) minmax(280px,1fr); gap: 18px; }
+.main-content .panel,
+.main-content .empty-card,
+.main-content .children-section,
+.main-content .campus .focus-card,
+.main-content .campus .attendance-feature,
+.main-content .campus .staff-feature {
+  border: 1px solid #e7ebf3;
+  border-radius: 17px;
+  background: #fff;
+  box-shadow: var(--edu-shadow-sm);
+}
+.main-content .panel { padding: 20px; }
+.main-content .panel-heading h2,
+.main-content .section-heading h2 { color: #243451; font-size: 17px; font-weight: 800; letter-spacing: -.025em; }
+.main-content .panel-heading p { color: #8591a6; font-size: 11px; }
+.main-content .shortcuts { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; margin: 0 0 20px; }
+.main-content .shortcuts a {
+  display: flex;
+  min-height: 58px;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid #e7ebf3;
+  border-radius: 13px;
+  background: #fff;
+  color: #4b5873;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.main-content .shortcuts a > i:first-child { color: #5a55cf; font-size: 16px; }
+.main-content .shortcuts a > i:last-child { margin-left: auto; color: #a1aabd; font-size: 11px; }
+.main-content .shortcuts a:hover { border-color: #cbc9f2; background: #fafaff; transform: translateY(-1px); }
+.main-content .campus .mast { padding: 28px 30px; }
+.main-content .campus .mast .eyebrow { color: #5c58c9; }
+.main-content .campus .school-plate { border: 1px solid #e7eaf4; border-radius: 14px; background: rgba(255,255,255,.82); box-shadow: var(--edu-shadow-sm); }
+.main-content .campus .metric-strip { grid-template-columns: repeat(4,minmax(0,1fr)); }
+.main-content .campus .metric { display: block; padding: 18px; }
+.main-content .campus .metric .metric-label { display: flex; align-items: center; gap: 9px; }
+.main-content .campus .metric .metric-label i { width: 34px; height: 34px; border-radius: 11px; }
+.main-content .campus .metric > strong { margin: 13px 0 2px; font-size: 27px; }
+.main-content .campus .metric small { display: block; }
+.main-content .campus .metric:hover { border-color: #cbc9f2; box-shadow: var(--edu-shadow); transform: translateY(-2px); }
+.main-content .campus .school-plate { padding: 12px 15px; }
+.main-content .campus .gold-btn { margin-top: 12px; }
+
+/* Public school website: keep its existing enquiry and portal routes intact */
+app-home { display: block; min-height: 100vh; background: #f6f8fd; color: #1d2b49; }
+app-home .nav { position: sticky; top: 0; z-index: 30; border-bottom: 1px solid rgba(226,232,243,.9); background: rgba(255,255,255,.92); backdrop-filter: blur(18px); }
+app-home .nav-inner { width: min(1200px,calc(100% - 48px)); min-height: 76px; margin: 0 auto; }
+app-home .nav-brand { color: #1e2b49; font-weight: 850; letter-spacing: -.035em; }
+app-home .nav-logo { display: grid; width: 40px; height: 40px; place-items: center; border-radius: 13px; background: linear-gradient(145deg,#6864e8,#4440bd); color: #fff; box-shadow: 0 7px 16px rgba(79,70,200,.18); }
+app-home .nav-links a { color: #697791; font-size: 13px; font-weight: 650; }
+app-home .nav-links a:hover { color: #4f46c8; }
+app-home .nav-cta,
+app-home .btn-primary-lg { border-radius: 11px; background: linear-gradient(135deg,#625ce0,#4942bd); box-shadow: 0 7px 16px rgba(79,70,200,.17); font-weight: 750; }
+app-home .hero { position: relative; overflow: hidden; background: radial-gradient(circle at 78% 28%,rgba(104,100,232,.13),transparent 27rem),linear-gradient(135deg,#f8f9ff,#eef3ff); }
+app-home .hero-inner { width: min(1200px,calc(100% - 48px)); margin: 0 auto; }
+app-home .hero h1 { color: #1c2a49; font-size: clamp(42px,5.5vw,68px); font-weight: 850; letter-spacing: -.06em; line-height: 1.02; }
+app-home .hero-accent { color: #514bc8; }
+app-home .hero-sub { max-width: 580px; color: #6f7d96; font-size: 16px; line-height: 1.75; }
+app-home .hero-badge { border: 1px solid #e0e2fb; border-radius: 999px; background: rgba(255,255,255,.8); color: #514bc8; font-weight: 750; }
+app-home .dashboard-preview { border: 1px solid rgba(218,225,241,.95); border-radius: 20px; background: #fff; box-shadow: 0 30px 80px rgba(31,48,92,.16); }
+app-home .preview-topbar { background: #f8f9fd; }
+app-home .preview-body { background: #fff; }
+@media (max-width: 900px) {
+  .main-content .dashboard-grid { grid-template-columns: 1fr; }
+  .main-content .campus .metric-strip { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 640px) {
+  .main-content .welcome, .main-content .campus .mast { align-items: flex-start; flex-direction: column; padding: 20px; }
+  .main-content .stats-row, .main-content .metric-strip { grid-template-columns: 1fr; }
+  .main-content .campus .metric-strip { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .main-content .shortcuts { grid-template-columns: 1fr; }
+  app-home .nav-inner, app-home .hero-inner { width: min(100% - 28px,1200px); }
+  app-home .nav-links { display: none; }
+}
