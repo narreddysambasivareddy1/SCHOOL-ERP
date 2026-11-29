@@ -63,7 +63,8 @@ public class FeesController(AppDbContext db, Application.Interfaces.IAuditServic
         var scheduled = items.Sum(i => i.Amount);
         var paid = await db.Payments
             .Where(p => p.SchoolId == schoolId && p.TenantId == tenantId && p.StudentId == studentId
-                && p.AcademicYearId == academicYearId && p.Status == PaymentStatus.Successful)
+                && p.AcademicYearId == academicYearId && p.Status == PaymentStatus.Successful
+                && (p.ReceiptNumber == null || !p.ReceiptNumber.StartsWith("RFE-")))
             .SumAsync(p => (decimal?)p.Amount, ct) ?? 0m;
         return Ok(new { items, total = scheduled, paid, outstanding = scheduled - paid });
     }

@@ -480,33 +480,67 @@ public class RegistrationService(AppDbContext db, IAuditService audit)
             d.Verified ? "Verified" : d.VerifiedAt is null ? "Pending" : "Rejected")).ToList();
     }
 
-    public async Task<object> PreviewImportAsync(Guid schoolId, Guid academicYearId, string csv, CancellationToken ct)
+    public async Task<object> PreviewImportAsync(Guid schoolId, Guid tenantId, Guid academicYearId, string csv, CancellationToken ct)
     {
-        var (rows, errors, preview) = await ValidateImportAsync(schoolId, csv, ct);
+        var (rows, errors, preview) = await ValidateImportAsync(schoolId, tenantId, csv, ct);
         return new { academicYearId, total = rows.Count, errors, rows = preview };
     }
 
     public async Task<object> CommitImportAsync(Guid schoolId, Guid tenantId, Guid academicYearId, string csv, string actor, CancellationToken ct)
     {
-        var (parsed, errors, _) = await ValidateImportAsync(schoolId, csv, ct);
+        var (parsed, errors, _) = await ValidateImportAsync(schoolId, tenantId, csv, ct);
         if (errors > 0) throw new InvalidOperationException("Fix validation errors before committing. No rows were imported.");
-        var classes = await db.Classes.Where(c => c.SchoolId == schoolId).Include(c => c.Sections).ToListAsync(ct);
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-        var created = 0;
-        foreach (var row in parsed)
+        var classes = await db.Classes.Where(c => c.SchoolId == schoolId && c.TenantId == tenantId).Include(c => c.Sections).ToListAsync(ct);
+        async Task<int> ImportRows()
         {
-            var cls = classes.First(c => c.Name.Equals(Row(row, "className"), StringComparison.OrdinalIgnoreCase));
-            var section = cls.Sections.First(s => s.Name.Equals(Row(row, "sectionName"), StringComparison.OrdinalIgnoreCase));
-            var req = new CreateStudentRequest(
-                Row(row, "firstName"), Row(row, "lastName"),
-                DateOnly.Parse(Row(row, "dateOfBirth"), CultureInfo.InvariantCulture),
-                academicYearId, cls.Id, section.Id, Row(row, "rollNumber"));
-            var studentService = new StudentService(db);
-            await studentService.CreateStudentAsync(req, schoolId, tenantId, actor, ct);
-            created++;
+            var created = 0;
+            foreach (var row in parsed)
+            {
+                var cls = classes.First(c => c.Name.Equals(Row(row, "className"), StringComparison.OrdinalIgnoreCase));
+                var section = cls.Sections.First(s => s.TenantId == tenantId && s.Name.Equals(Row(row, "sectionName"), StringComparison.OrdinalIgnoreCase));
+                var req = new CreateStudentRequest(
+                    Row(row, "firstName"), Row(row, "lastName"),
+                    DateOnly.Parse(Row(row, "dateOfBirth"), CultureInfo.InvariantCulture),
+                    academicYearId, cls.Id, section.Id, Row(row, "rollNumber"));
+                var studentService = new StudentService(db);
+                var student = await studentService.CreateStudentAsync(req, schoolId, tenantId, actor, ct);
+                await AttachImportedGuardianAsync(tenantId, student.Id, Row(row, "guardianName"), Digits(Row(row, "guardianPhone")), actor, ct);
+                created++;
+            }
+            return created;
         }
+        if (!db.Database.IsRelational())
+            return new { imported = await ImportRows() };
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var imported = await ImportRows();
         await tx.CommitAsync(ct);
-        return new { imported = created };
+        return new { imported };
+    }
+
+    private async Task AttachImportedGuardianAsync(Guid tenantId, Guid studentId, string name, string phone, string actor, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(name) || phone.Length < 8) return;
+        var parts = name.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+        var guardian = new Guardian
+        {
+            TenantId = tenantId,
+            FirstName = parts[0],
+            LastName = parts.Length > 1 ? parts[1] : "",
+            Phone = phone,
+            CreatedBy = actor
+        };
+        db.Guardians.Add(guardian);
+        db.StudentGuardians.Add(new StudentGuardian
+        {
+            TenantId = tenantId,
+            StudentId = studentId,
+            Guardian = guardian,
+            Relationship = "Guardian",
+            IsPrimary = true,
+            ReceivesNotifications = true,
+            CreatedBy = actor
+        });
+        await db.SaveChangesAsync(ct);
     }
 
     private async Task<object> InTransactionAsync(Func<Task<object>> action, CancellationToken ct)
@@ -691,9 +725,9 @@ public class RegistrationService(AppDbContext db, IAuditService audit)
         return "Seat Confirmation";
     }
 
-    private async Task<(List<Dictionary<string, string>> Rows, int Errors, List<object> Preview)> ValidateImportAsync(Guid schoolId, string csv, CancellationToken ct)
+    private async Task<(List<Dictionary<string, string>> Rows, int Errors, List<object> Preview)> ValidateImportAsync(Guid schoolId, Guid tenantId, string csv, CancellationToken ct)
     {
-        var classes = await db.Classes.Where(c => c.SchoolId == schoolId).Include(c => c.Sections).ToListAsync(ct);
+        var classes = await db.Classes.Where(c => c.SchoolId == schoolId && c.TenantId == tenantId).Include(c => c.Sections).ToListAsync(ct);
         var rows = ParseCsv(csv);
         var preview = new List<object>();
         var errors = 0;
@@ -706,8 +740,15 @@ public class RegistrationService(AppDbContext db, IAuditService audit)
                 issues.Add("dateOfBirth must be YYYY-MM-DD");
             var cls = classes.FirstOrDefault(c => c.Name.Equals(Row(row, "className"), StringComparison.OrdinalIgnoreCase));
             if (cls is null) issues.Add("className not found");
-            else if (!cls.Sections.Any(s => s.Name.Equals(Row(row, "sectionName"), StringComparison.OrdinalIgnoreCase)))
+            else if (!cls.Sections.Any(s => s.TenantId == tenantId && s.Name.Equals(Row(row, "sectionName"), StringComparison.OrdinalIgnoreCase)))
                 issues.Add("sectionName not found");
+            var guardianPhone = Digits(Row(row, "guardianPhone"));
+            if (guardianPhone.Length > 0 && guardianPhone.Length < 8)
+                issues.Add("guardianPhone must contain at least 8 digits");
+            if (!string.IsNullOrWhiteSpace(Row(row, "guardianName")) && guardianPhone.Length < 8)
+                issues.Add("guardianPhone required with guardianName");
+            if (guardianPhone.Length >= 8 && string.IsNullOrWhiteSpace(Row(row, "guardianName")))
+                issues.Add("guardianName required with guardianPhone");
             if (issues.Count > 0) errors++;
             preview.Add(new { row, issues, valid = issues.Count == 0 });
         }

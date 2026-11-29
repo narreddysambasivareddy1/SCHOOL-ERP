@@ -214,6 +214,27 @@ public class RegistrationServiceTests
         desk.Should().NotContain("Teacher");
     }
 
+    [Fact]
+    public async Task Import_MapsGuardianNameAndPhone_AndRejectsAShortPhone()
+    {
+        var (db, school, tenant, year, cls, section) = await Seed();
+        var svc = new RegistrationService(db, new AuditService(db));
+        var csv = "firstName,lastName,dateOfBirth,className,sectionName,rollNumber,guardianName,guardianPhone\nAarav,Mehta,2014-06-12,Grade 1,A,1,Priya Mehta,9876543210\n";
+        var saved = await svc.CommitImportAsync(school, tenant, year, csv, "admin", CancellationToken.None);
+        saved.GetType().GetProperty("imported")!.GetValue(saved).Should().Be(1);
+        var guardian = await db.Guardians.SingleAsync();
+        guardian.FirstName.Should().Be("Priya");
+        guardian.LastName.Should().Be("Mehta");
+        guardian.Phone.Should().Be("9876543210");
+        (await db.StudentGuardians.CountAsync()).Should().Be(1);
+
+        var bad = csv.Replace("9876543210", "12345");
+        var preview = await svc.PreviewImportAsync(school, tenant, year, bad, CancellationToken.None);
+        preview.GetType().GetProperty("errors")!.GetValue(preview).Should().Be(1);
+        var commit = () => svc.CommitImportAsync(school, tenant, year, bad, "admin", CancellationToken.None);
+        await commit.Should().ThrowAsync<InvalidOperationException>().WithMessage("*No rows were imported*");
+    }
+
     private static string? RolesOf(string method) =>
         typeof(RegistrationsController).GetMethod(method)!.GetCustomAttribute<AuthorizeAttribute>()!.Roles;
 

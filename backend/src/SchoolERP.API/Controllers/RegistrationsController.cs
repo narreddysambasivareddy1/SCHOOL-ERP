@@ -182,7 +182,7 @@ public class RegistrationsController(RegistrationService registrations, AppDbCon
     {
         using var reader = new StreamReader(file.OpenReadStream());
         var csv = await reader.ReadToEndAsync(ct);
-        return Ok(await registrations.PreviewImportAsync(schoolId, academicYearId, csv, ct));
+        return Ok(await registrations.PreviewImportAsync(schoolId, Tenant(), academicYearId, csv, ct));
     }
 
     [HttpPost("import/commit")]
