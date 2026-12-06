@@ -40,6 +40,7 @@ export const routes: Routes = [
       { path: 'homework', canActivate: [roleGuard(Roles.academics)], loadComponent: () => import('./features/homework/homework.component').then(m => m.HomeworkComponent) },
       { path: 'examinations', canActivate: [roleGuard(Roles.academics)], loadComponent: () => import('./features/examinations/examinations.component').then(m => m.ExaminationsComponent) },
       { path: 'leave', canActivate: [roleGuard(Roles.leave)], loadComponent: () => import('./features/leave/leave.component').then(m => m.LeaveComponent) },
+      { path: 'organization', canActivate: [roleGuard(Roles.leadership)], loadComponent: () => import('./features/organization/organization-admin.component').then(m => m.OrganizationAdminComponent) },
       { path: 'settings', canActivate: [roleGuard(Roles.leadership)], loadComponent: () => import('./features/settings/settings.component').then(m => m.SettingsComponent) },
       { path: 'integrations', canActivate: [roleGuard(Roles.leadership)], loadComponent: () => import('./features/integrations/integrations.component').then(m => m.IntegrationsComponent) },
       { path: 'timetable', canActivate: [roleGuard(Roles.academics)], loadComponent: () => import('./features/timetable/timetable.component').then(m => m.TimetableComponent) },
