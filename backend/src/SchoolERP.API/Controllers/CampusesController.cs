@@ -18,11 +18,17 @@ public class CampusesController(AppDbContext db) : ControllerBase
     [HttpGet]
     public async Task<IActionResult> GetAll(Guid schoolId, CancellationToken ct)
     {
-        var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
+        if (!TryGetScope(out var tenantId, out var sessionSchoolId, out var campusId))
+            return Unauthorized();
+        if (sessionSchoolId != schoolId) return Forbid();
         if (!await SchoolExists(schoolId, tenantId, ct)) return NotFound();
 
-        var campuses = await db.Campuses
-            .Where(c => c.TenantId == tenantId && c.SchoolId == schoolId)
+        var campusesQuery = db.Campuses
+            .Where(c => c.TenantId == tenantId && c.SchoolId == schoolId);
+        if (campusId.HasValue)
+            campusesQuery = campusesQuery.Where(c => c.Id == campusId.Value);
+
+        var campuses = await campusesQuery
             .OrderBy(c => c.Name)
             .Select(c => new { c.Id, c.Name, c.Address, c.IsActive })
             .ToListAsync(ct);
@@ -37,7 +43,9 @@ public class CampusesController(AppDbContext db) : ControllerBase
         if (string.IsNullOrWhiteSpace(request.Name))
             return BadRequest(new { error = "Campus name is required." });
 
-        var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
+        if (!TryGetScope(out var tenantId, out var sessionSchoolId, out var campusId))
+            return Unauthorized();
+        if (sessionSchoolId != schoolId || campusId.HasValue) return Forbid();
         if (!await SchoolExists(schoolId, tenantId, ct)) return NotFound();
 
         var duplicate = await db.Campuses.AnyAsync(c =>
@@ -70,7 +78,11 @@ public class CampusesController(AppDbContext db) : ControllerBase
         if (string.IsNullOrWhiteSpace(request.Name))
             return BadRequest(new { error = "Campus name is required." });
 
-        var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
+        if (!TryGetScope(out var tenantId, out var sessionSchoolId, out var assignedCampusId))
+            return Unauthorized();
+        if (sessionSchoolId != schoolId || (assignedCampusId.HasValue && assignedCampusId.Value != campusId))
+            return Forbid();
+
         var campus = await db.Campuses.FirstOrDefaultAsync(c =>
             c.Id == campusId && c.TenantId == tenantId && c.SchoolId == schoolId, ct);
         if (campus is null) return NotFound();
@@ -86,6 +98,23 @@ public class CampusesController(AppDbContext db) : ControllerBase
         await db.SaveChangesAsync(ct);
 
         return Ok(new { campus.Id, campus.Name, campus.Address, campus.IsActive });
+    }
+
+    private bool TryGetScope(out Guid tenantId, out Guid? schoolId, out Guid? campusId)
+    {
+        tenantId = Guid.Empty;
+        schoolId = null;
+        campusId = null;
+
+        if (!Guid.TryParse(User.FindFirstValue("tid"), out tenantId) || tenantId == Guid.Empty)
+            return false;
+
+        if (Guid.TryParse(User.FindFirstValue("sid"), out var parsedSchoolId))
+            schoolId = parsedSchoolId;
+        if (Guid.TryParse(User.FindFirstValue("cid"), out var parsedCampusId))
+            campusId = parsedCampusId;
+
+        return schoolId.HasValue;
     }
 
     private Task<bool> SchoolExists(Guid schoolId, Guid tenantId, CancellationToken ct) =>
