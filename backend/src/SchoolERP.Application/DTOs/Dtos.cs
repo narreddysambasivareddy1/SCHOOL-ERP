@@ -1,12 +1,13 @@
 namespace SchoolERP.Application.DTOs;
 
 // Auth
-public record LoginRequest(string Email, string Password, string? SchoolCode = null);
+public record LoginRequest(string Email, string Password, string? SchoolCode = null, Guid? SchoolId = null, Guid? CampusId = null);
 public record SchoolSessionDto(
     Guid TenantId, Guid SchoolId, string SchoolName, string Slug,
     Guid? AcademicYearId, string? AcademicYearName,
     string? LogoUrl, string? PrimaryColor,
-    string Locale, string Currency, string TimeZone);
+    string Locale, string Currency, string TimeZone,
+    Guid? CampusId = null, string? CampusName = null);
 public record LoginResponse(string AccessToken, string TokenType, int ExpiresIn, UserDto User, SchoolSessionDto? School);
 public record UserDto(Guid Id, string Email, string FirstName, string LastName, IEnumerable<string> Roles);
 
