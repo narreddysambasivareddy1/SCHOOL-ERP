@@ -84,6 +84,9 @@ public class UserRole : BaseEntity
     public Guid RoleId { get; set; }
     public Role? Role { get; set; }
     public Guid? SchoolId { get; set; }
+    // Null means organization-wide or school-wide access; a value scopes this role to one campus.
+    public Guid? CampusId { get; set; }
+    public Campus? Campus { get; set; }
     public DateTime? ExpiresAt { get; set; }
     public string? GrantedBy { get; set; }
 }
