@@ -47,6 +47,7 @@ const ALL_NAV: NavItem[] = [
   { label: 'Transport', icon: 'pi pi-map', route: '/transport', group: 'Operations', roles: Roles.transport },
   { label: 'Messages', icon: 'pi pi-send', route: '/communications', group: 'Operations', roles: Roles.messages },
   { label: 'Announcements', icon: 'pi pi-megaphone', route: '/announcements', group: 'Operations', roles: Roles.announcements },
+  { label: 'Website CMS', icon: 'pi pi-globe', route: '/cms', group: 'Operations', roles: Roles.leadership },
 
   { label: 'Analytics', icon: 'pi pi-chart-bar', route: '/analytics', group: 'Reports & Administration', roles: Roles.leadership },
   { label: 'Audit', icon: 'pi pi-history', route: '/audit', group: 'Reports & Administration', roles: Roles.leadership },

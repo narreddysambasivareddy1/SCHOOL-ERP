@@ -244,7 +244,7 @@ export class PortalLoginComponent implements OnInit {
           .map((s: any) => ({ id: s.id, name: s.name, campuses: s.campuses ?? [] }));
         this.schools.set(available);
         const currentId = this.form.value.schoolId;
-        const selected = available.find(s => s.id === currentId) ?? available[0];
+        const selected = available.find((s: { id: string; name: string; campuses: Array<{ id: string; name: string }> }) => s.id === currentId) ?? available[0];
         this.form.patchValue({ schoolId: selected?.id ?? '', campusId: '' });
       },
       error: () => {

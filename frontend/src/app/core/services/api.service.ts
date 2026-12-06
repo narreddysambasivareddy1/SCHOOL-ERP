@@ -23,6 +23,41 @@ export class ApiService {
   updateCampus(schoolId: string, campusId: string, body: { name: string; address?: string | null; isActive: boolean }) {
     return this.http.put<any>(`${this.base}/schools/${schoolId}/campuses/${campusId}`, body);
   }
+  getOrganizationSchools() { return this.http.get<any[]>(`${this.base}/org/schools`); }
+  createOrganizationSchool(body: any) { return this.http.post<any>(`${this.base}/org/schools`, body); }
+  updateOrganizationSchool(id: string, body: any) { return this.http.put<any>(`${this.base}/org/schools/${id}`, body); }
+  deleteOrganizationSchool(id: string) { return this.http.delete<any>(`${this.base}/org/schools/${id}`); }
+  getOrganizationDashboard() { return this.http.get<any>(`${this.base}/org/dashboard`); }
+  getOrganizationProfile() { return this.http.get<any>(`${this.base}/org/profile`); }
+  getOrganizationUsers(schoolId?: string) {
+    const params = schoolId ? new HttpParams().set('schoolId', schoolId) : undefined;
+    return this.http.get<any[]>(`${this.base}/org/users`, { params });
+  }
+  getOrganizationRoles() { return this.http.get<any[]>(`${this.base}/org/roles`); }
+  createOrganizationUser(body: any) { return this.http.post<any>(`${this.base}/org/users`, body); }
+  sendOrganizationInvitation(body: any) { return this.http.post<any>(`${this.base}/org/invitations`, body); }
+  getOrganizationInvitations() { return this.http.get<any[]>(`${this.base}/org/invitations`); }
+  acceptInvitation(body: { token: string; password: string }) { return this.http.post<any>(`${this.base}/org/invitations/accept`, body); }
+  forgotPassword(body: { email: string; schoolCode: string }) { return this.http.post<any>(`${this.base}/org/password/forgot`, body); }
+  resetPassword(body: { token: string; newPassword: string }) { return this.http.post<any>(`${this.base}/org/password/reset`, body); }
+
+  platformLogin(body: { email: string; password: string }) { return this.http.post<any>(`${this.base}/platform/auth/login`, body); }
+  getPlatformOrganizations(token: string) { return this.http.get<any[]>(`${this.base}/platform/organizations`, { headers: { Authorization: `Bearer ${token}` } }); }
+  createPlatformOrganization(token: string, body: any) { return this.http.post<any>(`${this.base}/platform/organizations`, body, { headers: { Authorization: `Bearer ${token}` } }); }
+  updatePlatformOrganization(token: string, id: string, body: any) { return this.http.put<any>(`${this.base}/platform/organizations/${id}`, body, { headers: { Authorization: `Bearer ${token}` } }); }
+  suspendPlatformOrganization(token: string, id: string) { return this.http.post<any>(`${this.base}/platform/organizations/${id}/suspend`, {}, { headers: { Authorization: `Bearer ${token}` } }); }
+  activatePlatformOrganization(token: string, id: string) { return this.http.post<any>(`${this.base}/platform/organizations/${id}/activate`, {}, { headers: { Authorization: `Bearer ${token}` } }); }
+
+  getCmsDashboard(schoolId: string) { return this.http.get<any>(`${this.base}/schools/${schoolId}/cms/dashboard`); }
+  getCmsBranding(schoolId: string) { return this.http.get<any>(`${this.base}/schools/${schoolId}/cms/branding`); }
+  saveCmsBranding(schoolId: string, body: any) { return this.http.put<any>(`${this.base}/schools/${schoolId}/cms/branding`, body); }
+  getCmsPages(schoolId: string) { return this.http.get<any[]>(`${this.base}/schools/${schoolId}/cms/pages`); }
+  getCmsPage(schoolId: string, id: string) { return this.http.get<any>(`${this.base}/schools/${schoolId}/cms/pages/${id}`); }
+  createCmsPage(schoolId: string, body: any) { return this.http.post<any>(`${this.base}/schools/${schoolId}/cms/pages`, body); }
+  updateCmsPage(schoolId: string, id: string, body: any) { return this.http.put<any>(`${this.base}/schools/${schoolId}/cms/pages/${id}`, body); }
+  publishCmsPage(schoolId: string, id: string, body: any = {}) { return this.http.post<any>(`${this.base}/schools/${schoolId}/cms/pages/${id}/publish`, body); }
+  unpublishCmsPage(schoolId: string, id: string) { return this.http.post<any>(`${this.base}/schools/${schoolId}/cms/pages/${id}/unpublish`, {}); }
+  archiveCmsPage(schoolId: string, id: string) { return this.http.post<any>(`${this.base}/schools/${schoolId}/cms/pages/${id}/archive`, {}); }
   getAcademicYears(schoolId: string) { return this.http.get<any[]>(`${this.base}/schools/${schoolId}/academic-years`); }
   getClasses(schoolId: string) { return this.http.get<any[]>(`${this.base}/schools/${schoolId}/classes`); }
   getSubjects(schoolId: string) { return this.http.get<any[]>(`${this.base}/schools/${schoolId}/subjects`); }

@@ -62,7 +62,11 @@ try
                 }
             };
         });
-    builder.Services.AddAuthorization();
+    builder.Services.AddAuthorization(opts =>
+    {
+        opts.AddPolicy("PlatformAdmin", policy =>
+            policy.RequireClaim("platform_admin", "true"));
+    });
 
     // Swagger
     builder.Services.AddSwaggerGen(c =>

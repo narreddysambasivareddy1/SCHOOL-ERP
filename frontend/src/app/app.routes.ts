@@ -13,6 +13,7 @@ export const routes: Routes = [
   { path: 'student/login', loadComponent: () => import('./features/auth/student-login.component').then(m => m.StudentLoginComponent) },
   { path: 'parent/login', loadComponent: () => import('./features/auth/parent-login.component').then(m => m.ParentLoginComponent) },
   { path: 'front-office/login', loadComponent: () => import('./features/auth/front-office-login.component').then(m => m.FrontOfficeLoginComponent) },
+  { path: 'platform/login', loadComponent: () => import('./features/platform/platform-admin.component').then(m => m.PlatformAdminComponent) },
 
   // Authenticated shell
   {
@@ -41,6 +42,7 @@ export const routes: Routes = [
       { path: 'examinations', canActivate: [roleGuard(Roles.academics)], loadComponent: () => import('./features/examinations/examinations.component').then(m => m.ExaminationsComponent) },
       { path: 'leave', canActivate: [roleGuard(Roles.leave)], loadComponent: () => import('./features/leave/leave.component').then(m => m.LeaveComponent) },
       { path: 'organization', canActivate: [roleGuard(Roles.leadership)], loadComponent: () => import('./features/organization/organization-admin.component').then(m => m.OrganizationAdminComponent) },
+      { path: 'cms', canActivate: [roleGuard(Roles.leadership)], loadComponent: () => import('./features/cms/cms-admin.component').then(m => m.CmsAdminComponent) },
       { path: 'settings', canActivate: [roleGuard(Roles.leadership)], loadComponent: () => import('./features/settings/settings.component').then(m => m.SettingsComponent) },
       { path: 'integrations', canActivate: [roleGuard(Roles.leadership)], loadComponent: () => import('./features/integrations/integrations.component').then(m => m.IntegrationsComponent) },
       { path: 'timetable', canActivate: [roleGuard(Roles.academics)], loadComponent: () => import('./features/timetable/timetable.component').then(m => m.TimetableComponent) },

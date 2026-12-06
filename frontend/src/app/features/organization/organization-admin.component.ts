@@ -10,6 +10,14 @@ interface CampusRow {
   address: string | null;
   isActive: boolean;
 }
+interface SchoolRow {
+  id: string;
+  name: string;
+  primaryColor: string | null;
+  campusCount: number;
+  studentCount: number;
+  staffCount: number;
+}
 
 @Component({
   selector: 'app-organization-admin',
@@ -34,6 +42,32 @@ interface CampusRow {
 
       @if (error()) { <div class="notice error" role="alert">{{ error() }}</div> }
       @if (success()) { <div class="notice success" role="status">{{ success() }}</div> }
+
+      <section class="panel school-panel">
+        <div class="panel-head">
+          <div><span class="eyebrow">ORGANIZATION DIRECTORY</span><h2>Schools</h2><p>Manage every school in this organization.</p></div>
+          <button class="primary" type="button" (click)="startNewSchool()"><i class="pi pi-plus"></i> Add school</button>
+        </div>
+        @if (editingSchool()) {
+          <form class="school-form" (ngSubmit)="saveSchool()">
+            <input name="schoolName" [(ngModel)]="schoolDraft.name" required placeholder="School name" />
+            <input name="schoolColor" [(ngModel)]="schoolDraft.primaryColor" placeholder="Primary colour" />
+            <button class="primary" type="submit">{{ schoolDraft.id ? 'Save school' : 'Create school' }}</button>
+            <button class="secondary" type="button" (click)="editingSchool.set(false)">Cancel</button>
+          </form>
+        }
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>School</th><th>Campuses</th><th>Students</th><th>Staff</th><th></th></tr></thead>
+            <tbody>
+              @for (school of schools(); track school.id) {
+                <tr><td><strong>{{ school.name }}</strong></td><td>{{ school.campusCount }}</td><td>{{ school.studentCount }}</td><td>{{ school.staffCount }}</td>
+                  <td><button type="button" class="text-button" (click)="editSchool(school)">Edit</button></td></tr>
+              } @empty { <tr><td colspan="5">No schools have been created.</td></tr> }
+            </tbody>
+          </table>
+        </div>
+      </section>
 
       <div class="workspace">
         <section class="panel campus-panel">
@@ -97,6 +131,9 @@ interface CampusRow {
     .summary-card span,.summary-card small { color:var(--edu-muted,var(--muted)); font-size:12px; }
     .summary-card strong { font-size:27px; letter-spacing:-.04em; }
     .workspace { display:grid; grid-template-columns:minmax(0,1.7fr) minmax(290px,.8fr); gap:16px; align-items:start; }
+    .school-panel { margin-bottom:16px; }
+    .school-form { display:grid; grid-template-columns:1fr 180px auto auto; gap:10px; margin:0 0 14px; }
+    .school-form input { min-height:40px; box-sizing:border-box; border:1px solid var(--edu-line,var(--line)); border-radius:10px; padding:0 12px; background:var(--edu-bg,var(--bg)); color:var(--edu-ink,var(--ink)); }
     .panel { padding:22px; min-width:0; }
     .panel-head { display:flex; justify-content:space-between; align-items:center; gap:16px; margin-bottom:18px; }
     h2 { margin:5px 0 7px; font-size:19px; letter-spacing:-.025em; }
@@ -129,23 +166,60 @@ interface CampusRow {
     .notice.error { background:#fff0f0; color:#a52a2a; }
     .notice.success { background:#e8f7ef; color:#18794e; }
     @media(max-width:950px) { .workspace { grid-template-columns:1fr; } }
-    @media(max-width:600px) { .hero { padding:20px; } .hero-mark { display:none; } .summary-grid { grid-template-columns:1fr; } .panel { padding:16px; } .panel-head { align-items:flex-start; flex-direction:column; } }
+    @media(max-width:950px) { .school-form { grid-template-columns:1fr 1fr; } }
+    @media(max-width:600px) { .hero { padding:20px; } .hero-mark { display:none; } .summary-grid { grid-template-columns:1fr; } .school-form { grid-template-columns:1fr; } .panel { padding:16px; } .panel-head { align-items:flex-start; flex-direction:column; } }
   `]
 })
 export class OrganizationAdminComponent implements OnInit {
   campuses = signal<CampusRow[]>([]);
+  schools = signal<SchoolRow[]>([]);
   loading = signal(true);
   saving = signal(false);
   error = signal('');
   success = signal('');
   editingId = signal<string | null>(null);
+  editingSchool = signal(false);
+  schoolDraft: { id?: string; name: string; primaryColor: string } = { name: '', primaryColor: '' };
   draft = { name: '', address: '', isActive: true };
 
   activeCount() { return this.campuses().filter(c => c.isActive).length; }
 
   constructor(public ctx: SchoolContextService, private api: ApiService) {}
 
-  ngOnInit() { this.load(); }
+  ngOnInit() { this.load(); this.loadSchools(); }
+
+  loadSchools() {
+    this.api.getOrganizationSchools().subscribe({
+      next: rows => this.schools.set(rows ?? []),
+      error: err => this.error.set(err?.error?.error || 'Could not load schools.')
+    });
+  }
+  startNewSchool() {
+    this.editingSchool.set(true);
+    this.schoolDraft = { name: '', primaryColor: '' };
+  }
+  editSchool(school: SchoolRow) {
+    this.editingSchool.set(true);
+    this.schoolDraft = { id: school.id, name: school.name, primaryColor: school.primaryColor || '' };
+  }
+  saveSchool() {
+    const name = this.schoolDraft.name.trim();
+    if (!name) return;
+    const body = {
+      name,
+      primaryColor: this.schoolDraft.primaryColor || null,
+      timeZone: 'Asia/Kolkata',
+      locale: 'en-IN',
+      currency: 'INR'
+    };
+    const request = this.schoolDraft.id
+      ? this.api.updateOrganizationSchool(this.schoolDraft.id, body)
+      : this.api.createOrganizationSchool(body);
+    request.subscribe({
+      next: () => { this.editingSchool.set(false); this.success.set(this.schoolDraft.id ? 'School updated.' : 'School created.'); this.loadSchools(); },
+      error: err => this.error.set(err?.error?.error || 'School could not be saved.')
+    });
+  }
 
   load() {
     if (!this.ctx.schoolId) {
