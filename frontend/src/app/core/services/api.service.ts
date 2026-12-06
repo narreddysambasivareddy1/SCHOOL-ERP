@@ -16,6 +16,13 @@ export class ApiService {
 
   // School
   getSchool(schoolId: string) { return this.http.get<any>(`${this.base}/schools/${schoolId}`); }
+  getCampuses(schoolId: string) { return this.http.get<Array<{ id: string; name: string; address: string | null; isActive: boolean }>>(`${this.base}/schools/${schoolId}/campuses`); }
+  createCampus(schoolId: string, body: { name: string; address?: string | null; isActive?: boolean }) {
+    return this.http.post<any>(`${this.base}/schools/${schoolId}/campuses`, body);
+  }
+  updateCampus(schoolId: string, campusId: string, body: { name: string; address?: string | null; isActive: boolean }) {
+    return this.http.put<any>(`${this.base}/schools/${schoolId}/campuses/${campusId}`, body);
+  }
   getAcademicYears(schoolId: string) { return this.http.get<any[]>(`${this.base}/schools/${schoolId}/academic-years`); }
   getClasses(schoolId: string) { return this.http.get<any[]>(`${this.base}/schools/${schoolId}/classes`); }
   getSubjects(schoolId: string) { return this.http.get<any[]>(`${this.base}/schools/${schoolId}/subjects`); }
