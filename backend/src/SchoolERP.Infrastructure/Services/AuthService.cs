@@ -120,6 +120,7 @@ public class AuthService(AppDbContext db, IConfiguration config) : IAuthService
                 campus = await db.Campuses.FirstOrDefaultAsync(
                     c => c.Id == assignedCampusIds[0] && c.SchoolId == school.Id
                         && c.TenantId == tenantId && c.IsActive && !c.IsDeleted, ct);
+                if (campus is null) return null;
             }
         }
 
