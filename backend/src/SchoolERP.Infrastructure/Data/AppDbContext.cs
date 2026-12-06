@@ -100,6 +100,36 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options) : DbCo
         });
         modelBuilder.Entity<WeeklyLessonPlanDay>(e =>
             e.HasIndex(x => new { x.TenantId, x.PlanId, x.DayOfWeek }).IsUnique());
+
+        modelBuilder.Entity<PlatformAdmin>(e =>
+            e.HasIndex(x => x.Email).IsUnique());
+        modelBuilder.Entity<UserInvitation>(e =>
+        {
+            e.HasIndex(x => x.TokenHash).IsUnique();
+            e.HasIndex(x => new { x.TenantId, x.Email });
+        });
+        modelBuilder.Entity<PasswordResetToken>(e =>
+        {
+            e.HasIndex(x => x.TokenHash).IsUnique();
+            e.HasIndex(x => new { x.UserId, x.UsedAt });
+        });
+        modelBuilder.Entity<CmsPage>(e =>
+        {
+            e.HasIndex(x => new { x.TenantId, x.SchoolId, x.Slug }).IsUnique();
+            e.HasIndex(x => new { x.SchoolId, x.Status });
+        });
+        modelBuilder.Entity<CmsPageRevision>(e =>
+            e.HasIndex(x => new { x.PageId, x.Revision }));
+        modelBuilder.Entity<CmsBanner>(e =>
+            e.HasIndex(x => new { x.SchoolId, x.SortOrder }));
+        modelBuilder.Entity<CmsGalleryItem>(e =>
+            e.HasIndex(x => new { x.SchoolId, x.Album, x.SortOrder }));
+        modelBuilder.Entity<CmsEvent>(e =>
+            e.HasIndex(x => new { x.SchoolId, x.EventDate }));
+        modelBuilder.Entity<CmsNavMenu>(e =>
+            e.HasIndex(x => new { x.SchoolId, x.Location }));
+        modelBuilder.Entity<CmsBranding>(e =>
+            e.HasIndex(x => x.SchoolId).IsUnique());
     }
 
     private static System.Linq.Expressions.LambdaExpression BuildSoftDeleteFilter(Type type)

@@ -40,4 +40,15 @@ public partial class AppDbContext
     public DbSet<WeeklyLessonPlanDay> WeeklyLessonPlanDays => Set<WeeklyLessonPlanDay>();
     public DbSet<ClassDiary> ClassDiaries => Set<ClassDiary>();
     public DbSet<CalendarEvent> CalendarEvents => Set<CalendarEvent>();
+    public DbSet<PlatformAdmin> PlatformAdmins => Set<PlatformAdmin>();
+    public DbSet<UserInvitation> UserInvitations => Set<UserInvitation>();
+    public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
+    public DbSet<CmsPage> CmsPages => Set<CmsPage>();
+    public DbSet<CmsPageRevision> CmsPageRevisions => Set<CmsPageRevision>();
+    public DbSet<CmsBanner> CmsBanners => Set<CmsBanner>();
+    public DbSet<CmsGalleryItem> CmsGalleryItems => Set<CmsGalleryItem>();
+    public DbSet<CmsEvent> CmsEvents => Set<CmsEvent>();
+    public DbSet<CmsNavMenu> CmsNavMenus => Set<CmsNavMenu>();
+    public DbSet<CmsNavItem> CmsNavItems => Set<CmsNavItem>();
+    public DbSet<CmsBranding> CmsBrandings => Set<CmsBranding>();
 }

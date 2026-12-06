@@ -7,8 +7,6 @@ using SchoolERP.Infrastructure.Data;
 
 namespace SchoolERP.Infrastructure.Migrations;
 
-[DbContext(typeof(AppDbContext))]
-[Migration("20261206090000_AddCampusScopedUserRoles")]
 public partial class AddCampusScopedUserRoles : Migration
 {
     protected override void Up(MigrationBuilder migrationBuilder)

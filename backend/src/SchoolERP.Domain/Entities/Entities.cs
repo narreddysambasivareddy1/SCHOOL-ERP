@@ -245,3 +245,143 @@ public class AuditEvent : TenantEntity
     public string? IpAddress { get; set; }
     public DateTime OccurredAt { get; set; } = DateTime.UtcNow;
 }
+
+// ── Platform Admin (software provider level, not tenant-bound) ──────────────
+public class PlatformAdmin : BaseEntity
+{
+    public string Email { get; set; } = string.Empty;
+    public string PasswordHash { get; set; } = string.Empty;
+    public string FirstName { get; set; } = string.Empty;
+    public string LastName { get; set; } = string.Empty;
+    public bool IsActive { get; set; } = true;
+    public DateTime? LastLoginAt { get; set; }
+}
+
+// ── Invitation tokens ───────────────────────────────────────────────────────
+public class UserInvitation : TenantEntity
+{
+    public string Email { get; set; } = string.Empty;
+    public string FirstName { get; set; } = string.Empty;
+    public string LastName { get; set; } = string.Empty;
+    public Guid? SchoolId { get; set; }
+    public Guid? CampusId { get; set; }
+    public string RoleName { get; set; } = string.Empty;
+    public string TokenHash { get; set; } = string.Empty;
+    public DateTime ExpiresAt { get; set; }
+    public DateTime? AcceptedAt { get; set; }
+    public Guid? AcceptedByUserId { get; set; }
+    public string InvitedBy { get; set; } = string.Empty;
+}
+
+// ── Password reset tokens ───────────────────────────────────────────────────
+public class PasswordResetToken : TenantEntity
+{
+    public Guid UserId { get; set; }
+    public User? User { get; set; }
+    public string TokenHash { get; set; } = string.Empty;
+    public DateTime ExpiresAt { get; set; }
+    public DateTime? UsedAt { get; set; }
+    public string? IpAddress { get; set; }
+}
+
+// ── Website CMS ─────────────────────────────────────────────────────────────
+public class CmsPage : TenantEntity
+{
+    public Guid SchoolId { get; set; }
+    public Guid? CampusId { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string Slug { get; set; } = string.Empty;
+    public string? MetaDescription { get; set; }
+    public string? ContentJson { get; set; }
+    public string Status { get; set; } = "Draft"; // Draft, Published, Archived
+    public DateTime? PublishedAt { get; set; }
+    public DateTime? ScheduledAt { get; set; }
+    public string? PublishedBy { get; set; }
+    public int Revision { get; set; } = 1;
+    public ICollection<CmsPageRevision> Revisions { get; set; } = [];
+}
+
+public class CmsPageRevision : TenantEntity
+{
+    public Guid PageId { get; set; }
+    public CmsPage? Page { get; set; }
+    public string? ContentJson { get; set; }
+    public int Revision { get; set; }
+    public string SavedBy { get; set; } = string.Empty;
+}
+
+public class CmsBanner : TenantEntity
+{
+    public Guid SchoolId { get; set; }
+    public Guid? CampusId { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string? Subtitle { get; set; }
+    public string? ImageUrl { get; set; }
+    public string? LinkUrl { get; set; }
+    public int SortOrder { get; set; }
+    public bool IsActive { get; set; } = true;
+}
+
+public class CmsGalleryItem : TenantEntity
+{
+    public Guid SchoolId { get; set; }
+    public Guid? CampusId { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string? Caption { get; set; }
+    public string MediaUrl { get; set; } = string.Empty;
+    public string MediaType { get; set; } = "Image"; // Image, Video, Embed
+    public string? ThumbnailUrl { get; set; }
+    public string? Album { get; set; }
+    public bool IsHidden { get; set; }
+    public int SortOrder { get; set; }
+}
+
+public class CmsEvent : TenantEntity
+{
+    public Guid SchoolId { get; set; }
+    public Guid? CampusId { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public string? ImageUrl { get; set; }
+    public DateOnly EventDate { get; set; }
+    public string? Location { get; set; }
+    public string Status { get; set; } = "Draft";
+    public DateTime? PublishedAt { get; set; }
+}
+
+public class CmsNavMenu : TenantEntity
+{
+    public Guid SchoolId { get; set; }
+    public string Location { get; set; } = "Primary"; // Primary, Footer
+    public ICollection<CmsNavItem> Items { get; set; } = [];
+}
+
+public class CmsNavItem : TenantEntity
+{
+    public Guid MenuId { get; set; }
+    public CmsNavMenu? Menu { get; set; }
+    public string Label { get; set; } = string.Empty;
+    public string? Url { get; set; }
+    public Guid? PageId { get; set; }
+    public int SortOrder { get; set; }
+    public Guid? ParentId { get; set; }
+}
+
+public class CmsBranding : TenantEntity
+{
+    public Guid SchoolId { get; set; }
+    public string? LogoUrl { get; set; }
+    public string? FaviconUrl { get; set; }
+    public string? PrimaryColor { get; set; }
+    public string? SecondaryColor { get; set; }
+    public string? FontFamily { get; set; }
+    public string? HeroTagline { get; set; }
+    public string? AboutText { get; set; }
+    public string? ContactEmail { get; set; }
+    public string? ContactPhone { get; set; }
+    public string? Address { get; set; }
+    public string? FacebookUrl { get; set; }
+    public string? TwitterUrl { get; set; }
+    public string? YoutubeUrl { get; set; }
+    public string? InstagramUrl { get; set; }
+}
