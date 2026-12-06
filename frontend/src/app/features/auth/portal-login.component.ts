@@ -101,6 +101,25 @@ const PORTAL_CONFIG: Record<PortalRole, PortalConfig> = {
                 <div class="school-chip"><i class="pi pi-building"></i> {{ schoolName() }}</div>
               }
             </div>
+            @if (schools().length > 1) {
+              <div class="field">
+                <label>School</label>
+                <select formControlName="schoolId" (change)="onSchoolChanged()">
+                  @for (s of schools(); track s.id) { <option [value]="s.id">{{ s.name }}</option> }
+                </select>
+              </div>
+            }
+            @if (selectedCampuses().length > 0) {
+              <div class="field">
+                <label>Campus (if applicable)</label>
+                <select formControlName="campusId">
+                  <option value="">Choose campus (optional)</option>
+                  @for (campus of selectedCampuses(); track campus.id) {
+                    <option [value]="campus.id">{{ campus.name }}</option>
+                  }
+                </select>
+              </div>
+            }
             <div class="field">
               <label>Email address</label>
               <input formControlName="email" type="email" placeholder="you@school.edu"
@@ -159,6 +178,7 @@ const PORTAL_CONFIG: Record<PortalRole, PortalConfig> = {
     .field { margin-bottom: 16px; }
     .field label { display: block; font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 6px; }
     .field input { width: 100%; height: 40px; border: 1px solid var(--line); border-radius: 8px; padding: 0 12px; font-size: 13px; background: var(--navy2); color: var(--ink); outline: none; }
+    .field select { width: 100%; height: 40px; border: 1px solid var(--line); border-radius: 8px; padding: 0 12px; font-size: 13px; background: var(--navy2); color: var(--ink); outline: none; }
     .field input:-webkit-autofill,
     .field input:-webkit-autofill:hover,
     .field input:-webkit-autofill:focus { -webkit-text-fill-color: var(--ink); caret-color: var(--ink); box-shadow: 0 0 0 1000px var(--navy2) inset; transition: background-color 9999s ease-out; }
@@ -186,12 +206,15 @@ export class PortalLoginComponent implements OnInit {
   cfg!: PortalConfig;
   form = this.fb.group({
     schoolCode: ['bright-future', Validators.required],
+    schoolId: [''],
+    campusId: [''],
     email: ['', [Validators.required, Validators.email]],
     password: ['', Validators.required],
   });
   loading = signal(false);
   error = signal<string | null>(null);
   schoolName = signal<string | null>(null);
+  schools = signal<Array<{ id: string; name: string; campuses: Array<{ id: string; name: string }> }>>([]);
   showPw = false;
   touched = false;
 
@@ -215,9 +238,30 @@ export class PortalLoginComponent implements OnInit {
     const code = this.form.value.schoolCode?.trim();
     if (!code) return;
     this.api.resolveSchool(code).subscribe({
-      next: (t) => this.schoolName.set(t.school?.name ?? t.tenantName),
-      error: () => this.schoolName.set(null)
+      next: (t) => {
+        this.schoolName.set(t.school?.name ?? t.tenantName);
+        const available = (t.schools ?? (t.school ? [{ ...t.school, campuses: [] }] : []))
+          .map((s: any) => ({ id: s.id, name: s.name, campuses: s.campuses ?? [] }));
+        this.schools.set(available);
+        const currentId = this.form.value.schoolId;
+        const selected = available.find(s => s.id === currentId) ?? available[0];
+        this.form.patchValue({ schoolId: selected?.id ?? '', campusId: '' });
+      },
+      error: () => {
+        this.schoolName.set(null);
+        this.schools.set([]);
+        this.form.patchValue({ schoolId: '', campusId: '' });
+      }
     });
+  }
+
+  selectedCampuses() {
+    const schoolId = this.form.value.schoolId;
+    return this.schools().find(s => s.id === schoolId)?.campuses ?? [];
+  }
+
+  onSchoolChanged() {
+    this.form.patchValue({ campusId: '' });
   }
 
   submit() {
@@ -225,9 +269,12 @@ export class PortalLoginComponent implements OnInit {
     if (this.form.invalid) return;
     this.loading.set(true);
     this.error.set(null);
-    const { schoolCode, email, password } = this.form.value;
+    const { schoolCode, schoolId, campusId, email, password } = this.form.value;
 
-    this.auth.login(email!, password!, schoolCode!.trim().toLowerCase(), this.role).subscribe({
+    this.auth.login(
+      email!, password!, schoolCode!.trim().toLowerCase(), this.role,
+      schoolId || undefined, campusId || undefined
+    ).subscribe({
       next: () => this.router.navigate([this.destination()]),
       error: (err) => {
         this.error.set(err?.error?.error ?? 'Invalid school code or credentials.');
