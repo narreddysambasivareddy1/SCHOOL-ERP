@@ -262,6 +262,8 @@ export class PortalLoginComponent implements OnInit {
 
   onSchoolChanged() {
     this.form.patchValue({ campusId: '' });
+    const selected = this.schools().find(s => s.id === this.form.value.schoolId);
+    if (selected) this.schoolName.set(selected.name);
   }
 
   submit() {
