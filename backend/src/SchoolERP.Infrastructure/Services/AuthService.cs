@@ -112,6 +112,9 @@ public class AuthService(AppDbContext db, IConfiguration config) : IAuthService
                 .Select(r => r.CampusId!.Value)
                 .Distinct()
                 .ToList();
+            if (assignedCampusIds.Count > 1)
+                return null;
+
             if (assignedCampusIds.Count == 1)
             {
                 campus = await db.Campuses.FirstOrDefaultAsync(
@@ -169,7 +172,7 @@ public class AuthService(AppDbContext db, IConfiguration config) : IAuthService
             new(JwtRegisteredClaimNames.Sub, userId.ToString()),
             new(JwtRegisteredClaimNames.Email, email),
             new("tid", tenantId.ToString()),
-            new(JwtRegisteredClaimNames.jti, Guid.NewGuid().ToString())
+            new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
         };
         if (session is not null)
         {
