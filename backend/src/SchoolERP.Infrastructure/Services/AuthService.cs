@@ -42,9 +42,6 @@ public class AuthService(AppDbContext db, IConfiguration config) : IAuthService
         }
         FailedLogins.TryRemove(attemptKey, out _);
 
-        user.LastLoginAt = DateTime.UtcNow;
-        await db.SaveChangesAsync(ct);
-
         var session = await BuildSchoolSessionAsync(user, resolvedTenantId, request.SchoolId, request.CampusId, ct);
         var activeAssignments = user.UserRoles
             .Where(r => r.ExpiresAt is null || r.ExpiresAt > DateTime.UtcNow)
@@ -56,6 +53,9 @@ public class AuthService(AppDbContext db, IConfiguration config) : IAuthService
 
         if (user.UserRoles.Any(r => r.SchoolId.HasValue || r.CampusId.HasValue) && session is null)
             return null;
+
+        user.LastLoginAt = DateTime.UtcNow;
+        await db.SaveChangesAsync(ct);
 
         var roles = activeAssignments.Select(r => r.Role!.Name).Distinct().ToList();
         var token = GenerateToken(user.Id, user.Email, resolvedTenantId, roles, session);
