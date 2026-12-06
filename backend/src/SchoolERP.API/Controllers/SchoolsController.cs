@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.EntityFrameworkCore;
 using SchoolERP.API.Authorization;
 using SchoolERP.Domain.Entities;
@@ -17,8 +18,31 @@ public record SaveSubjectRequest(string Name, string Code, bool IsLanguage);
 [ApiController]
 [Route("api/schools")]
 [Authorize]
-public class SchoolsController(AppDbContext db) : ControllerBase
+public class SchoolsController(AppDbContext db) : Controller
 {
+    // All endpoints in this controller operate on school-wide records.
+    // Enforce the authenticated school context centrally.
+    public override void OnActionExecuting(ActionExecutingContext context)
+    {
+        if (context.RouteData.Values.TryGetValue("schoolId", out var rawSchoolId)
+            && Guid.TryParse(Convert.ToString(rawSchoolId), out var requestedSchoolId))
+        {
+            var sessionSchool = User.FindFirstValue("sid");
+            var campusClaim = User.FindFirstValue("cid");
+
+            if (!string.IsNullOrWhiteSpace(campusClaim)
+                || (Guid.TryParse(sessionSchool, out var assignedSchoolId)
+                    ? assignedSchoolId != requestedSchoolId
+                    : !User.IsInRole("PlatformSuperAdmin")))
+            {
+                context.Result = new ForbidResult();
+                return;
+            }
+        }
+
+        base.OnActionExecuting(context);
+    }
+
     [HttpPut("{schoolId}")]
     [Authorize(Roles = RoleNames.Leadership)]
     public async Task<IActionResult> Update(Guid schoolId, [FromBody] UpdateSchoolRequest req, CancellationToken ct)
