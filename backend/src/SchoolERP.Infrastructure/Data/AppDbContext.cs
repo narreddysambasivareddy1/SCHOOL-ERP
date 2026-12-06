@@ -40,6 +40,14 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options) : DbCo
 
         modelBuilder.Entity<Tenant>(e => e.HasIndex(x => x.Slug).IsUnique());
         modelBuilder.Entity<User>(e => e.HasIndex(x => new { x.TenantId, x.Email }).IsUnique());
+        modelBuilder.Entity<UserRole>(e =>
+        {
+            e.HasOne(x => x.Campus).WithMany().HasForeignKey(x => x.CampusId)
+                .OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => x.CampusId);
+            e.ToTable(t => t.HasCheckConstraint(
+                "CK_UserRoles_CampusRequiresSchool", "\"CampusId\" IS NULL OR \"SchoolId\" IS NOT NULL"));
+        });
         modelBuilder.Entity<Student>(e => e.HasIndex(x => new { x.SchoolId, x.StudentCode }).IsUnique());
         modelBuilder.Entity<Employee>(e => e.HasIndex(x => new { x.SchoolId, x.EmployeeCode }).IsUnique());
         modelBuilder.Entity<TeacherAssignment>(e =>
