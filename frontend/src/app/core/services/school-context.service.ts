@@ -5,6 +5,8 @@ export interface SchoolContext {
   tenantId: string;
   schoolId: string;
   schoolName: string;
+  campusId?: string | null;
+  campusName?: string | null;
   slug: string;
   academicYearId: string;
   academicYearName: string;
@@ -28,6 +30,7 @@ export class SchoolContextService {
   }
 
   get schoolId(): string { return this._context()?.schoolId ?? ''; }
+  get campusId(): string { return this._context()?.campusId ?? ''; }
   get academicYearId(): string { return this._context()?.academicYearId ?? ''; }
   get locale(): string { return this._context()?.locale ?? 'en-IN'; }
   get currency(): string { return this._context()?.currency ?? 'INR'; }
@@ -63,6 +66,8 @@ export class SchoolContextService {
         tenantId: parsed.tenantId ?? '',
         schoolId: parsed.schoolId ?? '',
         schoolName: parsed.schoolName ?? '',
+        campusId: parsed.campusId ?? null,
+        campusName: parsed.campusName ?? null,
         slug: parsed.slug ?? '',
         academicYearId: parsed.academicYearId ?? '',
         academicYearName: parsed.academicYearName ?? '',
