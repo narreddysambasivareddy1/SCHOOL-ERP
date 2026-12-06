@@ -50,6 +50,7 @@ const ALL_NAV: NavItem[] = [
 
   { label: 'Analytics', icon: 'pi pi-chart-bar', route: '/analytics', group: 'Reports & Administration', roles: Roles.leadership },
   { label: 'Audit', icon: 'pi pi-history', route: '/audit', group: 'Reports & Administration', roles: Roles.leadership },
+  { label: 'Organization & campuses', icon: 'pi pi-sitemap', route: '/organization', group: 'Reports & Administration', roles: Roles.leadership },
   { label: 'Settings', icon: 'pi pi-cog', route: '/settings', group: 'Reports & Administration', roles: Roles.leadership },
   { label: 'Integrations', icon: 'pi pi-link', route: '/integrations', group: 'Reports & Administration', roles: Roles.leadership },
 ];
