@@ -2908,6 +2908,9 @@ namespace SchoolERP.Infrastructure.Migrations
                     b.Property<Guid>("RoleId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("CampusId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid?>("SchoolId")
                         .HasColumnType("uuid");
 
@@ -2921,6 +2924,8 @@ namespace SchoolERP.Infrastructure.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CampusId");
 
                     b.HasIndex("RoleId");
 
@@ -4081,6 +4086,11 @@ namespace SchoolERP.Infrastructure.Migrations
 
             modelBuilder.Entity("SchoolERP.Domain.Entities.UserRole", b =>
                 {
+                    b.HasOne("SchoolERP.Domain.Entities.Campus", "Campus")
+                        .WithMany()
+                        .HasForeignKey("CampusId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("SchoolERP.Domain.Entities.Role", "Role")
                         .WithMany("UserRoles")
                         .HasForeignKey("RoleId")
@@ -4092,6 +4102,8 @@ namespace SchoolERP.Infrastructure.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("Campus");
 
                     b.Navigation("Role");
 
