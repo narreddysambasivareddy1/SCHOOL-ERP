@@ -45,24 +45,80 @@ public class AuthService(AppDbContext db, IConfiguration config) : IAuthService
         user.LastLoginAt = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
 
-        var roles = user.UserRoles.Select(ur => ur.Role!.Name).ToList();
-        var token = GenerateToken(user.Id, user.Email, resolvedTenantId, roles);
+        var session = await BuildSchoolSessionAsync(user, resolvedTenantId, request.SchoolId, request.CampusId, ct);
+        var activeAssignments = user.UserRoles
+            .Where(r => r.ExpiresAt is null || r.ExpiresAt > DateTime.UtcNow)
+            .Where(r => session is null
+                ? !r.SchoolId.HasValue && !r.CampusId.HasValue
+                : (!r.SchoolId.HasValue || r.SchoolId == session.SchoolId)
+                    && (!r.CampusId.HasValue || r.CampusId == session.CampusId))
+            .ToList();
+
+        if (user.UserRoles.Any(r => r.SchoolId.HasValue || r.CampusId.HasValue) && session is null)
+            return null;
+
+        var roles = activeAssignments.Select(r => r.Role!.Name).Distinct().ToList();
+        var token = GenerateToken(user.Id, user.Email, resolvedTenantId, roles, session);
         var expiry = int.Parse(config["Jwt:ExpiryMinutes"] ?? "60");
-        var session = await BuildSchoolSessionAsync(user, resolvedTenantId, ct);
 
         return new LoginResponse(token, "Bearer", expiry * 60,
             new UserDto(user.Id, user.Email, user.FirstName, user.LastName, roles),
             session);
     }
 
-    private async Task<SchoolSessionDto?> BuildSchoolSessionAsync(Domain.Entities.User user, Guid tenantId, CancellationToken ct)
+    private async Task<SchoolSessionDto?> BuildSchoolSessionAsync(
+        Domain.Entities.User user, Guid tenantId, Guid? requestedSchoolId, Guid? requestedCampusId, CancellationToken ct)
     {
-        var schoolId = user.UserRoles.FirstOrDefault(r => r.SchoolId.HasValue)?.SchoolId;
+        var assignments = user.UserRoles
+            .Where(r => r.ExpiresAt is null || r.ExpiresAt > DateTime.UtcNow)
+            .ToList();
+
         var schoolQuery = db.Schools.Where(s => s.TenantId == tenantId && !s.IsDeleted);
-        var school = schoolId.HasValue
-            ? await schoolQuery.FirstOrDefaultAsync(s => s.Id == schoolId.Value, ct)
-            : await schoolQuery.FirstOrDefaultAsync(ct);
+        Domain.Entities.School? school;
+
+        if (requestedSchoolId.HasValue)
+        {
+            school = await schoolQuery.FirstOrDefaultAsync(s => s.Id == requestedSchoolId.Value, ct);
+            if (school is null || !assignments.Any(r => !r.SchoolId.HasValue || r.SchoolId == school.Id))
+                return null;
+        }
+        else
+        {
+            var assignedSchoolId = assignments.FirstOrDefault(r => r.SchoolId.HasValue)?.SchoolId;
+            school = assignedSchoolId.HasValue
+                ? await schoolQuery.FirstOrDefaultAsync(s => s.Id == assignedSchoolId.Value, ct)
+                : await schoolQuery.OrderBy(s => s.Name).FirstOrDefaultAsync(ct);
+        }
+
         if (school is null) return null;
+
+        var schoolAssignments = assignments
+            .Where(r => !r.SchoolId.HasValue || r.SchoolId == school.Id)
+            .ToList();
+
+        Domain.Entities.Campus? campus = null;
+        if (requestedCampusId.HasValue)
+        {
+            campus = await db.Campuses.FirstOrDefaultAsync(
+                c => c.Id == requestedCampusId.Value && c.SchoolId == school.Id
+                    && c.TenantId == tenantId && c.IsActive && !c.IsDeleted, ct);
+            if (campus is null || !schoolAssignments.Any(r => !r.CampusId.HasValue || r.CampusId == campus.Id))
+                return null;
+        }
+        else
+        {
+            var assignedCampusIds = schoolAssignments
+                .Where(r => r.CampusId.HasValue)
+                .Select(r => r.CampusId!.Value)
+                .Distinct()
+                .ToList();
+            if (assignedCampusIds.Count == 1)
+            {
+                campus = await db.Campuses.FirstOrDefaultAsync(
+                    c => c.Id == assignedCampusIds[0] && c.SchoolId == school.Id
+                        && c.TenantId == tenantId && c.IsActive && !c.IsDeleted, ct);
+            }
+        }
 
         var year = await db.AcademicYears
             .Where(a => a.SchoolId == school.Id && a.TenantId == tenantId)
@@ -76,7 +132,8 @@ public class AuthService(AppDbContext db, IConfiguration config) : IAuthService
             tenantId, school.Id, school.Name, slug,
             year?.Id, year?.Name,
             school.LogoUrl, school.PrimaryColor,
-            school.Locale, school.Currency, school.TimeZone);
+            school.Locale, school.Currency, school.TimeZone,
+            campus?.Id, campus?.Name);
     }
 
     private static bool IsLocked(string key)
@@ -101,7 +158,7 @@ public class AuthService(AppDbContext db, IConfiguration config) : IAuthService
 
     private sealed record AttemptWindow(int Count, DateTime StartedAt);
 
-    private string GenerateToken(Guid userId, string email, Guid tenantId, IEnumerable<string> roles)
+    private string GenerateToken(Guid userId, string email, Guid tenantId, IEnumerable<string> roles, SchoolSessionDto? session)
     {
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(config["Jwt:Secret"]!));
         var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
@@ -112,8 +169,14 @@ public class AuthService(AppDbContext db, IConfiguration config) : IAuthService
             new(JwtRegisteredClaimNames.Sub, userId.ToString()),
             new(JwtRegisteredClaimNames.Email, email),
             new("tid", tenantId.ToString()),
-            new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
+            new(JwtRegisteredClaimNames.jti, Guid.NewGuid().ToString())
         };
+        if (session is not null)
+        {
+            claims.Add(new Claim("sid", session.SchoolId.ToString()));
+            if (session.CampusId.HasValue)
+                claims.Add(new Claim("cid", session.CampusId.Value.ToString()));
+        }
         claims.AddRange(roles.Select(r => new Claim("role", r)));
 
         var token = new JwtSecurityToken(
