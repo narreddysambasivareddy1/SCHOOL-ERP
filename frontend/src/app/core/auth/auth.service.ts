@@ -17,6 +17,8 @@ export interface SchoolSession {
   tenantId: string;
   schoolId: string;
   schoolName: string;
+  campusId?: string | null;
+  campusName?: string | null;
   slug: string;
   academicYearId?: string | null;
   academicYearName?: string | null;
@@ -70,9 +72,9 @@ export class AuthService {
     return this._user()?.roles.includes(role) ?? false;
   }
 
-  login(email: string, password: string, schoolCode: string, portal?: string) {
+  login(email: string, password: string, schoolCode: string, portal?: string, schoolId?: string, campusId?: string) {
     return this.http.post<LoginResponse>(`${environment.apiUrl}/auth/login`, {
-      email, password, schoolCode
+      email, password, schoolCode, schoolId, campusId
     }).pipe(
       tap(res => {
         sessionStorage.setItem(TOKEN_KEY, res.accessToken);
@@ -122,6 +124,8 @@ export class AuthService {
       tenantId: s.tenantId,
       schoolId: s.schoolId,
       schoolName: s.schoolName,
+      campusId: s.campusId ?? null,
+      campusName: s.campusName ?? null,
       slug: s.slug,
       academicYearId: s.academicYearId ?? '',
       academicYearName: s.academicYearName ?? '',
