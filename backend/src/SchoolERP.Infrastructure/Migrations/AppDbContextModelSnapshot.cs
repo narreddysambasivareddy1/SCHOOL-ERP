@@ -2931,7 +2931,10 @@ namespace SchoolERP.Infrastructure.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("UserRoles");
+                    b.ToTable("UserRoles", t =>
+                        {
+                            t.HasCheckConstraint("CK_UserRoles_CampusRequiresSchool", "\"CampusId\" IS NULL OR \"SchoolId\" IS NOT NULL");
+                        });
                 });
 
             modelBuilder.Entity("SchoolERP.Domain.Entities.Vehicle", b =>
