@@ -1,6 +1,7 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
+using System.Text;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -207,25 +208,38 @@ public class OrganizationController(
         var role = await db.Roles.FirstOrDefaultAsync(r => r.Name == req.RoleName, ct);
         if (role is null) return BadRequest(new { error = $"Role '{req.RoleName}' not found." });
 
-        var tempPwd = GenerateTemporaryPassword();
-        var user = new User
+        var existingInvitation = await db.UserInvitations
+            .Where(i => i.TenantId == TenantId && i.Email == email && i.AcceptedAt == null && !i.IsDeleted)
+            .ToListAsync(ct);
+        foreach (var pendingInvitation in existingInvitation) pendingInvitation.IsDeleted = true;
+
+        var rawToken = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+        var invitationTokenHash = Convert.ToBase64String(
+            SHA256.HashData(Encoding.UTF8.GetBytes(rawToken)));
+        var invitation = new UserInvitation
         {
             TenantId = TenantId,
             Email = email,
             FirstName = req.FirstName.Trim(),
             LastName = req.LastName.Trim(),
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword(tempPwd),
-            IsActive = true
+            RoleName = role.Name,
+            SchoolId = req.SchoolId,
+            CampusId = req.CampusId,
+            TokenHash = invitationTokenHash,
+            ExpiresAt = DateTime.UtcNow.AddDays(7),
+            InvitedBy = User.FindFirstValue(JwtRegisteredClaimNames.Sub) ?? "admin"
         };
-        user.UserRoles.Add(new UserRole
-        {
-            UserId = user.Id, RoleId = role.Id,
-            SchoolId = req.SchoolId, CampusId = req.CampusId,
-            GrantedBy = User.FindFirstValue(JwtRegisteredClaimNames.Sub) ?? "admin"
-        });
-        db.Users.Add(user);
+        db.UserInvitations.Add(invitation);
         await db.SaveChangesAsync(ct);
-        return Ok(new { user.Id, user.Email, user.FirstName, user.LastName, temporaryPassword = tempPwd });
+        return Ok(new
+        {
+            invitation.Id,
+            invitation.Email,
+            invitation.FirstName,
+            invitation.LastName,
+            invitation.ExpiresAt,
+            note = "User was not created until the secure invitation is accepted."
+        });
     }
 
     [HttpPut("users/{userId:guid}")]
@@ -334,11 +348,10 @@ public class OrganizationController(
             invitation.Id,
             invitation.Email,
             invitation.ExpiresAt,
-            inviteUrl = emailSent ? null : inviteUrl,
             emailSent,
             note = emailSent
                 ? "Invitation email sent."
-                : "Email provider is not configured. Share the invite URL manually."
+                : "Email provider is not configured. Configure the Email SMTP settings; invitation URLs are never exposed by the API."
         });
     }
 
@@ -388,9 +401,10 @@ public class OrganizationController(
         {
             inv.Email,
             inv.ExpiresAt,
-            inviteUrl = emailSent ? null : inviteUrl,
             emailSent,
-            note = emailSent ? "Invitation email sent." : "Email provider is not configured. Share the URL manually."
+            note = emailSent
+                ? "Invitation email sent."
+                : "Email provider is not configured. Configure the Email SMTP settings; invitation URLs are never exposed by the API."
         });
     }
 
@@ -504,11 +518,10 @@ public class OrganizationController(
         return Ok(new
         {
             message = "If that email exists, a reset link has been sent.",
-            resetUrl = emailSent ? null : resetUrl,
             emailSent,
             note = emailSent
                 ? "Reset email sent."
-                : "Email provider is not configured. Share the reset URL manually."
+                : "Email provider is not configured. Configure the Email SMTP settings; reset URLs are never exposed by the API."
         });
     }
 
@@ -570,10 +583,4 @@ public class OrganizationController(
         return Ok(roles);
     }
 
-    private static string GenerateTemporaryPassword()
-    {
-        const string chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789!@#";
-        var bytes = RandomNumberGenerator.GetBytes(12);
-        return new string(bytes.Select(b => chars[b % chars.Length]).ToArray());
-    }
 }

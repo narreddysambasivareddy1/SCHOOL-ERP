@@ -37,6 +37,7 @@ export const routes: Routes = [
       { path: 'academics', canActivate: [roleGuard(Roles.academics)], loadComponent: () => import('./features/academics/academics.component').then(m => m.AcademicsComponent) },
       { path: 'attendance', canActivate: [roleGuard(Roles.academics)], loadComponent: () => import('./features/attendance/attendance.component').then(m => m.AttendanceComponent) },
       { path: 'fees', canActivate: [roleGuard(Roles.fees)], loadComponent: () => import('./features/fees/fees.component').then(m => m.FeesComponent) },
+      { path: 'accounting', canActivate: [roleGuard(Roles.fees)], loadComponent: () => import('./features/accounting/accounting.component').then(m => m.AccountingComponent) },
       { path: 'transport', canActivate: [roleGuard(Roles.transport)], loadComponent: () => import('./features/transport/transport.component').then(m => m.TransportComponent) },
       { path: 'payroll', canActivate: [roleGuard(Roles.payroll)], loadComponent: () => import('./features/payroll/payroll.component').then(m => m.PayrollComponent) },
       { path: 'communications', canActivate: [roleGuard(Roles.messages)], loadComponent: () => import('./features/communications/communications.component').then(m => m.CommunicationsComponent) },

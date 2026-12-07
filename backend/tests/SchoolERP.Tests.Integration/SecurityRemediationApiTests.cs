@@ -495,6 +495,51 @@ public class SecurityRemediationApiTests(SecurityApiFactory factory) : IClassFix
         duplicate.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
+    [Fact]
+    public async Task AccountingRejectsUnbalancedJournalAndPostsBalancedJournal()
+    {
+        var admin = await Login("admin@school.edu");
+
+        var asset = await Send(admin.Token, HttpMethod.Post, $"/api/schools/{admin.SchoolId}/accounting/accounts",
+            new { code = "1001-" + Guid.NewGuid().ToString("N")[..5], name = "Cash Test", accountType = "Asset", isActive = true });
+        var income = await Send(admin.Token, HttpMethod.Post, $"/api/schools/{admin.SchoolId}/accounting/accounts",
+            new { code = "4001-" + Guid.NewGuid().ToString("N")[..5], name = "Fees Test", accountType = "Income", isActive = true });
+        asset.StatusCode.Should().Be(HttpStatusCode.OK);
+        income.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var assetId = (await asset.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        var incomeId = (await income.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+
+        var unbalanced = await Send(admin.Token, HttpMethod.Post, $"/api/schools/{admin.SchoolId}/accounting/journals",
+            new
+            {
+                entryDate = "2026-12-07",
+                description = "Unbalanced test",
+                lines = new[]
+                {
+                    new { accountId = assetId, debit = 100m, credit = 0m, memo = "Cash" },
+                    new { accountId = incomeId, debit = 0m, credit = 90m, memo = "Income" }
+                }
+            });
+        unbalanced.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        var balanced = await Send(admin.Token, HttpMethod.Post, $"/api/schools/{admin.SchoolId}/accounting/journals",
+            new
+            {
+                entryDate = "2026-12-07",
+                description = "Balanced test",
+                lines = new[]
+                {
+                    new { accountId = assetId, debit = 100m, credit = 0m, memo = "Cash" },
+                    new { accountId = incomeId, debit = 0m, credit = 100m, memo = "Income" }
+                }
+            });
+        balanced.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var trial = await Send(admin.Token, HttpMethod.Get, $"/api/schools/{admin.SchoolId}/accounting/trial-balance");
+        trial.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
     private async Task<SignedIn> OtherTenantAdmin()
     {
         await using var scope = factory.Services.CreateAsyncScope();

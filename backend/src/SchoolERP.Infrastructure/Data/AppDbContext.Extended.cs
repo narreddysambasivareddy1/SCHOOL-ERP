@@ -51,4 +51,8 @@ public partial class AppDbContext
     public DbSet<CmsNavMenu> CmsNavMenus => Set<CmsNavMenu>();
     public DbSet<CmsNavItem> CmsNavItems => Set<CmsNavItem>();
     public DbSet<CmsBranding> CmsBrandings => Set<CmsBranding>();
+    public DbSet<ChartOfAccount> ChartOfAccounts => Set<ChartOfAccount>();
+    public DbSet<CashBankAccount> CashBankAccounts => Set<CashBankAccount>();
+    public DbSet<AccountingJournalEntry> AccountingJournalEntries => Set<AccountingJournalEntry>();
+    public DbSet<AccountingJournalLine> AccountingJournalLines => Set<AccountingJournalLine>();
 }

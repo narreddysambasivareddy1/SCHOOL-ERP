@@ -42,6 +42,7 @@ const ALL_NAV: NavItem[] = [
   { label: 'Exams & results', icon: 'pi pi-file', route: '/examinations', group: 'Academics', roles: Roles.academics },
 
   { label: 'Fees', icon: 'pi pi-wallet', route: '/fees', group: 'Finance', roles: Roles.fees },
+  { label: 'Accounting', icon: 'pi pi-book', route: '/accounting', group: 'Finance', roles: Roles.fees },
   { label: 'Payroll', icon: 'pi pi-briefcase', route: '/payroll', group: 'Finance', roles: Roles.payroll },
 
   { label: 'Transport', icon: 'pi pi-map', route: '/transport', group: 'Operations', roles: Roles.transport },

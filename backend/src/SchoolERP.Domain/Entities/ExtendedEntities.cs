@@ -464,3 +464,46 @@ public class ClassDiary : TenantEntity
     public DateTime SubmittedAt { get; set; } = DateTime.UtcNow;
     public bool IsLate { get; set; }
 }
+
+// ── Accounting ─────────────────────────────────────────────
+public class ChartOfAccount : TenantEntity
+{
+    public Guid SchoolId { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string AccountType { get; set; } = "Expense";
+    public bool IsActive { get; set; } = true;
+}
+
+public class CashBankAccount : TenantEntity
+{
+    public Guid SchoolId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string AccountType { get; set; } = "Bank";
+    public string? AccountNumber { get; set; }
+    public decimal OpeningBalance { get; set; }
+    public bool IsActive { get; set; } = true;
+}
+
+public class AccountingJournalEntry : TenantEntity
+{
+    public Guid SchoolId { get; set; }
+    public string EntryNumber { get; set; } = string.Empty;
+    public DateOnly EntryDate { get; set; }
+    public string Description { get; set; } = string.Empty;
+    public string Status { get; set; } = "Draft";
+    public Guid? SourcePaymentId { get; set; }
+    public Guid? SourcePayrollRunId { get; set; }
+    public ICollection<AccountingJournalLine> Lines { get; set; } = [];
+}
+
+public class AccountingJournalLine : TenantEntity
+{
+    public Guid JournalEntryId { get; set; }
+    public AccountingJournalEntry? JournalEntry { get; set; }
+    public Guid AccountId { get; set; }
+    public ChartOfAccount? Account { get; set; }
+    public decimal Debit { get; set; }
+    public decimal Credit { get; set; }
+    public string? Memo { get; set; }
+}

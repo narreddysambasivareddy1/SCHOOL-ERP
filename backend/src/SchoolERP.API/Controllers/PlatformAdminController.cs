@@ -183,11 +183,10 @@ public class PlatformAdminController(
             schoolId = school.Id,
             invitationId = invitation.Id,
             adminEmail = invitation.Email,
-            inviteUrl = emailSent ? null : inviteUrl,
             emailSent,
             note = emailSent
                 ? "Invitation email sent. No password was created or returned."
-                : "No password was created or returned. Email is not configured; share the invitation URL manually."
+                : "No password was created or returned. Configure the Email SMTP settings; invitation URLs are never exposed by the API."
         });
     }
 
@@ -261,11 +260,10 @@ public class PlatformAdminController(
         return Ok(new
         {
             message = "A secure administrator reset link was created.",
-            resetUrl = emailSent ? null : resetUrl,
             emailSent,
             note = emailSent
                 ? "Reset email sent. No password was created or returned."
-                : "No password was created or returned. Email is not configured; share the reset URL manually."
+                : "No password was created or returned. Configure the Email SMTP settings; reset URLs are never exposed by the API."
         });
     }
 
@@ -346,10 +344,4 @@ public class PlatformAdminController(
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
 
-    private static string GenerateTemporaryPassword()
-    {
-        const string chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789!@#";
-        var bytes = RandomNumberGenerator.GetBytes(12);
-        return new string(bytes.Select(b => chars[b % chars.Length]).ToArray());
-    }
 }

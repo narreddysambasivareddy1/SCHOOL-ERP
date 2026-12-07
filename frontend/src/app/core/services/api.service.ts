@@ -229,6 +229,14 @@ export class ApiService {
     return this.http.get<any[]>(`${this.base}/schools/${schoolId}/payroll/runs/${runId}/payslips`);
   }
 
+  getAccountingAccounts(schoolId: string) { return this.http.get<any[]>(`${this.base}/schools/${schoolId}/accounting/accounts`); }
+  createAccountingAccount(schoolId: string, body: any) { return this.http.post<any>(`${this.base}/schools/${schoolId}/accounting/accounts`, body); }
+  getAccountingCashAccounts(schoolId: string) { return this.http.get<any[]>(`${this.base}/schools/${schoolId}/accounting/cash-accounts`); }
+  createAccountingCashAccount(schoolId: string, body: any) { return this.http.post<any>(`${this.base}/schools/${schoolId}/accounting/cash-accounts`, body); }
+  getAccountingJournals(schoolId: string) { return this.http.get<any[]>(`${this.base}/schools/${schoolId}/accounting/journals`); }
+  createAccountingJournal(schoolId: string, body: any) { return this.http.post<any>(`${this.base}/schools/${schoolId}/accounting/journals`, body); }
+  getAccountingTrialBalance(schoolId: string) { return this.http.get<any[]>(`${this.base}/schools/${schoolId}/accounting/trial-balance`); }
+
   getPublicCms(schoolCode: string) {
     return this.http.get<any>(`${this.base}/public/${encodeURIComponent(schoolCode)}/cms`);
   }
