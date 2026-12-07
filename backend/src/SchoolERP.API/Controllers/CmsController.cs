@@ -150,15 +150,42 @@ public class CmsController(AppDbContext db) : ControllerBase
         return Ok(new { page.Id, page.Title, page.Slug, page.Status, page.Revision });
     }
 
+    [HttpPost("pages/{id:guid}/submit-review")]
+    public async Task<IActionResult> SubmitPageForReview(Guid schoolId, Guid id, CancellationToken ct)
+    {
+        if (!await SchoolBelongsToTenant(schoolId, ct)) return Forbid();
+        var page = await db.CmsPages.FirstOrDefaultAsync(p => p.Id == id && p.SchoolId == schoolId && !p.IsDeleted, ct);
+        if (page is null) return NotFound();
+        page.Status = "InReview";
+        await db.SaveChangesAsync(ct);
+        return Ok(new { page.Id, page.Status, page.Revision });
+    }
+
+    [HttpPost("pages/{id:guid}/approve")]
+    [Authorize(Roles = "OrganizationAdmin,PlatformSuperAdmin,SchoolAdmin")]
+    public async Task<IActionResult> ApprovePage(Guid schoolId, Guid id, CancellationToken ct)
+    {
+        if (!await SchoolBelongsToTenant(schoolId, ct)) return Forbid();
+        var page = await db.CmsPages.FirstOrDefaultAsync(p => p.Id == id && p.SchoolId == schoolId && !p.IsDeleted, ct);
+        if (page is null) return NotFound();
+        if (page.Status != "InReview") return BadRequest(new { error = "Only a page in review can be approved." });
+        page.Status = "Approved";
+        await db.SaveChangesAsync(ct);
+        return Ok(new { page.Id, page.Status });
+    }
+
     [HttpPost("pages/{id:guid}/publish")]
     public async Task<IActionResult> PublishPage(Guid schoolId, Guid id, [FromBody] PublishPageRequest? req, CancellationToken ct)
     {
         if (!await SchoolBelongsToTenant(schoolId, ct)) return Forbid();
         var page = await db.CmsPages.FirstOrDefaultAsync(p => p.Id == id && p.SchoolId == schoolId && !p.IsDeleted, ct);
         if (page is null) return NotFound();
+        if (page.Status != "Approved") return BadRequest(new { error = "Submit the page for review and approval before publishing." });
 
         if (req?.ScheduledAt.HasValue == true)
         {
+            if (req.ScheduledAt.Value <= DateTime.UtcNow)
+                return BadRequest(new { error = "Scheduled publishing time must be in the future." });
             page.ScheduledAt = req.ScheduledAt;
             page.Status = "Scheduled";
         }

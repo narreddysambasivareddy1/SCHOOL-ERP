@@ -14,6 +14,9 @@ export const routes: Routes = [
   { path: 'parent/login', loadComponent: () => import('./features/auth/parent-login.component').then(m => m.ParentLoginComponent) },
   { path: 'front-office/login', loadComponent: () => import('./features/auth/front-office-login.component').then(m => m.FrontOfficeLoginComponent) },
   { path: 'platform/login', loadComponent: () => import('./features/platform/platform-admin.component').then(m => m.PlatformAdminComponent) },
+  { path: 'forgot-password', loadComponent: () => import('./features/auth/account-recovery.component').then(m => m.AccountRecoveryComponent) },
+  { path: 'accept-invitation', loadComponent: () => import('./features/auth/account-recovery.component').then(m => m.AccountRecoveryComponent) },
+  { path: 'reset-password', loadComponent: () => import('./features/auth/account-recovery.component').then(m => m.AccountRecoveryComponent) },
 
   // Authenticated shell
   {

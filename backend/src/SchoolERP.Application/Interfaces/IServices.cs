@@ -55,6 +55,14 @@ public interface INotificationService
     Task<int> DispatchAsync(NotificationDispatchRequest request, CancellationToken ct = default);
 }
 
+public record EmailDeliveryRequest(string To, string Subject, string HtmlBody, string TextBody);
+
+public interface IEmailDeliveryService
+{
+    bool IsConfigured { get; }
+    Task<bool> SendAsync(EmailDeliveryRequest request, CancellationToken ct = default);
+}
+
 public record EnquiryOtpRequest(
     string Kind,
     string ParentName,

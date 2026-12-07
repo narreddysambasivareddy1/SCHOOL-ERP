@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SchoolERP.API.Authorization;
 using SchoolERP.Domain.Entities;
+using SchoolERP.Application.Interfaces;
 using SchoolERP.Infrastructure.Data;
 
 namespace SchoolERP.API.Controllers;
@@ -23,23 +24,27 @@ public record ChangePasswordRequest(string CurrentPassword, string NewPassword);
 [ApiController]
 [Route("api/org")]
 [Authorize]
-public class OrganizationController(AppDbContext db, IConfiguration config) : ControllerBase
+public class OrganizationController(
+    AppDbContext db,
+    IConfiguration config,
+    IEmailDeliveryService emailDelivery) : ControllerBase
 {
     private Guid TenantId => Guid.Parse(User.FindFirstValue("tid")!);
     private Guid? SessionSchoolId => Guid.TryParse(User.FindFirstValue("sid"), out var g) ? g : null;
     private Guid? SessionCampusId => Guid.TryParse(User.FindFirstValue("cid"), out var g) ? g : null;
+    private bool IsOrganizationWide => User.IsInRole("OrganizationAdmin") || User.IsInRole("PlatformSuperAdmin");
 
     [HttpGet("dashboard")]
     [Authorize(Roles = RoleNames.Leadership)]
     public async Task<IActionResult> GetDashboard(CancellationToken ct)
     {
         var schoolQuery = db.Schools.Where(s => s.TenantId == TenantId && !s.IsDeleted);
-        if (SessionSchoolId.HasValue)
+        if (!IsOrganizationWide && SessionSchoolId.HasValue)
             schoolQuery = schoolQuery.Where(s => s.Id == SessionSchoolId.Value);
 
         var schoolIds = await schoolQuery.Select(s => s.Id).ToListAsync(ct);
         var campusQuery = db.Campuses.Where(c => c.TenantId == TenantId && !c.IsDeleted && schoolIds.Contains(c.SchoolId));
-        if (SessionCampusId.HasValue)
+        if (!IsOrganizationWide && SessionCampusId.HasValue)
             campusQuery = campusQuery.Where(c => c.Id == SessionCampusId.Value);
 
         var tenant = await db.Tenants.AsNoTracking().FirstOrDefaultAsync(t => t.Id == TenantId && !t.IsDeleted, ct);
@@ -78,7 +83,7 @@ public class OrganizationController(AppDbContext db, IConfiguration config) : Co
     {
         var query = db.Schools
             .Where(s => s.TenantId == TenantId && !s.IsDeleted);
-        if (SessionSchoolId.HasValue)
+        if (!IsOrganizationWide && SessionSchoolId.HasValue)
             query = query.Where(s => s.Id == SessionSchoolId.Value);
 
         var schools = await query
@@ -98,6 +103,7 @@ public class OrganizationController(AppDbContext db, IConfiguration config) : Co
     [Authorize(Roles = RoleNames.Leadership)]
     public async Task<IActionResult> CreateSchool([FromBody] CreateSchoolRequest req, CancellationToken ct)
     {
+        if (!IsOrganizationWide) return Forbid();
         if (string.IsNullOrWhiteSpace(req.Name))
             return BadRequest(new { error = "School name is required." });
 
@@ -130,6 +136,7 @@ public class OrganizationController(AppDbContext db, IConfiguration config) : Co
     [Authorize(Roles = RoleNames.Leadership)]
     public async Task<IActionResult> UpdateSchool(Guid schoolId, [FromBody] CreateSchoolRequest req, CancellationToken ct)
     {
+        if (!IsOrganizationWide) return Forbid();
         var school = await db.Schools.FirstOrDefaultAsync(s => s.Id == schoolId && s.TenantId == TenantId && !s.IsDeleted, ct);
         if (school is null) return NotFound();
         school.Name = req.Name.Trim();
@@ -145,6 +152,7 @@ public class OrganizationController(AppDbContext db, IConfiguration config) : Co
     [Authorize(Roles = RoleNames.Leadership)]
     public async Task<IActionResult> DeleteSchool(Guid schoolId, CancellationToken ct)
     {
+        if (!IsOrganizationWide) return Forbid();
         var school = await db.Schools.FirstOrDefaultAsync(s => s.Id == schoolId && s.TenantId == TenantId && !s.IsDeleted, ct);
         if (school is null) return NotFound();
         school.IsDeleted = true;
@@ -162,10 +170,10 @@ public class OrganizationController(AppDbContext db, IConfiguration config) : Co
             .Include(u => u.UserRoles).ThenInclude(ur => ur.Role)
             .Where(u => u.TenantId == TenantId && !u.IsDeleted);
 
-        if (SessionSchoolId.HasValue)
+        if (!IsOrganizationWide && SessionSchoolId.HasValue)
             query = query.Where(u => u.UserRoles.Any(r =>
                 r.SchoolId == null || r.SchoolId == SessionSchoolId.Value));
-        if (SessionCampusId.HasValue)
+        if (!IsOrganizationWide && SessionCampusId.HasValue)
             query = query.Where(u => u.UserRoles.Any(r =>
                 r.CampusId == null || r.CampusId == SessionCampusId.Value));
 
@@ -311,14 +319,26 @@ public class OrganizationController(AppDbContext db, IConfiguration config) : Co
 
         var tenant = await db.Tenants.FirstOrDefaultAsync(t => t.Id == TenantId, ct);
         var inviteUrl = $"{config["App:BaseUrl"] ?? "http://localhost:8380"}/accept-invitation?token={Uri.EscapeDataString(rawToken)}";
+        var emailSent = false;
+        if (emailDelivery.IsConfigured)
+        {
+            emailSent = await emailDelivery.SendAsync(new EmailDeliveryRequest(
+                invitation.Email,
+                $"Invitation to join {tenant?.Name ?? "School ERP"}",
+                $"<p>You have been invited to join {tenant?.Name ?? "School ERP"}.</p><p><a href=\"{inviteUrl}\">Accept invitation</a></p><p>This link expires in 7 days.</p>",
+                $"Accept invitation: {inviteUrl}\nThis link expires in 7 days."), ct);
+        }
 
         return Ok(new
         {
             invitation.Id,
             invitation.Email,
             invitation.ExpiresAt,
-            inviteUrl,
-            note = "Email delivery requires a configured SMTP/email provider. Share the invite URL manually if no provider is configured."
+            inviteUrl = emailSent ? null : inviteUrl,
+            emailSent,
+            note = emailSent
+                ? "Invitation email sent."
+                : "Email provider is not configured. Share the invite URL manually."
         });
     }
 
@@ -355,7 +375,23 @@ public class OrganizationController(AppDbContext db, IConfiguration config) : Co
         await db.SaveChangesAsync(ct);
 
         var inviteUrl = $"{config["App:BaseUrl"] ?? "http://localhost:8380"}/accept-invitation?token={Uri.EscapeDataString(rawToken)}";
-        return Ok(new { inv.Email, inv.ExpiresAt, inviteUrl });
+        var emailSent = false;
+        if (emailDelivery.IsConfigured)
+        {
+            emailSent = await emailDelivery.SendAsync(new EmailDeliveryRequest(
+                inv.Email,
+                "School ERP invitation",
+                $"<p>Your invitation is ready.</p><p><a href=\"{inviteUrl}\">Accept invitation</a></p>",
+                $"Accept invitation: {inviteUrl}"), ct);
+        }
+        return Ok(new
+        {
+            inv.Email,
+            inv.ExpiresAt,
+            inviteUrl = emailSent ? null : inviteUrl,
+            emailSent,
+            note = emailSent ? "Invitation email sent." : "Email provider is not configured. Share the URL manually."
+        });
     }
 
     // ── Accept Invitation (public) ───────────────────────────────────────────
@@ -455,12 +491,24 @@ public class OrganizationController(AppDbContext db, IConfiguration config) : Co
         await db.SaveChangesAsync(ct);
 
         var resetUrl = $"{config["App:BaseUrl"] ?? "http://localhost:8380"}/reset-password?token={Uri.EscapeDataString(rawToken)}";
+        var emailSent = false;
+        if (emailDelivery.IsConfigured)
+        {
+            emailSent = await emailDelivery.SendAsync(new EmailDeliveryRequest(
+                user.Email,
+                "Reset your School ERP password",
+                $"<p>A password reset was requested.</p><p><a href=\"{resetUrl}\">Reset password</a></p><p>This link expires in 2 hours.</p>",
+                $"Reset password: {resetUrl}\nThis link expires in 2 hours."), ct);
+        }
 
         return Ok(new
         {
             message = "If that email exists, a reset link has been sent.",
-            resetUrl,
-            note = "Email delivery requires a configured SMTP provider. Share the reset URL manually if no provider is configured."
+            resetUrl = emailSent ? null : resetUrl,
+            emailSent,
+            note = emailSent
+                ? "Reset email sent."
+                : "Email provider is not configured. Share the reset URL manually."
         });
     }
 

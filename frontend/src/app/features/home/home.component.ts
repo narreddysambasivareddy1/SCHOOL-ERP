@@ -1,6 +1,7 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { PublicEnquiryComponent } from '../enquiries/public-enquiry.component';
+import { ApiService } from '../../core/services/api.service';
 
 @Component({
   selector: 'app-home',
@@ -11,7 +12,7 @@ import { PublicEnquiryComponent } from '../enquiries/public-enquiry.component';
       <div class="nav-inner">
         <div class="nav-brand">
           <div class="nav-logo"><i class="pi pi-graduation-cap"></i></div>
-          <span>EduCampus</span>
+          <span>{{ cms()?.school?.name || 'EduCampus' }}</span>
         </div>
         <div class="nav-links">
           <a href="#features">Features</a>
@@ -26,8 +27,8 @@ import { PublicEnquiryComponent } from '../enquiries/public-enquiry.component';
       <div class="hero-inner">
         <div class="hero-content">
           <div class="hero-badge">Multi-tenant school operations platform</div>
-          <h1>The quieter way to<br><span class="hero-accent">run a campus</span></h1>
-          <p class="hero-sub">One workspace for admissions, attendance, fees, parents and analytics — with school-code login, locale-aware money and role-specific portals.</p>
+          <h1>{{ cms()?.branding?.heroTagline || 'The quieter way to' }}<br><span class="hero-accent">{{ cms()?.school?.name || 'run a campus' }}</span></h1>
+          <p class="hero-sub">{{ cms()?.branding?.aboutText || 'One workspace for admissions, attendance, fees, parents and analytics — with school-code login, locale-aware money and role-specific portals.' }}</p>
           <div class="hero-actions">
             <a routerLink="/login" class="btn-primary-lg">Sign in with school code</a>
             <a routerLink="/parent/login" class="btn-ghost-lg">Parent portal</a>
@@ -317,8 +318,15 @@ import { PublicEnquiryComponent } from '../enquiries/public-enquiry.component';
 })
 export class HomeComponent implements OnInit {
   year = new Date().getFullYear();
+  cms = signal<any>(null);
+
+  constructor(private api: ApiService) {}
 
   ngOnInit() {
+    this.api.getPublicCms('bright-future').subscribe({
+      next: site => this.cms.set(site),
+      error: () => this.cms.set(null)
+    });
     // Port 8380 serves the Bright Future site as the public front door.
     // A client-side visit to "/" would otherwise stay inside this app.
     if (location.port === '8380') location.assign('/');

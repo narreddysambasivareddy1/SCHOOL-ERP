@@ -68,6 +68,27 @@ interface SchoolRow {
           </table>
         </div>
       </section>
+      <section class="panel invitation-panel">
+        <div class="panel-head">
+          <div><span class="eyebrow">SECURE ACCESS</span><h2>Invitations</h2><p>Invite users with scoped roles. Invitations expire and can be accepted once.</p></div>
+        </div>
+        <form class="school-form" (ngSubmit)="sendInvitation()">
+          <input [(ngModel)]="invitationDraft.email" name="inviteEmail" type="email" required placeholder="Email address" />
+          <input [(ngModel)]="invitationDraft.firstName" name="inviteFirstName" placeholder="First name" />
+          <input [(ngModel)]="invitationDraft.lastName" name="inviteLastName" placeholder="Last name" />
+          <select [(ngModel)]="invitationDraft.roleName" name="inviteRole">
+            <option value="SchoolAdmin">School Admin</option>
+            <option value="CampusAdmin">Campus Admin</option>
+            <option value="Teacher">Teacher</option>
+            <option value="Accountant">Accountant</option>
+            <option value="HRManager">HR Manager</option>
+          </select>
+          <button class="primary" type="submit" [disabled]="saving()">Send invitation</button>
+        </form>
+        @for (invite of invitations(); track invite.id) {
+          <div class="invite-row"><div><strong>{{ invite.email }}</strong><small>{{ invite.roleName }} · {{ invite.status }}</small></div><span>{{ invite.expiresAt | date:'medium' }}</span></div>
+        } @empty { <p class="helper">No invitations exist.</p> }
+      </section>
 
       <div class="workspace">
         <section class="panel campus-panel">
@@ -132,6 +153,10 @@ interface SchoolRow {
     .summary-card strong { font-size:27px; letter-spacing:-.04em; }
     .workspace { display:grid; grid-template-columns:minmax(0,1.7fr) minmax(290px,.8fr); gap:16px; align-items:start; }
     .school-panel { margin-bottom:16px; }
+    .invitation-panel { margin-bottom:16px; }
+    .invitation-panel select { min-height:40px; border:1px solid var(--edu-line,var(--line)); border-radius:10px; padding:0 10px; background:var(--edu-bg,var(--bg)); color:var(--edu-ink,var(--ink)); }
+    .invite-row { display:flex; justify-content:space-between; align-items:center; gap:12px; border-top:1px solid var(--edu-line,var(--line)); padding:12px 0; font-size:12px; }
+    .invite-row div { display:grid; } .invite-row small { color:var(--edu-muted,var(--muted)); margin-top:3px; } .invite-row span { color:var(--edu-muted,var(--muted)); }
     .school-form { display:grid; grid-template-columns:1fr 180px auto auto; gap:10px; margin:0 0 14px; }
     .school-form input { min-height:40px; box-sizing:border-box; border:1px solid var(--edu-line,var(--line)); border-radius:10px; padding:0 12px; background:var(--edu-bg,var(--bg)); color:var(--edu-ink,var(--ink)); }
     .panel { padding:22px; min-width:0; }
@@ -173,6 +198,7 @@ interface SchoolRow {
 export class OrganizationAdminComponent implements OnInit {
   campuses = signal<CampusRow[]>([]);
   schools = signal<SchoolRow[]>([]);
+  invitations = signal<any[]>([]);
   loading = signal(true);
   saving = signal(false);
   error = signal('');
@@ -180,13 +206,34 @@ export class OrganizationAdminComponent implements OnInit {
   editingId = signal<string | null>(null);
   editingSchool = signal(false);
   schoolDraft: { id?: string; name: string; primaryColor: string } = { name: '', primaryColor: '' };
+  invitationDraft = { email: '', firstName: '', lastName: '', roleName: 'SchoolAdmin', schoolId: null as string | null, campusId: null as string | null };
   draft = { name: '', address: '', isActive: true };
 
   activeCount() { return this.campuses().filter(c => c.isActive).length; }
 
   constructor(public ctx: SchoolContextService, private api: ApiService) {}
 
-  ngOnInit() { this.load(); this.loadSchools(); }
+  ngOnInit() { this.load(); this.loadSchools(); this.loadInvitations(); }
+
+  loadInvitations() {
+    this.api.getOrganizationInvitations().subscribe({
+      next: rows => this.invitations.set(rows ?? []),
+      error: err => this.error.set(err?.error?.error || 'Could not load invitations.')
+    });
+  }
+  sendInvitation() {
+    if (!this.invitationDraft.email.trim()) return;
+    this.saving.set(true);
+    this.api.sendOrganizationInvitation(this.invitationDraft).subscribe({
+      next: res => {
+        this.saving.set(false);
+        this.success.set(res?.emailSent ? 'Invitation email sent.' : 'Invitation created. No email provider is configured.');
+        this.invitationDraft = { email: '', firstName: '', lastName: '', roleName: 'SchoolAdmin', schoolId: null, campusId: null };
+        this.loadInvitations();
+      },
+      error: err => { this.saving.set(false); this.error.set(err?.error?.error || 'Invitation could not be created.'); }
+    });
+  }
 
   loadSchools() {
     this.api.getOrganizationSchools().subscribe({

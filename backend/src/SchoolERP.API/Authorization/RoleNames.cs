@@ -2,7 +2,7 @@ namespace SchoolERP.API.Authorization;
 
 public static class RoleNames
 {
-    public const string Leadership = "SchoolAdmin,OrganizationAdmin,PlatformSuperAdmin";
+    public const string Leadership = "SchoolAdmin,OrganizationAdmin,CampusAdmin,PlatformSuperAdmin";
     public const string Hr = "SchoolAdmin,OrganizationAdmin,PlatformSuperAdmin,HRManager";
     public const string AdmissionsWrite = "SchoolAdmin,OrganizationAdmin,PlatformSuperAdmin,AdmissionOfficer";
     public const string AdmissionsDesk = "SchoolAdmin,OrganizationAdmin,PlatformSuperAdmin,AdmissionOfficer,FrontOffice";

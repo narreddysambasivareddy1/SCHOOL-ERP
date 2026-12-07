@@ -143,6 +143,7 @@ const PORTAL_CONFIG: Record<PortalRole, PortalConfig> = {
             <button type="submit" class="submit-btn" [style.background]="cfg.accentBg" [disabled]="loading()">
               {{ loading() ? 'Signing in…' : 'Continue' }}
             </button>
+            <a routerLink="/forgot-password" class="forgot-link">Forgot password?</a>
           </form>
 
           <div class="demo-hint">Demo school code <strong>bright-future</strong></div>

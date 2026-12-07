@@ -1,5 +1,5 @@
 export const Roles = {
-  leadership: ['SchoolAdmin', 'OrganizationAdmin', 'PlatformSuperAdmin'],
+  leadership: ['SchoolAdmin', 'OrganizationAdmin', 'CampusAdmin', 'PlatformSuperAdmin'],
   teach: ['Teacher', 'AttendanceOfficer'],
   officeDashboard: ['SchoolAdmin', 'OrganizationAdmin', 'PlatformSuperAdmin', 'Accountant', 'HRManager', 'AdmissionOfficer', 'TransportManager', 'FrontOffice'],
   admissions: ['SchoolAdmin', 'OrganizationAdmin', 'PlatformSuperAdmin', 'AdmissionOfficer', 'FrontOffice'],

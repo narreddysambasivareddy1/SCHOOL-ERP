@@ -58,6 +58,22 @@ export class ApiService {
   publishCmsPage(schoolId: string, id: string, body: any = {}) { return this.http.post<any>(`${this.base}/schools/${schoolId}/cms/pages/${id}/publish`, body); }
   unpublishCmsPage(schoolId: string, id: string) { return this.http.post<any>(`${this.base}/schools/${schoolId}/cms/pages/${id}/unpublish`, {}); }
   archiveCmsPage(schoolId: string, id: string) { return this.http.post<any>(`${this.base}/schools/${schoolId}/cms/pages/${id}/archive`, {}); }
+  submitCmsPageForReview(schoolId: string, id: string) { return this.http.post<any>(`${this.base}/schools/${schoolId}/cms/pages/${id}/submit-review`, {}); }
+  approveCmsPage(schoolId: string, id: string) { return this.http.post<any>(`${this.base}/schools/${schoolId}/cms/pages/${id}/approve`, {}); }
+  getCmsPageRevisions(schoolId: string, id: string) { return this.http.get<any[]>(`${this.base}/schools/${schoolId}/cms/pages/${id}/revisions`); }
+  restoreCmsPageRevision(schoolId: string, id: string, revisionId: string) { return this.http.post<any>(`${this.base}/schools/${schoolId}/cms/pages/${id}/revisions/${revisionId}/restore`, {}); }
+  getCmsBanners(schoolId: string) { return this.http.get<any[]>(`${this.base}/schools/${schoolId}/cms/banners`); }
+  createCmsBanner(schoolId: string, body: any) { return this.http.post<any>(`${this.base}/schools/${schoolId}/cms/banners`, body); }
+  deleteCmsBanner(schoolId: string, id: string) { return this.http.delete<any>(`${this.base}/schools/${schoolId}/cms/banners/${id}`); }
+  getCmsGallery(schoolId: string) { return this.http.get<any[]>(`${this.base}/schools/${schoolId}/cms/gallery`); }
+  createCmsGalleryItem(schoolId: string, body: any) { return this.http.post<any>(`${this.base}/schools/${schoolId}/cms/gallery`, body); }
+  hideCmsGalleryItem(schoolId: string, id: string) { return this.http.post<any>(`${this.base}/schools/${schoolId}/cms/gallery/${id}/hide`, {}); }
+  restoreCmsGalleryItem(schoolId: string, id: string) { return this.http.post<any>(`${this.base}/schools/${schoolId}/cms/gallery/${id}/restore`, {}); }
+  getCmsEvents(schoolId: string) { return this.http.get<any[]>(`${this.base}/schools/${schoolId}/cms/events`); }
+  createCmsEvent(schoolId: string, body: any) { return this.http.post<any>(`${this.base}/schools/${schoolId}/cms/events`, body); }
+  publishCmsEvent(schoolId: string, id: string) { return this.http.post<any>(`${this.base}/schools/${schoolId}/cms/events/${id}/publish`, {}); }
+  getCmsNavigation(schoolId: string) { return this.http.get<any[]>(`${this.base}/schools/${schoolId}/cms/navigation`); }
+  saveCmsNavigation(schoolId: string, location: string, items: any[]) { return this.http.put<any>(`${this.base}/schools/${schoolId}/cms/navigation/${encodeURIComponent(location)}`, { location, items }); }
   getAcademicYears(schoolId: string) { return this.http.get<any[]>(`${this.base}/schools/${schoolId}/academic-years`); }
   getClasses(schoolId: string) { return this.http.get<any[]>(`${this.base}/schools/${schoolId}/classes`); }
   getSubjects(schoolId: string) { return this.http.get<any[]>(`${this.base}/schools/${schoolId}/subjects`); }
@@ -211,6 +227,10 @@ export class ApiService {
   }
   getPayslips(schoolId: string, runId: string) {
     return this.http.get<any[]>(`${this.base}/schools/${schoolId}/payroll/runs/${runId}/payslips`);
+  }
+
+  getPublicCms(schoolCode: string) {
+    return this.http.get<any>(`${this.base}/public/${encodeURIComponent(schoolCode)}/cms`);
   }
 
   requestEnquiryOtp(schoolCode: string, body: any) {

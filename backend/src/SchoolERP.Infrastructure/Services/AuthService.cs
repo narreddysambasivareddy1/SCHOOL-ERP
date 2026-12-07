@@ -73,6 +73,11 @@ public class AuthService(AppDbContext db, IConfiguration config) : IAuthService
             .Where(r => r.ExpiresAt is null || r.ExpiresAt > DateTime.UtcNow)
             .ToList();
 
+        // Organization-wide administrators and provider administrators are not constrained
+        // to one school/campus session. School/campus roles receive a concrete session.
+        if (assignments.Any(r => r.Role!.Name is "OrganizationAdmin" or "PlatformSuperAdmin"))
+            return null;
+
         var schoolQuery = db.Schools.Where(s => s.TenantId == tenantId && !s.IsDeleted);
         Domain.Entities.School? school;
 

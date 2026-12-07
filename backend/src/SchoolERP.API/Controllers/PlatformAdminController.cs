@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using SchoolERP.Domain.Entities;
 using SchoolERP.Infrastructure.Data;
+using SchoolERP.Application.Interfaces;
 
 namespace SchoolERP.API.Controllers;
 
@@ -27,7 +28,10 @@ public record CreatePlatformAdminRequest(string Email, string FirstName, string 
 /// </summary>
 [ApiController]
 [Route("api/platform")]
-public class PlatformAdminController(AppDbContext db, IConfiguration config) : ControllerBase
+public class PlatformAdminController(
+    AppDbContext db,
+    IConfiguration config,
+    IEmailDeliveryService emailDelivery) : ControllerBase
 {
     // ── Authentication ──────────────────────────────────────────────────────
 
@@ -156,7 +160,6 @@ public class PlatformAdminController(AppDbContext db, IConfiguration config) : C
             FirstName = req.AdminFirstName.Trim(),
             LastName = req.AdminLastName.Trim(),
             RoleName = "OrganizationAdmin",
-            SchoolId = schoolId,
             TokenHash = Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(rawInvitationToken))),
             ExpiresAt = DateTime.UtcNow.AddDays(7),
             InvitedBy = "platform"
@@ -165,14 +168,26 @@ public class PlatformAdminController(AppDbContext db, IConfiguration config) : C
         await db.SaveChangesAsync(ct);
 
         var inviteUrl = $"{config["App:BaseUrl"] ?? "http://localhost:8380"}/accept-invitation?token={Uri.EscapeDataString(rawInvitationToken)}";
+        var emailSent = false;
+        if (emailDelivery.IsConfigured)
+        {
+            emailSent = await emailDelivery.SendAsync(new EmailDeliveryRequest(
+                invitation.Email,
+                $"Organization administrator invitation - {tenant.Name}",
+                $"<p>You have been invited as the organization administrator for {tenant.Name}.</p><p><a href=\"{inviteUrl}\">Accept invitation</a></p>",
+                $"Accept invitation: {inviteUrl}"), ct);
+        }
         return Ok(new
         {
             tenant.Id, tenant.Name, tenant.Slug,
             schoolId = school.Id,
             invitationId = invitation.Id,
             adminEmail = invitation.Email,
-            inviteUrl,
-            note = "No password was created or returned. Share the invitation URL securely and configure email delivery for automatic delivery."
+            inviteUrl = emailSent ? null : inviteUrl,
+            emailSent,
+            note = emailSent
+                ? "Invitation email sent. No password was created or returned."
+                : "No password was created or returned. Email is not configured; share the invitation URL manually."
         });
     }
 
@@ -234,11 +249,23 @@ public class PlatformAdminController(AppDbContext db, IConfiguration config) : C
         });
         await db.SaveChangesAsync(ct);
         var resetUrl = $"{config["App:BaseUrl"] ?? "http://localhost:8380"}/reset-password?token={Uri.EscapeDataString(rawToken)}";
+        var emailSent = false;
+        if (emailDelivery.IsConfigured)
+        {
+            emailSent = await emailDelivery.SendAsync(new EmailDeliveryRequest(
+                user.Email,
+                "School ERP administrator password reset",
+                $"<p>A password reset was requested for your organization administrator account.</p><p><a href=\"{resetUrl}\">Reset password</a></p>",
+                $"Reset password: {resetUrl}"), ct);
+        }
         return Ok(new
         {
             message = "A secure administrator reset link was created.",
-            resetUrl,
-            note = "No password was created or returned. Configure email delivery to send this link automatically."
+            resetUrl = emailSent ? null : resetUrl,
+            emailSent,
+            note = emailSent
+                ? "Reset email sent. No password was created or returned."
+                : "No password was created or returned. Email is not configured; share the reset URL manually."
         });
     }
 

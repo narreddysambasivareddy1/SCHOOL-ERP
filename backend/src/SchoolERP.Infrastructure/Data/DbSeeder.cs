@@ -161,6 +161,7 @@ public static partial class DbSeeder
         new Role { Id = Guid.NewGuid(), Name = "PlatformSuperAdmin" },
         new Role { Id = Guid.NewGuid(), Name = "OrganizationAdmin", Description = "Organization-wide school and campus administrator" },
         new Role { Id = Guid.NewGuid(), Name = "SchoolAdmin" },
+        new Role { Id = Guid.NewGuid(), Name = "CampusAdmin", Description = "Campus-scoped administrator" },
         new Role { Id = Guid.NewGuid(), Name = "Teacher" },
         new Role { Id = Guid.NewGuid(), Name = "Student" },
         new Role { Id = Guid.NewGuid(), Name = "Parent" },
