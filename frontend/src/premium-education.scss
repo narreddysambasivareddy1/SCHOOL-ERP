@@ -793,3 +793,320 @@ app-home .preview-body { background: #fff; }
  .main-content app-parent-dashboard .content-grid, .main-content app-student-dashboard .content-grid,
  .main-content app-teacher-dashboard .dashboard-grid { grid-template-columns:1fr; }
 }
+
+/* Remaining production modules: students, staff/HR, organization, CMS,
+   accounting, payroll and the premium ERP operations surfaces. */
+.main-content app-student-list,
+.main-content app-staff-list,
+.main-content app-accounting,
+.main-content app-cms-admin,
+.main-content app-platform-admin,
+.main-content app-organization-admin,
+.main-content app-payroll,
+.main-content app-fees,
+.main-content app-examinations,
+.main-content app-attendance,
+.main-content app-transport,
+.main-content app-communications,
+.main-content app-announcements,
+.main-content app-leave {
+  display: block;
+  min-width: 0;
+  color: #202d49;
+}
+
+.main-content app-student-list .page-header,
+.main-content app-staff-list .page-header {
+  align-items: center;
+  min-height: 98px;
+  margin-bottom: 18px;
+  padding: 22px 24px;
+  border: 1px solid #e6eaf3;
+  border-radius: 18px;
+  background:
+    radial-gradient(circle at 92% 10%, rgba(99,91,220,.10), transparent 18rem),
+    #fff;
+  box-shadow: 0 6px 20px rgba(28,43,78,.04);
+}
+.main-content app-student-list .page-header h1,
+.main-content app-staff-list .page-header h1 {
+  margin: 5px 0 3px;
+  color: #202d49;
+  font-size: 28px;
+  font-weight: 850;
+  letter-spacing: -.045em;
+}
+.main-content app-student-list .header-actions,
+.main-content app-staff-list .header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 9px;
+}
+.main-content app-student-list .toolbar,
+.main-content app-staff-list .toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border: 1px solid #e6eaf3;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 3px 12px rgba(28,43,78,.025);
+}
+.main-content app-student-list .toolbar input,
+.main-content app-staff-list .toolbar input {
+  min-height: 42px;
+  min-width: min(360px, 100%);
+  border-radius: 10px;
+}
+.main-content app-student-list .import-panel {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: center;
+  gap: 16px;
+  margin: 0 0 14px;
+  padding: 16px 18px;
+  border: 1px solid #dfe4fb;
+  border-radius: 15px;
+  background: #fafaff;
+}
+.main-content app-student-list .import-panel h2,
+.main-content app-staff-list .profile h2 {
+  margin: 0 0 5px;
+  color: #202d49;
+  font-size: 15px;
+  font-weight: 820;
+}
+.main-content app-student-list .import-panel p,
+.main-content app-staff-list .page-header p {
+  margin: 0;
+  color: #79869d;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.main-content app-student-list .import-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.main-content app-student-list .import-actions a {
+  color: #514bc5;
+  font-size: 12px;
+  font-weight: 750;
+  text-decoration: none;
+}
+.main-content app-student-list .profile,
+.main-content app-staff-list .profile {
+  display: grid;
+  grid-template-columns: 96px minmax(0,1fr);
+  gap: 18px;
+  align-items: start;
+}
+.main-content app-student-list .profile dl,
+.main-content app-staff-list .profile dl {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 10px 14px;
+  margin: 0;
+}
+.main-content app-student-list .profile dl div,
+.main-content app-staff-list .profile dl div {
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid #edf0f5;
+  border-radius: 10px;
+  background: #fbfcfe;
+}
+.main-content app-student-list .profile dt,
+.main-content app-staff-list .profile dt {
+  color: #8a96a9;
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.main-content app-student-list .profile dd,
+.main-content app-staff-list .profile dd {
+  margin: 3px 0 0;
+  overflow-wrap: anywhere;
+  color: #263653;
+  font-size: 12px;
+  font-weight: 700;
+}
+.main-content app-student-list .portrait,
+.main-content app-staff-list .portrait {
+  border: 1px solid #e5e8f1;
+  border-radius: 16px;
+  background: #f0f1ff;
+  box-shadow: 0 5px 15px rgba(28,43,78,.06);
+}
+.main-content app-student-list .form-grid,
+.main-content app-staff-list .form-grid {
+  gap: 13px;
+}
+.main-content app-student-list .form-grid .field,
+.main-content app-staff-list .form-grid label {
+  gap: 7px;
+  color: #77849b;
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+}
+.main-content app-student-list .dialog-footer,
+.main-content app-staff-list .dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 9px;
+  padding-top: 14px;
+  border-top: 1px solid #edf0f5;
+}
+
+.main-content app-accounting header,
+.main-content app-cms-admin header,
+.main-content app-platform-admin header,
+.main-content app-organization-admin .hero,
+.main-content app-payroll .page-header,
+.main-content app-fees .page-header,
+.main-content app-examinations .page-header,
+.main-content app-attendance .page-header,
+.main-content app-transport .page-header,
+.main-content app-communications .page-header,
+.main-content app-announcements .page-header,
+.main-content app-leave .page-header {
+  border: 1px solid #e6eaf3;
+  border-radius: 18px;
+  background:
+    radial-gradient(circle at 92% 10%, rgba(99,91,220,.10), transparent 18rem),
+    #fff;
+  box-shadow: 0 6px 20px rgba(28,43,78,.04);
+}
+.main-content app-accounting .workspace,
+.main-content app-cms-admin .workspace,
+.main-content app-cms-admin .content-grid {
+  gap: 15px;
+}
+.main-content app-accounting .panel,
+.main-content app-cms-admin .panel,
+.main-content app-organization-admin .panel,
+.main-content app-platform-admin .card,
+.main-content app-payroll .card,
+.main-content app-fees .card,
+.main-content app-examinations .card,
+.main-content app-attendance .card,
+.main-content app-transport .card,
+.main-content app-communications .card,
+.main-content app-announcements .card,
+.main-content app-leave .card {
+  border: 1px solid #e6eaf3;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 5px 18px rgba(28,43,78,.035);
+}
+.main-content app-accounting .balance-row,
+.main-content app-cms-admin .page-row,
+.main-content app-cms-admin .asset-row,
+.main-content app-organization-admin .invite-row {
+  border-bottom: 1px solid #edf0f5;
+}
+.main-content app-platform-admin .org-list article,
+.main-content app-cms-admin .page-row,
+.main-content app-cms-admin .asset-row {
+  border: 1px solid #edf0f5;
+  border-radius: 12px;
+  background: #fff;
+  transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease;
+}
+.main-content app-platform-admin .org-list article:hover,
+.main-content app-cms-admin .page-row:hover,
+.main-content app-cms-admin .asset-row:hover {
+  border-color: #d0cef3;
+  box-shadow: 0 7px 18px rgba(28,43,78,.055);
+  transform: translateY(-1px);
+}
+.main-content app-accounting table,
+.main-content app-payroll table,
+.main-content app-fees table,
+.main-content app-examinations table,
+.main-content app-attendance table,
+.main-content app-leave table {
+  overflow: hidden;
+  border: 1px solid #e7ebf3;
+  border-radius: 13px;
+  background: #fff;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.main-content app-accounting th,
+.main-content app-payroll th,
+.main-content app-fees th,
+.main-content app-examinations th,
+.main-content app-attendance th,
+.main-content app-leave th {
+  background: #f7f9fc;
+  color: #7b879d;
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+}
+.main-content app-accounting td,
+.main-content app-payroll td,
+.main-content app-fees td,
+.main-content app-examinations td,
+.main-content app-attendance td,
+.main-content app-leave td {
+  border-bottom: 1px solid #edf0f5;
+  color: #465570;
+  font-size: 12px;
+}
+.main-content app-accounting tbody tr:last-child td,
+.main-content app-payroll tbody tr:last-child td,
+.main-content app-fees tbody tr:last-child td,
+.main-content app-examinations tbody tr:last-child td,
+.main-content app-attendance tbody tr:last-child td,
+.main-content app-leave tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+@media(max-width:900px) {
+  .main-content app-student-list .import-panel {
+    grid-template-columns: 1fr;
+  }
+  .main-content app-student-list .import-actions {
+    justify-content: flex-start;
+  }
+  .main-content app-student-list .profile,
+  .main-content app-staff-list .profile {
+    grid-template-columns: 72px minmax(0,1fr);
+  }
+}
+@media(max-width:700px) {
+  .main-content app-student-list .page-header,
+  .main-content app-staff-list .page-header {
+    align-items: flex-start;
+    flex-direction: column;
+    min-height: 0;
+    padding: 18px;
+  }
+  .main-content app-student-list .toolbar input,
+  .main-content app-staff-list .toolbar input {
+    min-width: 100%;
+  }
+  .main-content app-student-list .profile,
+  .main-content app-staff-list .profile {
+    grid-template-columns: 1fr;
+  }
+  .main-content app-student-list .profile dl,
+  .main-content app-staff-list .profile dl {
+    grid-template-columns: 1fr;
+  }
+  .main-content app-student-list .form-grid,
+  .main-content app-staff-list .form-grid {
+    grid-template-columns: 1fr;
+  }
+}
