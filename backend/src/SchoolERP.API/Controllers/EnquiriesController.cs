@@ -16,7 +16,7 @@ public record EnquiryNoteRequest(string Note, string? Action);
 
 [ApiController]
 [Route("api/schools/{schoolId}/enquiries")]
-[Authorize(Roles = "SchoolAdmin,PlatformSuperAdmin,AdmissionOfficer,FrontOffice")]
+[Authorize(Roles = "SchoolAdmin,OrganizationAdmin,PlatformSuperAdmin,AdmissionOfficer,FrontOffice")]
 public class EnquiriesController(IEnquiryService enquiries, AppDbContext db, IHubContext<EnquiryHub> hub) : ControllerBase
 {
     [HttpGet]

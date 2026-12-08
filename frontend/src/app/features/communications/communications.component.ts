@@ -112,7 +112,7 @@ export class CommunicationsComponent implements OnInit {
       title: this.title, body: this.body, audience: this.audience, channels: this.channels
     }).subscribe({
       next: r => {
-        this.notice.set(`Queued to ${r.recipients} recipients (${r.dispatched} sandbox messages).`);
+        this.notice.set(`Stored ${r.dispatched} sandbox messages for ${r.recipients} recipients. Messages were stored and not delivered to a phone or email provider.`);
         this.title = ''; this.body = '';
         this.sending.set(false);
         this.loadOutbox();

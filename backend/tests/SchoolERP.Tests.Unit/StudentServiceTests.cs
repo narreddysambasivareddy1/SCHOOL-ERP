@@ -119,13 +119,63 @@ public class StudentServiceTests
     }
 
     [Fact]
+    public async Task CampusAdmin_CanReadStudentOnMatchingCampusOnly()
+    {
+        await using var db = CreateDb();
+        var tenantId = Guid.NewGuid();
+        var schoolId = Guid.NewGuid();
+        var campusId = Guid.NewGuid();
+        var studentId = Guid.NewGuid();
+        var yearId = Guid.NewGuid();
+        var classId = Guid.NewGuid();
+        var sectionId = Guid.NewGuid();
+        db.Tenants.Add(new Tenant { Id = tenantId, Name = "T", Slug = "t-campus" });
+        db.Schools.Add(new School { Id = schoolId, TenantId = tenantId, Name = "S" });
+        db.Campuses.Add(new Campus { Id = campusId, TenantId = tenantId, SchoolId = schoolId, Name = "North" });
+        db.AcademicYears.Add(new AcademicYear { Id = yearId, TenantId = tenantId, SchoolId = schoolId, Name = "Y", StartDate = new DateOnly(2026, 6, 1), EndDate = new DateOnly(2027, 3, 31) });
+        db.Classes.Add(new Class { Id = classId, TenantId = tenantId, SchoolId = schoolId, Name = "G" });
+        db.Sections.Add(new Section { Id = sectionId, TenantId = tenantId, ClassId = classId, Name = "A" });
+        db.Students.Add(new Student { Id = studentId, TenantId = tenantId, SchoolId = schoolId, StudentCode = "STU-2" });
+        db.StudentEnrollments.Add(new StudentEnrollment
+        {
+            TenantId = tenantId, StudentId = studentId, AcademicYearId = yearId,
+            ClassId = classId, SectionId = sectionId, CampusId = campusId, EffectiveFrom = new DateOnly(2026, 6, 1)
+        });
+        await db.SaveChangesAsync();
+        var match = new ClaimsPrincipal(new ClaimsIdentity(
+            [new Claim("role", "CampusAdmin"), new Claim("cid", campusId.ToString())], "test"));
+        var other = new ClaimsPrincipal(new ClaimsIdentity(
+            [new Claim("role", "CampusAdmin"), new Claim("cid", Guid.NewGuid().ToString())], "test"));
+
+        (await StudentAccess.CanReadStudent(db, match, schoolId, tenantId, studentId, CancellationToken.None)).Should().BeTrue();
+        (await StudentAccess.CanReadStudent(db, other, schoolId, tenantId, studentId, CancellationToken.None)).Should().BeFalse();
+    }
+
+    [Fact]
     public async Task GetStudents_ReturnsEmpty_WhenNoEnrollments()
     {
         var db = CreateDb();
         var svc = new StudentService(db);
-        var result = await svc.GetStudentsAsync(Guid.NewGuid(), Guid.NewGuid(), 1, 25, null);
+        var result = await svc.GetStudentsAsync(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 1, 25, null);
         result.TotalCount.Should().Be(0);
         result.Items.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task GetStudents_TeacherWithNoAssignment_ReturnsEmptyWhenEnrollmentExists()
+    {
+        var (db, tenantId, schoolId, yearId, classId, sectionId) = await SeedAsync();
+        var svc = new StudentService(db);
+        await svc.CreateStudentAsync(
+            new Application.DTOs.CreateStudentRequest("Aarav", "Sharma", new DateOnly(2012, 5, 10), yearId, classId, sectionId, "01"),
+            schoolId, tenantId, "admin@school.edu");
+
+        var all = await svc.GetStudentsAsync(schoolId, tenantId, yearId, 1, 25, null);
+        var scoped = await svc.GetStudentsAsync(schoolId, tenantId, yearId, 1, 25, null, Guid.NewGuid());
+
+        all.TotalCount.Should().Be(1);
+        scoped.TotalCount.Should().Be(0);
+        scoped.Items.Should().BeEmpty();
     }
 
     [Fact]

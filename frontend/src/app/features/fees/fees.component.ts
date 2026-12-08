@@ -23,7 +23,7 @@ interface StudentOption { id: string; firstName: string; lastName: string; stude
       <div>
         <div class="eyebrow">FEES & PAYMENTS</div>
         <h1>Fee collection</h1>
-        <p>Outstanding is this academic year's class schedule minus successful receipts recorded for that same year.</p>
+        <p>Outstanding is this academic year's class schedule minus receipts recorded for that same year. Status Successful means the receipt was recorded, not a card-gateway charge.</p>
       </div>
     </div>
 
@@ -261,7 +261,7 @@ export class FeesComponent implements OnInit {
     }).subscribe({
       next: r => {
         this.saving.set(false);
-        this.notice.set(`Receipt ${r.receiptNumber} recorded for ${r.amount}.`);
+        this.notice.set(`Receipt ${r.receiptNumber} was recorded for ${r.amount}. No card gateway charge was made.`);
         this.amount = 0;
         this.reference = '';
         this.loadPayments();

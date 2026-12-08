@@ -2964,6 +2964,9 @@ namespace SchoolERP.Infrastructure.Migrations
                     b.Property<Guid>("AcademicYearId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("CampusId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("ClassId")
                         .HasColumnType("uuid");
 
@@ -3003,6 +3006,8 @@ namespace SchoolERP.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("AcademicYearId");
+
+                    b.HasIndex("CampusId");
 
                     b.HasIndex("ClassId");
 
@@ -4818,6 +4823,11 @@ namespace SchoolERP.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("SchoolERP.Domain.Entities.Campus", "Campus")
+                        .WithMany()
+                        .HasForeignKey("CampusId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("SchoolERP.Domain.Entities.Class", "Class")
                         .WithMany()
                         .HasForeignKey("ClassId")
@@ -4843,6 +4853,8 @@ namespace SchoolERP.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("AcademicYear");
+
+                    b.Navigation("Campus");
 
                     b.Navigation("Class");
 

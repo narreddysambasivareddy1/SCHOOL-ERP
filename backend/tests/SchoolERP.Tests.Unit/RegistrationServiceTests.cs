@@ -205,10 +205,10 @@ public class RegistrationServiceTests
     [Fact]
     public void AdmissionActions_AreLimitedToAdmissionAuthority()
     {
-        RolesOf(nameof(RegistrationsController.Confirm)).Should().Be("SchoolAdmin,PlatformSuperAdmin,AdmissionOfficer");
-        RolesOf(nameof(RegistrationsController.Cancel)).Should().Be("SchoolAdmin,PlatformSuperAdmin,AdmissionOfficer");
-        RolesOf(nameof(RegistrationsController.Verify)).Should().Be("SchoolAdmin,PlatformSuperAdmin,AdmissionOfficer");
-        RolesOf(nameof(RegistrationsController.RejectDocument)).Should().Be("SchoolAdmin,PlatformSuperAdmin,AdmissionOfficer");
+        RolesOf(nameof(RegistrationsController.Confirm)).Should().Be("SchoolAdmin,OrganizationAdmin,PlatformSuperAdmin,AdmissionOfficer");
+        RolesOf(nameof(RegistrationsController.Cancel)).Should().Be("SchoolAdmin,OrganizationAdmin,PlatformSuperAdmin,AdmissionOfficer");
+        RolesOf(nameof(RegistrationsController.Verify)).Should().Be("SchoolAdmin,OrganizationAdmin,PlatformSuperAdmin,AdmissionOfficer");
+        RolesOf(nameof(RegistrationsController.RejectDocument)).Should().Be("SchoolAdmin,OrganizationAdmin,PlatformSuperAdmin,AdmissionOfficer");
         var desk = typeof(RegistrationsController).GetCustomAttribute<AuthorizeAttribute>()!.Roles;
         desk.Should().Contain("FrontOffice");
         desk.Should().NotContain("Teacher");

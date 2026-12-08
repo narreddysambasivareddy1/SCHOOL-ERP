@@ -10,16 +10,37 @@ namespace SchoolERP.Infrastructure.Services;
 public class StudentService(AppDbContext db) : IStudentService
 {
     public async Task<PagedResult<StudentListDto>> GetStudentsAsync(
-        Guid schoolId, Guid academicYearId, int page, int pageSize, string? search, CancellationToken ct = default)
+        Guid schoolId, Guid tenantId, Guid academicYearId, int page, int pageSize, string? search, Guid? teacherUserId = null, Guid? campusId = null, bool campusScopedOnly = false, CancellationToken ct = default)
     {
         var query = db.StudentEnrollments
-            .Where(e => e.TenantId == db.Schools.Where(s => s.Id == schoolId).Select(s => s.TenantId).FirstOrDefault()
+            .Where(e => e.TenantId == tenantId
                      && e.AcademicYearId == academicYearId
-                     && e.Student!.SchoolId == schoolId)
+                     && e.Student!.SchoolId == schoolId
+                     && e.Student.TenantId == tenantId)
             .Include(e => e.Student)
             .Include(e => e.Class)
             .Include(e => e.Section)
             .AsQueryable();
+
+        if (teacherUserId is Guid userId)
+        {
+            query = query.Where(e => e.EffectiveTo == null && db.TeacherAssignments.Any(a =>
+                a.IsActive
+                && a.TenantId == tenantId
+                && a.AcademicYearId == academicYearId
+                && a.ClassId == e.ClassId
+                && a.SectionId == e.SectionId
+                && a.Employee!.UserId == userId
+                && a.Employee.SchoolId == schoolId
+                && a.Employee.TenantId == tenantId));
+        }
+
+        if (campusScopedOnly)
+        {
+            query = campusId is Guid requiredCampus
+                ? query.Where(e => e.CampusId == requiredCampus)
+                : query.Where(e => e.CampusId != null);
+        }
 
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -67,7 +88,7 @@ public class StudentService(AppDbContext db) : IStudentService
     }
 
     public async Task<StudentDetailDto> CreateStudentAsync(
-        CreateStudentRequest request, Guid schoolId, Guid tenantId, string createdBy, CancellationToken ct = default)
+        CreateStudentRequest request, Guid schoolId, Guid tenantId, string createdBy, Guid? campusId = null, CancellationToken ct = default)
     {
         if (!await db.Schools.AnyAsync(s => s.Id == schoolId && s.TenantId == tenantId && !s.IsDeleted, ct))
             throw new InvalidOperationException("School was not found in this tenant.");
@@ -80,6 +101,9 @@ public class StudentService(AppDbContext db) : IStudentService
             && s.Class!.SchoolId == schoolId && s.Class.TenantId == tenantId, ct);
         if (!yearOk || !classOk || !sectionOk)
             throw new InvalidOperationException("Class, section, or academic year does not belong to this school.");
+        if (campusId is Guid requestedCampus && !await db.Campuses.AnyAsync(c =>
+                c.Id == requestedCampus && c.SchoolId == schoolId && c.TenantId == tenantId && !c.IsDeleted, ct))
+            throw new InvalidOperationException("Campus does not belong to this school.");
         var count = await db.Students.CountAsync(s => s.SchoolId == schoolId && s.TenantId == tenantId, ct);
         var code = $"STU-{DateTime.UtcNow.Year}-{count + 1:D4}";
 
@@ -103,6 +127,7 @@ public class StudentService(AppDbContext db) : IStudentService
             ClassId = request.ClassId,
             SectionId = request.SectionId,
             RollNumber = request.RollNumber,
+            CampusId = campusId,
             EffectiveFrom = DateOnly.FromDateTime(DateTime.UtcNow),
             CreatedBy = createdBy
         };
@@ -220,20 +245,22 @@ public class StudentService(AppDbContext db) : IStudentService
         link.Guardian.UpdatedBy = actor;
     }
 
-    public async Task SetStatusAsync(Guid id, Guid schoolId, string status, CancellationToken ct = default)
+    public async Task SetStatusAsync(Guid id, Guid schoolId, Guid tenantId, string status, CancellationToken ct = default)
     {
         if (!Enum.TryParse<StudentStatus>(status, true, out var next) || next is StudentStatus.Enquiry)
             throw new InvalidOperationException("Invalid student status.");
-        var student = await db.Students.FirstOrDefaultAsync(s => s.Id == id && s.SchoolId == schoolId, ct)
+        var student = await db.Students.FirstOrDefaultAsync(
+            s => s.Id == id && s.SchoolId == schoolId && s.TenantId == tenantId, ct)
             ?? throw new InvalidOperationException("Student not found.");
         student.Status = next;
         await db.SaveChangesAsync(ct);
     }
 
-    public async Task SetPhotoAsync(Guid id, Guid schoolId, string photoUrl, CancellationToken ct = default)
+    public async Task SetPhotoAsync(Guid id, Guid schoolId, Guid tenantId, string photoUrl, CancellationToken ct = default)
     {
         var photo = CleanPhoto(photoUrl) ?? throw new InvalidOperationException("Choose a photo.");
-        var student = await db.Students.FirstOrDefaultAsync(s => s.Id == id && s.SchoolId == schoolId, ct)
+        var student = await db.Students.FirstOrDefaultAsync(
+            s => s.Id == id && s.SchoolId == schoolId && s.TenantId == tenantId, ct)
             ?? throw new InvalidOperationException("Student not found.");
         student.PhotoUrl = photo;
         await db.SaveChangesAsync(ct);

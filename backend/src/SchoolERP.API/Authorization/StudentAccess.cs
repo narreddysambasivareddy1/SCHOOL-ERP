@@ -70,6 +70,16 @@ public static class StudentAccess
             || InRole(user, "AdmissionOfficer") || InRole(user, "FrontOffice") || InRole(user, "Accountant"))
             return true;
 
+        if (InRole(user, "CampusAdmin"))
+        {
+            Guid? campusId = Guid.TryParse(user.FindFirstValue("cid"), out var parsedCampus) ? parsedCampus : null;
+            return await db.StudentEnrollments.AnyAsync(e =>
+                e.StudentId == studentId && e.TenantId == tenantId && e.EffectiveTo == null
+                && e.CampusId != null
+                && (campusId == null || e.CampusId == campusId)
+                && e.Student!.SchoolId == schoolId && e.Student.TenantId == tenantId && !e.Student.IsDeleted, ct);
+        }
+
         var userId = UserId(user);
         if (userId is null) return false;
 

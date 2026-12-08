@@ -11,7 +11,7 @@ namespace SchoolERP.API.Controllers;
 
 [ApiController]
 [Route("api/schools/{schoolId}/registrations")]
-[Authorize(Roles = "SchoolAdmin,PlatformSuperAdmin,AdmissionOfficer,FrontOffice")]
+[Authorize(Roles = "SchoolAdmin,OrganizationAdmin,PlatformSuperAdmin,AdmissionOfficer,FrontOffice")]
 public class RegistrationsController(RegistrationService registrations, AppDbContext db, IWebHostEnvironment env) : ControllerBase
 {
     [HttpGet("summary")]
@@ -37,7 +37,7 @@ public class RegistrationsController(RegistrationService registrations, AppDbCon
     }
 
     [HttpPost("{id:guid}/cancel")]
-    [Authorize(Roles = "SchoolAdmin,PlatformSuperAdmin,AdmissionOfficer")]
+    [Authorize(Roles = "SchoolAdmin,OrganizationAdmin,PlatformSuperAdmin,AdmissionOfficer")]
     public async Task<IActionResult> Cancel(Guid schoolId, Guid id, CancellationToken ct)
     {
         try { return Ok(await registrations.CancelAsync(schoolId, Tenant(), id, Actor(), ct)); }
@@ -59,7 +59,7 @@ public class RegistrationsController(RegistrationService registrations, AppDbCon
     }
 
     [HttpPost("{id:guid}/confirm")]
-    [Authorize(Roles = "SchoolAdmin,PlatformSuperAdmin,AdmissionOfficer")]
+    [Authorize(Roles = "SchoolAdmin,OrganizationAdmin,PlatformSuperAdmin,AdmissionOfficer")]
     public async Task<IActionResult> Confirm(Guid schoolId, Guid id, CancellationToken ct)
     {
         try { return Ok(await registrations.ConfirmAsync(schoolId, Tenant(), id, Actor(), ct)); }
@@ -67,7 +67,7 @@ public class RegistrationsController(RegistrationService registrations, AppDbCon
     }
 
     [HttpPost("{id:guid}/bonafide")]
-    [Authorize(Roles = "SchoolAdmin,PlatformSuperAdmin,AdmissionOfficer")]
+    [Authorize(Roles = "SchoolAdmin,OrganizationAdmin,PlatformSuperAdmin,AdmissionOfficer")]
     public async Task<IActionResult> Bonafide(Guid schoolId, Guid id, CancellationToken ct)
     {
         try { return Ok(await registrations.IssueBonafideAsync(schoolId, Tenant(), id, Actor(), ct)); }
@@ -154,7 +154,7 @@ public class RegistrationsController(RegistrationService registrations, AppDbCon
     public record RejectDocumentRequest(string Reason);
 
     [HttpPost("documents/{documentId:guid}/verify")]
-    [Authorize(Roles = "SchoolAdmin,PlatformSuperAdmin,AdmissionOfficer")]
+    [Authorize(Roles = "SchoolAdmin,OrganizationAdmin,PlatformSuperAdmin,AdmissionOfficer")]
     public async Task<IActionResult> Verify(Guid schoolId, Guid documentId, CancellationToken ct)
     {
         try { await registrations.VerifyDocumentAsync(schoolId, Tenant(), documentId, Actor(), ct); return Ok(new { verified = true }); }
@@ -162,7 +162,7 @@ public class RegistrationsController(RegistrationService registrations, AppDbCon
     }
 
     [HttpPost("documents/{documentId:guid}/reject")]
-    [Authorize(Roles = "SchoolAdmin,PlatformSuperAdmin,AdmissionOfficer")]
+    [Authorize(Roles = "SchoolAdmin,OrganizationAdmin,PlatformSuperAdmin,AdmissionOfficer")]
     public async Task<IActionResult> RejectDocument(Guid schoolId, Guid documentId, [FromBody] RejectDocumentRequest body, CancellationToken ct)
     {
         try { await registrations.RejectDocumentAsync(schoolId, Tenant(), documentId, body.Reason, Actor(), ct); return Ok(new { verified = false, status = "Rejected" }); }
@@ -186,7 +186,7 @@ public class RegistrationsController(RegistrationService registrations, AppDbCon
     }
 
     [HttpPost("import/commit")]
-    [Authorize(Roles = "SchoolAdmin,PlatformSuperAdmin,AdmissionOfficer")]
+    [Authorize(Roles = "SchoolAdmin,OrganizationAdmin,PlatformSuperAdmin,AdmissionOfficer")]
     public async Task<IActionResult> Commit(Guid schoolId, [FromQuery] Guid academicYearId, IFormFile file, CancellationToken ct)
     {
         using var reader = new StreamReader(file.OpenReadStream());

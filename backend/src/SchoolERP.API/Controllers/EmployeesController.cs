@@ -4,13 +4,14 @@ using Microsoft.AspNetCore.Mvc;
 using SchoolERP.API.Authorization;
 using SchoolERP.Application.DTOs;
 using SchoolERP.Application.Interfaces;
+using SchoolERP.Infrastructure.Data;
 
 namespace SchoolERP.API.Controllers;
 
 [ApiController]
 [Route("api/schools/{schoolId}/employees")]
 [Authorize]
-public class EmployeesController(IEmployeeService employeeService, IAuditService auditService) : ControllerBase
+public class EmployeesController(IEmployeeService employeeService, IAuditService auditService, AppDbContext db) : ControllerBase
 {
     [HttpGet]
     [Authorize(Roles = RoleNames.EmployeeDirectory)]
@@ -18,7 +19,11 @@ public class EmployeesController(IEmployeeService employeeService, IAuditService
         [FromQuery] int page = 1, [FromQuery] int pageSize = 25, [FromQuery] string? search = null, CancellationToken ct = default)
     {
         if (pageSize > 100) pageSize = 100;
-        var result = await employeeService.GetEmployeesAsync(schoolId, page, pageSize, search, ct);
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
+        var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
+        var result = await employeeService.GetEmployeesAsync(
+            schoolId, tenantId, page, pageSize, search, TeacherSelfUserId(User), ct);
         return Ok(result);
     }
 
@@ -64,9 +69,12 @@ public class EmployeesController(IEmployeeService employeeService, IAuditService
     [Authorize(Roles = RoleNames.Hr)]
     public async Task<IActionResult> Status(Guid schoolId, Guid id, [FromBody] StatusToggleRequest body, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
+        var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         try
         {
-            await employeeService.SetStatusAsync(id, schoolId, body.Status, ct);
+            await employeeService.SetStatusAsync(id, schoolId, tenantId, body.Status, ct);
             return Ok(new { id, status = body.Status });
         }
         catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
@@ -76,11 +84,24 @@ public class EmployeesController(IEmployeeService employeeService, IAuditService
     [Authorize(Roles = RoleNames.Hr)]
     public async Task<IActionResult> Photo(Guid schoolId, Guid id, [FromBody] SetPhotoRequest body, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
+        var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         try
         {
-            await employeeService.SetPhotoAsync(id, schoolId, body.PhotoUrl, ct);
+            await employeeService.SetPhotoAsync(id, schoolId, tenantId, body.PhotoUrl, ct);
             return Ok(new { id });
         }
         catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
+    }
+
+    private static Guid? TeacherSelfUserId(ClaimsPrincipal user)
+    {
+        if (!StudentAccess.InRole(user, "Teacher")) return null;
+        if (StudentAccess.IsLeadership(user)
+            || StudentAccess.InRole(user, "HRManager")
+            || StudentAccess.InRole(user, "AttendanceOfficer"))
+            return null;
+        return StudentAccess.UserId(user) ?? Guid.Empty;
     }
 }

@@ -11,13 +11,15 @@ namespace SchoolERP.Infrastructure.Services;
 public class EmployeeService(AppDbContext db) : IEmployeeService
 {
     public async Task<PagedResult<EmployeeListDto>> GetEmployeesAsync(
-        Guid schoolId, int page, int pageSize, string? search, CancellationToken ct = default)
+        Guid schoolId, Guid tenantId, int page, int pageSize, string? search, Guid? onlyUserId = null, CancellationToken ct = default)
     {
         var query = db.Employees
-            .Where(e => e.SchoolId == schoolId)
+            .Where(e => e.SchoolId == schoolId && e.TenantId == tenantId);
+        if (onlyUserId is Guid userId)
+            query = query.Where(e => e.UserId == userId);
+        query = query
             .Include(e => e.Department)
-            .Include(e => e.Designation)
-            .AsQueryable();
+            .Include(e => e.Designation);
 
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -116,20 +118,22 @@ public class EmployeeService(AppDbContext db) : IEmployeeService
         return (await GetEmployeeAsync(id, schoolId, ct))!;
     }
 
-    public async Task SetStatusAsync(Guid id, Guid schoolId, string status, CancellationToken ct = default)
+    public async Task SetStatusAsync(Guid id, Guid schoolId, Guid tenantId, string status, CancellationToken ct = default)
     {
         if (!Enum.TryParse<EmployeeStatus>(status, true, out var next))
             throw new InvalidOperationException("Invalid employee status.");
-        var employee = await db.Employees.FirstOrDefaultAsync(e => e.Id == id && e.SchoolId == schoolId, ct)
+        var employee = await db.Employees.FirstOrDefaultAsync(
+            e => e.Id == id && e.SchoolId == schoolId && e.TenantId == tenantId, ct)
             ?? throw new InvalidOperationException("Employee not found.");
         employee.Status = next;
         await db.SaveChangesAsync(ct);
     }
 
-    public async Task SetPhotoAsync(Guid id, Guid schoolId, string photoUrl, CancellationToken ct = default)
+    public async Task SetPhotoAsync(Guid id, Guid schoolId, Guid tenantId, string photoUrl, CancellationToken ct = default)
     {
         var photo = CleanPhoto(photoUrl) ?? throw new InvalidOperationException("Choose a photo.");
-        var employee = await db.Employees.FirstOrDefaultAsync(e => e.Id == id && e.SchoolId == schoolId, ct)
+        var employee = await db.Employees.FirstOrDefaultAsync(
+            e => e.Id == id && e.SchoolId == schoolId && e.TenantId == tenantId, ct)
             ?? throw new InvalidOperationException("Employee not found.");
         employee.PhotoUrl = photo;
         await db.SaveChangesAsync(ct);

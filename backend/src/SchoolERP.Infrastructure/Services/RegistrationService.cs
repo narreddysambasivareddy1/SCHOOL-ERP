@@ -503,7 +503,7 @@ public class RegistrationService(AppDbContext db, IAuditService audit)
                     DateOnly.Parse(Row(row, "dateOfBirth"), CultureInfo.InvariantCulture),
                     academicYearId, cls.Id, section.Id, Row(row, "rollNumber"));
                 var studentService = new StudentService(db);
-                var student = await studentService.CreateStudentAsync(req, schoolId, tenantId, actor, ct);
+                var student = await studentService.CreateStudentAsync(req, schoolId, tenantId, actor, ct: ct);
                 await AttachImportedGuardianAsync(tenantId, student.Id, Row(row, "guardianName"), Digits(Row(row, "guardianPhone")), actor, ct);
                 created++;
             }

@@ -121,7 +121,7 @@ export class PayrollComponent implements OnInit {
 
   finalize(id: string) {
     this.api.finalizePayroll(this.ctx.schoolId, id).subscribe({
-      next: () => { this.notice.set('Payroll finalized.'); this.reload(); },
+      next: () => { this.notice.set('Payroll run was finalized in school records. No bank payout was sent.'); this.reload(); },
       error: () => this.error.set('Finalize failed.')
     });
   }

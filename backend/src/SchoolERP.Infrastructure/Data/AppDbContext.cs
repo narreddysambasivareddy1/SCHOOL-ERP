@@ -49,6 +49,12 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options) : DbCo
                 "CK_UserRoles_CampusRequiresSchool", "\"CampusId\" IS NULL OR \"SchoolId\" IS NOT NULL"));
         });
         modelBuilder.Entity<Student>(e => e.HasIndex(x => new { x.SchoolId, x.StudentCode }).IsUnique());
+        modelBuilder.Entity<StudentEnrollment>(e =>
+        {
+            e.HasOne(x => x.Campus).WithMany().HasForeignKey(x => x.CampusId)
+                .OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => x.CampusId);
+        });
         modelBuilder.Entity<Employee>(e => e.HasIndex(x => new { x.SchoolId, x.EmployeeCode }).IsUnique());
         modelBuilder.Entity<TeacherAssignment>(e =>
             e.HasIndex(x => new { x.AcademicYearId, x.EmployeeId, x.SubjectId, x.SectionId, x.PeriodSlot, x.ElectiveGroup }).IsUnique());

@@ -6,7 +6,7 @@ public static class RoleNames
     public const string Hr = "SchoolAdmin,OrganizationAdmin,PlatformSuperAdmin,HRManager";
     public const string AdmissionsWrite = "SchoolAdmin,OrganizationAdmin,PlatformSuperAdmin,AdmissionOfficer";
     public const string AdmissionsDesk = "SchoolAdmin,OrganizationAdmin,PlatformSuperAdmin,AdmissionOfficer,FrontOffice";
-    public const string StudentDirectory = "SchoolAdmin,OrganizationAdmin,PlatformSuperAdmin,AdmissionOfficer,FrontOffice,Teacher,AttendanceOfficer,Accountant";
+    public const string StudentDirectory = "SchoolAdmin,OrganizationAdmin,CampusAdmin,PlatformSuperAdmin,AdmissionOfficer,FrontOffice,Teacher,AttendanceOfficer,Accountant";
     public const string EmployeeDirectory = "SchoolAdmin,OrganizationAdmin,PlatformSuperAdmin,HRManager,Teacher,AttendanceOfficer";
     public const string Teaching = "SchoolAdmin,OrganizationAdmin,PlatformSuperAdmin,Teacher";
     public const string OfficeDashboard = "SchoolAdmin,OrganizationAdmin,PlatformSuperAdmin,Accountant,HRManager,AdmissionOfficer,TransportManager,FrontOffice";

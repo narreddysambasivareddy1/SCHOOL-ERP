@@ -118,6 +118,8 @@ public class StudentEnrollment : TenantEntity
     public Guid SectionId { get; set; }
     public Section? Section { get; set; }
     public string? RollNumber { get; set; }
+    public Guid? CampusId { get; set; }
+    public Campus? Campus { get; set; }
     public DateOnly EffectiveFrom { get; set; }
     public DateOnly? EffectiveTo { get; set; }
 }

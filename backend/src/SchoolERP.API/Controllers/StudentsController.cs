@@ -34,8 +34,42 @@ public class StudentsController(IStudentService studentService, IAuditService au
         [FromQuery] int page = 1, [FromQuery] int pageSize = 25, [FromQuery] string? search = null, CancellationToken ct = default)
     {
         if (pageSize > 100) pageSize = 100;
-        var result = await studentService.GetStudentsAsync(schoolId, academicYearId, page, pageSize, search, ct);
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
+        var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
+        var (campusId, campusScopedOnly) = CampusListScope(User);
+        var result = await studentService.GetStudentsAsync(
+            schoolId, tenantId, academicYearId, page, pageSize, search,
+            TeacherDirectoryUserId(User), campusId, campusScopedOnly, ct);
         return Ok(result);
+    }
+
+    private static Guid? TeacherDirectoryUserId(ClaimsPrincipal user)
+    {
+        if (!StudentAccess.InRole(user, "Teacher")) return null;
+        if (StudentAccess.InRole(user, "SchoolAdmin")
+            || StudentAccess.InRole(user, "OrganizationAdmin")
+            || StudentAccess.InRole(user, "PlatformSuperAdmin")
+            || StudentAccess.InRole(user, "CampusAdmin")
+            || StudentAccess.InRole(user, "AdmissionOfficer")
+            || StudentAccess.InRole(user, "FrontOffice")
+            || StudentAccess.InRole(user, "Accountant")
+            || StudentAccess.InRole(user, "AttendanceOfficer"))
+            return null;
+        return StudentAccess.UserId(user) ?? Guid.Empty;
+    }
+
+    private static (Guid? CampusId, bool ScopedOnly) CampusListScope(ClaimsPrincipal user)
+    {
+        if (!StudentAccess.InRole(user, "CampusAdmin")) return (null, false);
+        if (StudentAccess.IsLeadership(user)
+            || StudentAccess.InRole(user, "AdmissionOfficer")
+            || StudentAccess.InRole(user, "FrontOffice")
+            || StudentAccess.InRole(user, "Accountant")
+            || StudentAccess.InRole(user, "AttendanceOfficer"))
+            return (null, false);
+        Guid? campusId = Guid.TryParse(user.FindFirstValue("cid"), out var parsed) ? parsed : null;
+        return (campusId, true);
     }
 
     [HttpGet("{id}")]
@@ -73,7 +107,8 @@ public class StudentsController(IStudentService studentService, IAuditService au
         StudentDetailDto student;
         try
         {
-            student = await studentService.CreateStudentAsync(request, schoolId, tenantId, actor, ct);
+            Guid? campusId = Guid.TryParse(User.FindFirstValue("cid"), out var sessionCampus) ? sessionCampus : null;
+            student = await studentService.CreateStudentAsync(request, schoolId, tenantId, actor, campusId, ct);
         }
         catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
         await auditService.LogAsync(tenantId, actor, "StudentCreated", "Student", student.Id.ToString(),
@@ -85,9 +120,12 @@ public class StudentsController(IStudentService studentService, IAuditService au
     [Authorize(Roles = RoleNames.AdmissionsWrite)]
     public async Task<IActionResult> Status(Guid schoolId, Guid id, [FromBody] StatusToggleRequest body, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
+        var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         try
         {
-            await studentService.SetStatusAsync(id, schoolId, body.Status, ct);
+            await studentService.SetStatusAsync(id, schoolId, tenantId, body.Status, ct);
             return Ok(new { id, status = body.Status });
         }
         catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
@@ -97,9 +135,12 @@ public class StudentsController(IStudentService studentService, IAuditService au
     [Authorize(Roles = RoleNames.AdmissionsWrite)]
     public async Task<IActionResult> Photo(Guid schoolId, Guid id, [FromBody] SetPhotoRequest body, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
+        var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         try
         {
-            await studentService.SetPhotoAsync(id, schoolId, body.PhotoUrl, ct);
+            await studentService.SetPhotoAsync(id, schoolId, tenantId, body.PhotoUrl, ct);
             return Ok(new { id });
         }
         catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }

@@ -42,7 +42,7 @@ const ALL_NAV: NavItem[] = [
   { label: 'Exams & results', icon: 'pi pi-file', route: '/examinations', group: 'Academics', roles: Roles.academics },
 
   { label: 'Fees', icon: 'pi pi-wallet', route: '/fees', group: 'Finance', roles: Roles.fees },
-  { label: 'Accounting', icon: 'pi pi-book', route: '/accounting', group: 'Finance', roles: Roles.fees },
+  { label: 'Accounting', icon: 'pi pi-book', route: '/accounting', group: 'Finance', roles: Roles.accounting },
   { label: 'Payroll', icon: 'pi pi-briefcase', route: '/payroll', group: 'Finance', roles: Roles.payroll },
 
   { label: 'Transport', icon: 'pi pi-map', route: '/transport', group: 'Operations', roles: Roles.transport },
@@ -51,10 +51,10 @@ const ALL_NAV: NavItem[] = [
   { label: 'Website CMS', icon: 'pi pi-globe', route: '/cms', group: 'Operations', roles: Roles.leadership },
 
   { label: 'Analytics', icon: 'pi pi-chart-bar', route: '/analytics', group: 'Reports & Administration', roles: Roles.leadership },
-  { label: 'Audit', icon: 'pi pi-history', route: '/audit', group: 'Reports & Administration', roles: Roles.leadership },
+  { label: 'Audit', icon: 'pi pi-history', route: '/audit', group: 'Reports & Administration', roles: Roles.schoolControl },
   { label: 'Organization & campuses', icon: 'pi pi-sitemap', route: '/organization', group: 'Reports & Administration', roles: Roles.leadership },
   { label: 'Settings', icon: 'pi pi-cog', route: '/settings', group: 'Reports & Administration', roles: Roles.leadership },
-  { label: 'Integrations', icon: 'pi pi-link', route: '/integrations', group: 'Reports & Administration', roles: Roles.leadership },
+  { label: 'Integrations', icon: 'pi pi-link', route: '/integrations', group: 'Reports & Administration', roles: Roles.schoolControl },
 ];
 
 @Component({

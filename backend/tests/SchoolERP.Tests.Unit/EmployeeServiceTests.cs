@@ -101,7 +101,7 @@ public class EmployeeServiceTests
     {
         var db = CreateDb();
         var svc = new EmployeeService(db);
-        var result = await svc.GetEmployeesAsync(Guid.NewGuid(), 1, 25, null);
+        var result = await svc.GetEmployeesAsync(Guid.NewGuid(), Guid.NewGuid(), 1, 25, null);
         result.TotalCount.Should().Be(0);
     }
 

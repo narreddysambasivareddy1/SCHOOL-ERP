@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/auth/auth.service';
+import { Roles } from '../../core/auth/roles';
 import { SchoolContextService } from '../../core/services/school-context.service';
 import { LocaleService } from '../../core/services/locale.service';
 
@@ -310,8 +311,7 @@ export class DashboardComponent implements OnInit {
     this.canSeeDiaryCompliance = auth.hasRole('SchoolAdmin');
     this.canCreateAdmission = auth.hasRole('SchoolAdmin') || auth.hasRole('PlatformSuperAdmin') ||
       auth.hasRole('AdmissionOfficer') || auth.hasRole('FrontOffice');
-    this.canSeeStudents = auth.hasRole('SchoolAdmin') || auth.hasRole('PlatformSuperAdmin') ||
-      auth.hasRole('AdmissionOfficer') || auth.hasRole('Teacher') || auth.hasRole('AttendanceOfficer');
+    this.canSeeStudents = Roles.students.some(role => auth.hasRole(role));
     this.canSeeStaff = auth.hasRole('SchoolAdmin') || auth.hasRole('PlatformSuperAdmin') || auth.hasRole('HRManager');
     this.canSeeTimetable = auth.hasRole('SchoolAdmin') || auth.hasRole('PlatformSuperAdmin') ||
       auth.hasRole('Teacher') || auth.hasRole('AttendanceOfficer') || auth.hasRole('Parent') || auth.hasRole('Student');
