@@ -14,6 +14,7 @@ import { MessageService } from 'primeng/api';
 import { ApiService } from '../../core/services/api.service';
 import { SchoolContextService } from '../../core/services/school-context.service';
 import { AuthService } from '../../core/auth/auth.service';
+import { Roles } from '../../core/auth/roles';
 
 @Component({
   selector: 'app-student-list',
@@ -29,8 +30,10 @@ import { AuthService } from '../../core/auth/auth.service';
         <h1>Students</h1>
       </div>
       <div class="header-actions">
-        @if (canEdit) { <p-button label="Import students" [outlined]="true" (onClick)="showImport = !showImport" /> }
-        <p-button label="+ Add student" (onClick)="openDialog()" [disabled]="!ctx.schoolId" />
+        @if (canEdit) {
+          <p-button label="Import students" [outlined]="true" (onClick)="showImport = !showImport" />
+          <p-button label="+ Add student" (onClick)="openDialog()" [disabled]="!ctx.schoolId" />
+        }
       </div>
     </div>
 
@@ -79,8 +82,10 @@ import { AuthService } from '../../core/auth/auth.service';
           <td>{{ s.className }} · {{ s.sectionName }}</td>
           <td><p-tag [value]="s.status" [severity]="s.status === 'Active' ? 'success' : 'warn'" /></td>
           <td (click)="$event.stopPropagation()">
-            <p-button [label]="s.status === 'Active' ? 'Set inactive' : 'Set active'" [outlined]="true" size="small"
-              (onClick)="toggle(s)" />
+            @if (canEdit) {
+              <p-button [label]="s.status === 'Active' ? 'Set inactive' : 'Set active'" [outlined]="true" size="small"
+                (onClick)="toggle(s)" />
+            }
           </td>
         </tr>
       </ng-template>
@@ -128,7 +133,7 @@ import { AuthService } from '../../core/auth/auth.service';
               <button type="button" (click)="createFile.click()">Upload</button>
               <input #createFile type="file" accept="image/*" hidden (change)="onPhoto($event)" />
             </div>
-            @if (cameraOn() && showDialog) {
+            @if (canEdit && cameraOn() && showDialog) {
               <div class="cam">
                 <video #cam autoplay playsinline muted></video>
                 <div class="photo-actions">
@@ -175,7 +180,7 @@ import { AuthService } from '../../core/auth/auth.service';
             <p-button label="Edit student" type="button" (onClick)="openEdit()" />
           </div>
         }
-        @if (!profile().photoUrl) {
+        @if (canEdit && !profile().photoUrl) {
           <div class="photo-actions">
             <button type="button" (click)="startCamera()">Open camera</button>
             <button type="button" (click)="profileFile.click()">Upload</button>
@@ -183,7 +188,7 @@ import { AuthService } from '../../core/auth/auth.service';
           </div>
         }
       }
-      @if (cameraOn() && showProfile) {
+      @if (canEdit && cameraOn() && showProfile) {
         <div class="cam">
           <video #cam autoplay playsinline muted></video>
           <div class="photo-actions">
@@ -334,7 +339,7 @@ export class StudentListComponent implements OnInit, OnDestroy {
     private msg: MessageService,
     private auth: AuthService
   ) {
-    this.canEdit = auth.hasRole('SchoolAdmin') || auth.hasRole('PlatformSuperAdmin') || auth.hasRole('AdmissionOfficer');
+    this.canEdit = Roles.admissionsWrite.some(role => auth.hasRole(role));
   }
 
   get templateUrl() { return `/api/schools/${this.ctx.schoolId}/registrations/import/template`; }
@@ -343,7 +348,7 @@ export class StudentListComponent implements OnInit, OnDestroy {
 
   onImportFile(ev: Event) {
     const file = (ev.target as HTMLInputElement).files?.[0];
-    if (!file || !this.ctx.academicYearId) return;
+    if (!file || !this.canEdit || !this.ctx.academicYearId) return;
     this.importFile = file;
     this.api.previewStudentImport(this.ctx.schoolId, this.ctx.academicYearId, file).subscribe({
       next: data => this.importPreview.set(data),
@@ -395,6 +400,7 @@ export class StudentListComponent implements OnInit, OnDestroy {
   }
 
   openDialog() {
+    if (!this.canEdit || !this.ctx.schoolId) return;
     this.form.reset();
     this.photo.set(null);
     this.showDialog = true;
@@ -402,19 +408,20 @@ export class StudentListComponent implements OnInit, OnDestroy {
 
   onPhoto(event: Event) {
     const file = (event.target as HTMLInputElement).files?.[0];
-    if (!file) return;
+    if (!file || !this.canEdit) return;
     this.resizePhoto(file).then(url => this.photo.set(url)).catch(() =>
       this.msg.add({ severity: 'error', summary: 'Photo', detail: 'Could not read that image.' }));
   }
 
   onProfilePhoto(event: Event) {
     const file = (event.target as HTMLInputElement).files?.[0];
-    if (!file || !this.profile()) return;
+    if (!file || !this.canEdit || !this.profile()) return;
     this.resizePhoto(file).then(url => this.saveStudentPhoto(url)).catch(() =>
       this.msg.add({ severity: 'error', summary: 'Photo', detail: 'Could not read that image.' }));
   }
 
   async startCamera() {
+    if (!this.canEdit) return;
     this.stopCamera();
     try {
       this.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
@@ -435,6 +442,7 @@ export class StudentListComponent implements OnInit, OnDestroy {
   }
 
   capture() {
+    if (!this.canEdit) return;
     const video = this.cam()?.nativeElement;
     if (!video) return;
     const sourceW = video.videoWidth || 640;
@@ -452,7 +460,7 @@ export class StudentListComponent implements OnInit, OnDestroy {
 
   private saveStudentPhoto(url: string) {
     const student = this.profile();
-    if (!student) return;
+    if (!this.canEdit || !student) return;
     this.photoSaving.set(true);
     this.api.setStudentPhoto(this.ctx.schoolId, student.id, url).subscribe({
       next: () => {
@@ -491,6 +499,7 @@ export class StudentListComponent implements OnInit, OnDestroy {
   }
 
   openEdit() {
+    if (!this.canEdit) return;
     const student = this.profile();
     const row = this.enrollment(student);
     const contact = this.primaryContact(student);
@@ -519,7 +528,7 @@ export class StudentListComponent implements OnInit, OnDestroy {
   }
 
   saveEdit() {
-    if (this.editForm.invalid || !this.profile()) return;
+    if (!this.canEdit || this.editForm.invalid || !this.profile()) return;
     const phone = (this.editForm.value.contactPhone || '').trim();
     if (phone && phone.length < 8) {
       this.msg.add({ severity: 'error', summary: 'Contact', detail: 'Contact phone must be at least 8 characters.' });
@@ -572,6 +581,7 @@ export class StudentListComponent implements OnInit, OnDestroy {
   }
 
   toggle(s: any) {
+    if (!this.canEdit) return;
     const next = s.status === 'Active' ? 'Inactive' : 'Active';
     this.api.setStudentStatus(this.ctx.schoolId, s.id, next).subscribe({
       next: () => this.load(),
@@ -580,7 +590,7 @@ export class StudentListComponent implements OnInit, OnDestroy {
   }
 
   createStudent() {
-    if (this.form.invalid) return;
+    if (!this.canEdit || this.form.invalid) return;
     this.saving.set(true);
     const v = this.form.value;
     const dob = v.dateOfBirth as Date;

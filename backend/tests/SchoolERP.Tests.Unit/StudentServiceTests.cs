@@ -1,5 +1,7 @@
+using System.Security.Claims;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
+using SchoolERP.API.Authorization;
 using SchoolERP.Domain.Entities;
 using SchoolERP.Infrastructure.Data;
 using SchoolERP.Infrastructure.Services;
@@ -82,6 +84,38 @@ public class StudentServiceTests
         var svc = new StudentService(db);
         var result = await svc.GetStudentAsync(Guid.NewGuid(), Guid.NewGuid());
         result.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task OrganizationAdmin_CanReadStudentProfileWithinOrganization()
+    {
+        await using var db = CreateDb();
+        var tenantId = Guid.NewGuid();
+        var schoolId = Guid.NewGuid();
+        var studentId = Guid.NewGuid();
+        db.Students.Add(new Student { Id = studentId, TenantId = tenantId, SchoolId = schoolId, StudentCode = "STU-1" });
+        await db.SaveChangesAsync();
+        var user = new ClaimsPrincipal(new ClaimsIdentity([new Claim("role", "OrganizationAdmin")], "test"));
+
+        var canRead = await StudentAccess.CanReadStudent(db, user, schoolId, tenantId, studentId, CancellationToken.None);
+
+        canRead.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task CampusAdmin_CannotReadStudentWithoutCampusScopedStudentData()
+    {
+        await using var db = CreateDb();
+        var tenantId = Guid.NewGuid();
+        var schoolId = Guid.NewGuid();
+        var studentId = Guid.NewGuid();
+        db.Students.Add(new Student { Id = studentId, TenantId = tenantId, SchoolId = schoolId, StudentCode = "STU-1" });
+        await db.SaveChangesAsync();
+        var user = new ClaimsPrincipal(new ClaimsIdentity([new Claim("role", "CampusAdmin")], "test"));
+
+        var canRead = await StudentAccess.CanReadStudent(db, user, schoolId, tenantId, studentId, CancellationToken.None);
+
+        canRead.Should().BeFalse();
     }
 
     [Fact]

@@ -20,7 +20,7 @@ public static class StudentAccess
             c.Value == role && (c.Type == ClaimTypes.Role || c.Type == "role"));
 
     public static bool IsLeadership(ClaimsPrincipal user) =>
-        InRole(user, "SchoolAdmin") || InRole(user, "PlatformSuperAdmin");
+        InRole(user, "SchoolAdmin") || InRole(user, "OrganizationAdmin") || InRole(user, "PlatformSuperAdmin");
 
     public static bool IsFeesStaff(ClaimsPrincipal user) =>
         IsLeadership(user) || InRole(user, "Accountant");
