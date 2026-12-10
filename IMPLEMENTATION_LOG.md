@@ -62,4 +62,10 @@ None.
 
 `dotnet test SchoolERP.sln` after this change: unit 73 passed, integration 17 passed.
 
+### 2026-12-10 school scope on module APIs
+
+SchoolScope.DenyIfOutsideScope now runs first on the school-scoped actions in fees, payroll, accounting, attendance, homework, examinations, transport, leave, communications, dashboard, timetable, calendar, teacher assignments, academic desk, CMS, integrations, enquiries, and registrations. A route school outside the caller tenant, or outside the session school when the token has one, is rejected before the action runs.
+
+Unit tests after this change: 73 passed, 0 failed. The 17 integration tests did not run their assertions because PostgreSQL timed out while the test host opened a connection.
+
 The rest of the master prompt (every module workflow, a premium redesign of every screen, live payment and SMS providers, and browser verification) is still open.

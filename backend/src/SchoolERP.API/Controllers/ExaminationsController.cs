@@ -21,6 +21,8 @@ public class ExaminationsController(AppDbContext db, IAuditService audit, INotif
     [HttpGet]
     public async Task<IActionResult> GetAll(Guid schoolId, [FromQuery] Guid academicYearId, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         var yearInSchool = await db.AcademicYears.AnyAsync(y =>
             y.Id == academicYearId && y.SchoolId == schoolId && y.TenantId == tenantId, ct);
@@ -42,6 +44,8 @@ public class ExaminationsController(AppDbContext db, IAuditService audit, INotif
     [Authorize(Roles = RoleNames.Teaching)]
     public async Task<IActionResult> Create(Guid schoolId, [FromBody] CreateExamRequest req, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         var actor = User.FindFirstValue(ClaimTypes.Email) ?? "unknown";
         var yearInSchool = await db.AcademicYears.AnyAsync(y =>
@@ -64,6 +68,8 @@ public class ExaminationsController(AppDbContext db, IAuditService audit, INotif
     [Authorize(Roles = RoleNames.Teaching)]
     public async Task<IActionResult> EnterMarks(Guid schoolId, Guid examId, [FromBody] IEnumerable<MarkEntryRequest> entries, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         var actor = User.FindFirstValue(ClaimTypes.Email) ?? "unknown";
         var batch = entries?.ToList() ?? [];
@@ -151,6 +157,8 @@ public class ExaminationsController(AppDbContext db, IAuditService audit, INotif
     [Authorize(Roles = RoleNames.Leadership)]
     public async Task<IActionResult> Publish(Guid schoolId, Guid examId, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         var actor = User.FindFirstValue(ClaimTypes.Email) ?? "unknown";
         var exam = await db.Examinations.FirstOrDefaultAsync(e => e.Id == examId && e.TenantId == tenantId && e.SchoolId == schoolId, ct);
@@ -179,6 +187,8 @@ public class ExaminationsController(AppDbContext db, IAuditService audit, INotif
     [HttpGet("{examId}/results/{studentId}")]
     public async Task<IActionResult> GetStudentResults(Guid schoolId, Guid examId, Guid studentId, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         var exam = await db.Examinations.FirstOrDefaultAsync(e => e.Id == examId && e.TenantId == tenantId && e.SchoolId == schoolId, ct);
         if (exam is null) return NotFound();

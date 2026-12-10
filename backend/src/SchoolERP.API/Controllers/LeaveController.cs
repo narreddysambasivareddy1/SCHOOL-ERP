@@ -21,6 +21,8 @@ public class LeaveController(AppDbContext db, IAuditService audit, INotification
     [HttpGet("types")]
     public async Task<IActionResult> GetTypes(Guid schoolId, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         if (!await db.LeaveTypes.AnyAsync(l => l.SchoolId == schoolId && l.TenantId == tenantId, ct))
         {
@@ -41,6 +43,8 @@ public class LeaveController(AppDbContext db, IAuditService audit, INotification
     [Authorize(Roles = RoleNames.LeaveApply)]
     public async Task<IActionResult> Apply(Guid schoolId, [FromBody] ApplyLeaveRequest req, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         var actor = User.FindFirstValue(ClaimTypes.Email) ?? "unknown";
         if (req.FromDate > req.ToDate || req.ToDate.DayNumber - req.FromDate.DayNumber > 90)
@@ -85,6 +89,8 @@ public class LeaveController(AppDbContext db, IAuditService audit, INotification
     [Authorize(Roles = RoleNames.LeaveDecide)]
     public async Task<IActionResult> Approve(Guid schoolId, Guid leaveId, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         var actor = User.FindFirstValue(ClaimTypes.Email) ?? "unknown";
         var leave = await db.LeaveRequests.FirstOrDefaultAsync(l => l.Id == leaveId &&
@@ -108,6 +114,8 @@ public class LeaveController(AppDbContext db, IAuditService audit, INotification
     [Authorize(Roles = RoleNames.LeaveDecide)]
     public async Task<IActionResult> Reject(Guid schoolId, Guid leaveId, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         var actor = User.FindFirstValue(ClaimTypes.Email) ?? "unknown";
         var leave = await db.LeaveRequests.FirstOrDefaultAsync(l => l.Id == leaveId &&
@@ -128,6 +136,8 @@ public class LeaveController(AppDbContext db, IAuditService audit, INotification
     [Authorize(Roles = RoleNames.LeaveApply)]
     public async Task<IActionResult> GetRequests(Guid schoolId, [FromQuery] string? status, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         var query = db.LeaveRequests
             .Where(l => l.TenantId == tenantId && l.Employee!.SchoolId == schoolId &&

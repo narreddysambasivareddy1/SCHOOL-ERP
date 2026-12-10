@@ -23,6 +23,8 @@ public class AcademicDeskController(AcademicOpsService ops, AppDbContext db, IWe
     [Authorize(Roles = RoleNames.Substitutions)]
     public async Task<IActionResult> OpsToday(Guid schoolId, [FromQuery] Guid academicYearId, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         try
         {
             return Ok(await ops.OpsTodayAsync(schoolId, Tenant(), academicYearId,
@@ -34,12 +36,18 @@ public class AcademicDeskController(AcademicOpsService ops, AppDbContext db, IWe
     [HttpGet("api/schools/{schoolId}/substitutions")]
     [Authorize(Roles = RoleNames.Substitutions)]
     public async Task<IActionResult> Substitutions(Guid schoolId, [FromQuery] DateOnly? date, CancellationToken ct)
-        => Ok(await ops.SubstitutionsAsync(schoolId, Tenant(), date ?? DateOnly.FromDateTime(DateTime.UtcNow.AddHours(5.5)), ct));
+    {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
+        return Ok(await ops.SubstitutionsAsync(schoolId, Tenant(), date ?? DateOnly.FromDateTime(DateTime.UtcNow.AddHours(5.5)), ct));
+    }
 
     [HttpGet("api/schools/{schoolId}/substitutions/available")]
     [Authorize(Roles = RoleNames.Substitutions)]
     public async Task<IActionResult> Available(Guid schoolId, [FromQuery] Guid academicYearId, [FromQuery] DateOnly date, [FromQuery] Guid periodId, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         try { return Ok(await ops.AvailableTeachersAsync(schoolId, Tenant(), academicYearId, date, periodId, ct)); }
         catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
     }
@@ -48,6 +56,8 @@ public class AcademicDeskController(AcademicOpsService ops, AppDbContext db, IWe
     [Authorize(Roles = RoleNames.Substitutions)]
     public async Task<IActionResult> Assign(Guid schoolId, Guid id, [FromBody] AssignSubstituteRequest body, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         try { await ops.AssignSubstituteAsync(schoolId, Tenant(), id, body.SubstituteEmployeeId, ct); return Ok(new { assigned = true }); }
         catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
     }
@@ -55,6 +65,8 @@ public class AcademicDeskController(AcademicOpsService ops, AppDbContext db, IWe
     [HttpGet("api/schools/{schoolId}/lesson-plans")]
     public async Task<IActionResult> Plans(Guid schoolId, [FromQuery] DateOnly weekStart, [FromQuery] Guid? sectionId, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var sections = await VisibleSectionsAsync(schoolId, weekStart, ct, includeWeek: true);
         if (sections is null) return Ok(await ops.LessonPlansAsync(schoolId, Tenant(), weekStart, sectionId, ct));
         if (sectionId is { } requested && !sections.Contains(requested)) return Forbid();
@@ -66,6 +78,8 @@ public class AcademicDeskController(AcademicOpsService ops, AppDbContext db, IWe
     [Authorize(Roles = RoleNames.Teaching)]
     public async Task<IActionResult> SavePlan(Guid schoolId, [FromBody] SaveLessonPlanRequest body, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (body.Days is null || body.Days.Count > 6)
             return BadRequest(new { error = "Provide no more than six Monday–Saturday topics." });
         var employeeId = User.IsInRole("Teacher")
@@ -84,6 +98,8 @@ public class AcademicDeskController(AcademicOpsService ops, AppDbContext db, IWe
     [HttpGet("api/schools/{schoolId}/diaries")]
     public async Task<IActionResult> Diaries(Guid schoolId, [FromQuery] DateOnly date, [FromQuery] Guid? sectionId, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var sections = await VisibleSectionsAsync(schoolId, date, ct);
         if (sections is null) return Ok(await ops.DiariesAsync(schoolId, Tenant(), date, sectionId, ct));
         if (sectionId is { } requested && !sections.Contains(requested)) return Forbid();
@@ -95,6 +111,8 @@ public class AcademicDeskController(AcademicOpsService ops, AppDbContext db, IWe
     [Authorize(Roles = RoleNames.Teaching)]
     public async Task<IActionResult> SaveDiary(Guid schoolId, [FromBody] SaveDiaryRequest body, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var employeeId = User.IsInRole("Teacher")
             ? await RequireEmployee(schoolId, ct)
             : body.EmployeeId;
@@ -114,6 +132,8 @@ public class AcademicDeskController(AcademicOpsService ops, AppDbContext db, IWe
         [FromForm] Guid classId, [FromForm] Guid sectionId, [FromForm] Guid? subjectId,
         [FromForm] Guid? employeeId, IFormFile file, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var submittingEmployeeId = User.IsInRole("Teacher")
             ? await RequireEmployee(schoolId, ct)
             : employeeId;
@@ -148,6 +168,8 @@ public class AcademicDeskController(AcademicOpsService ops, AppDbContext db, IWe
     [HttpGet("api/schools/{schoolId}/diaries/{diaryId:guid}/scan")]
     public async Task<IActionResult> DiaryScan(Guid schoolId, Guid diaryId, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var tenantId = Tenant();
         var diary = await db.ClassDiaries.FirstOrDefaultAsync(d =>
             d.Id == diaryId && d.SchoolId == schoolId && d.TenantId == tenantId, ct);
@@ -175,6 +197,8 @@ public class AcademicDeskController(AcademicOpsService ops, AppDbContext db, IWe
     [Authorize(Roles = RoleNames.Leadership)]
     public async Task<IActionResult> Compliance(Guid schoolId, [FromQuery] Guid academicYearId, [FromQuery] DateOnly? date, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         try { return Ok(await ops.ComplianceAsync(schoolId, Tenant(), academicYearId, date ?? DateOnly.FromDateTime(DateTime.UtcNow.AddHours(5.5)), ct)); }
         catch (InvalidOperationException ex) { return NotFound(new { error = ex.Message }); }
     }
@@ -183,6 +207,8 @@ public class AcademicDeskController(AcademicOpsService ops, AppDbContext db, IWe
     [Authorize(Roles = RoleNames.Leadership)]
     public async Task<IActionResult> Remind(Guid schoolId, [FromQuery] Guid academicYearId, [FromQuery] DateOnly? date, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         try
         {
             var n = await ops.RemindPendingAsync(schoolId, Tenant(), academicYearId, date ?? DateOnly.FromDateTime(DateTime.UtcNow.AddHours(5.5)), ct);

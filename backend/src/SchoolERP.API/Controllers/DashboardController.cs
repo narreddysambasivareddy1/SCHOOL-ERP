@@ -16,6 +16,8 @@ public class DashboardController(AppDbContext db) : ControllerBase
     [HttpGet]
     public async Task<IActionResult> Get(Guid schoolId, [FromQuery] Guid academicYearId, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (!StudentAccess.CanViewOfficeDashboard(User)) return Forbid();
         var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         var today = DateOnly.FromDateTime(DateTime.UtcNow);

@@ -20,6 +20,8 @@ public class CommunicationsController(AppDbContext db, INotificationService noti
     [HttpGet("announcements")]
     public async Task<IActionResult> Announcements(Guid schoolId, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (!CanReadAnnouncements(User)) return Forbid();
         var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         var items = await db.SchoolAnnouncements
@@ -36,6 +38,8 @@ public class CommunicationsController(AppDbContext db, INotificationService noti
     [Authorize(Roles = RoleNames.Communications)]
     public async Task<IActionResult> Outbox(Guid schoolId, [FromQuery] int take = 50, CancellationToken ct = default)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         take = Math.Clamp(take, 1, 200);
         var messages = db.NotificationMessages
@@ -58,6 +62,8 @@ public class CommunicationsController(AppDbContext db, INotificationService noti
     [Authorize(Roles = RoleNames.Communications)]
     public async Task<IActionResult> Send(Guid schoolId, [FromBody] SendAnnouncementRequest req, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (string.IsNullOrWhiteSpace(req.Title) || string.IsNullOrWhiteSpace(req.Body))
             return BadRequest(new { error = "Title and body are required." });
 

@@ -24,6 +24,8 @@ public class AttendanceController(AppDbContext db, Application.Interfaces.IAudit
     [Authorize(Roles = RoleNames.AttendanceStaff)]
     public async Task<IActionResult> Mark(Guid schoolId, [FromBody] MarkAttendanceRequest req, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         var actor = User.FindFirstValue(ClaimTypes.Email) ?? "unknown";
         var entries = req.Entries?.ToList() ?? [];
@@ -99,6 +101,8 @@ public class AttendanceController(AppDbContext db, Application.Interfaces.IAudit
     public async Task<IActionResult> Get(Guid schoolId, [FromQuery] Guid classId,
         [FromQuery] Guid sectionId, [FromQuery] DateOnly date, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         var classInSchool = await db.Classes.AnyAsync(c => c.Id == classId && c.SchoolId == schoolId && c.TenantId == tenantId, ct);
         var sectionInClass = await db.Sections.AnyAsync(s =>
@@ -132,6 +136,8 @@ public class AttendanceController(AppDbContext db, Application.Interfaces.IAudit
     public async Task<IActionResult> GetStudentAttendance(Guid schoolId, Guid studentId,
         [FromQuery] DateOnly from, [FromQuery] DateOnly to, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         var inRange = db.StudentAttendances.Where(r =>
             r.TenantId == tenantId && r.StudentId == studentId
@@ -173,6 +179,8 @@ public class AttendanceController(AppDbContext db, Application.Interfaces.IAudit
     [Authorize(Roles = RoleNames.AttendanceStaff)]
     public async Task<IActionResult> Corrections(Guid schoolId, [FromQuery] string? status, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         var query = db.AttendanceCorrections.Where(c => c.SchoolId == schoolId && c.TenantId == tenantId);
         if (!StudentAccess.IsLeadership(User) && !StudentAccess.InRole(User, "AttendanceOfficer"))
@@ -200,6 +208,8 @@ public class AttendanceController(AppDbContext db, Application.Interfaces.IAudit
     [Authorize(Roles = RoleNames.AttendanceStaff)]
     public async Task<IActionResult> RequestCorrection(Guid schoolId, [FromBody] AttendanceCorrectionRequest req, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         var actor = User.FindFirstValue(ClaimTypes.Email) ?? User.FindFirstValue("email") ?? "unknown";
         var session = await db.AttendanceSessions.FirstOrDefaultAsync(s => s.Id == req.SessionId && s.SchoolId == schoolId && s.TenantId == tenantId, ct);
@@ -218,11 +228,21 @@ public class AttendanceController(AppDbContext db, Application.Interfaces.IAudit
 
     [HttpPost("corrections/{id:guid}/approve")]
     [Authorize(Roles = RoleNames.Leadership + ",AttendanceOfficer")]
-    public Task<IActionResult> ApproveCorrection(Guid schoolId, Guid id, CancellationToken ct) => Decide(schoolId, id, true, ct);
+    public async Task<IActionResult> ApproveCorrection(Guid schoolId, Guid id, CancellationToken ct)
+    {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
+        return await Decide(schoolId, id, true, ct);
+    }
 
     [HttpPost("corrections/{id:guid}/reject")]
     [Authorize(Roles = RoleNames.Leadership + ",AttendanceOfficer")]
-    public Task<IActionResult> RejectCorrection(Guid schoolId, Guid id, CancellationToken ct) => Decide(schoolId, id, false, ct);
+    public async Task<IActionResult> RejectCorrection(Guid schoolId, Guid id, CancellationToken ct)
+    {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
+        return await Decide(schoolId, id, false, ct);
+    }
 
     private async Task<IActionResult> Decide(Guid schoolId, Guid id, bool approve, CancellationToken ct)
     {

@@ -32,6 +32,8 @@ public class CmsController(AppDbContext db) : ControllerBase
     [HttpGet("dashboard")]
     public async Task<IActionResult> Dashboard(Guid schoolId, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (!await SchoolBelongsToTenant(schoolId, ct)) return Forbid();
         return Ok(new
         {
@@ -48,6 +50,8 @@ public class CmsController(AppDbContext db) : ControllerBase
     [HttpGet("branding")]
     public async Task<IActionResult> GetBranding(Guid schoolId, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (!await SchoolBelongsToTenant(schoolId, ct)) return Forbid();
         var branding = await db.CmsBrandings.FirstOrDefaultAsync(b => b.SchoolId == schoolId && !b.IsDeleted, ct);
         return Ok(branding);
@@ -56,6 +60,8 @@ public class CmsController(AppDbContext db) : ControllerBase
     [HttpPut("branding")]
     public async Task<IActionResult> SaveBranding(Guid schoolId, [FromBody] SaveBrandingRequest req, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (!await SchoolBelongsToTenant(schoolId, ct)) return Forbid();
         var branding = await db.CmsBrandings.FirstOrDefaultAsync(b => b.SchoolId == schoolId && !b.IsDeleted, ct);
         if (branding is null)
@@ -86,6 +92,8 @@ public class CmsController(AppDbContext db) : ControllerBase
     [HttpGet("pages")]
     public async Task<IActionResult> GetPages(Guid schoolId, [FromQuery] string? status, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (!await SchoolBelongsToTenant(schoolId, ct)) return Forbid();
         var query = db.CmsPages.Where(p => p.SchoolId == schoolId && !p.IsDeleted);
         if (!string.IsNullOrWhiteSpace(status)) query = query.Where(p => p.Status == status);
@@ -98,6 +106,8 @@ public class CmsController(AppDbContext db) : ControllerBase
     [HttpGet("pages/{id:guid}")]
     public async Task<IActionResult> GetPage(Guid schoolId, Guid id, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (!await SchoolBelongsToTenant(schoolId, ct)) return Forbid();
         var page = await db.CmsPages.FirstOrDefaultAsync(p => p.Id == id && p.SchoolId == schoolId && !p.IsDeleted, ct);
         return page is null ? NotFound() : Ok(page);
@@ -106,6 +116,8 @@ public class CmsController(AppDbContext db) : ControllerBase
     [HttpPost("pages")]
     public async Task<IActionResult> CreatePage(Guid schoolId, [FromBody] SavePageRequest req, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (!await SchoolBelongsToTenant(schoolId, ct)) return Forbid();
         if (string.IsNullOrWhiteSpace(req.Title) || string.IsNullOrWhiteSpace(req.Slug))
             return BadRequest(new { error = "Title and slug are required." });
@@ -129,6 +141,8 @@ public class CmsController(AppDbContext db) : ControllerBase
     [HttpPut("pages/{id:guid}")]
     public async Task<IActionResult> UpdatePage(Guid schoolId, Guid id, [FromBody] SavePageRequest req, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (!await SchoolBelongsToTenant(schoolId, ct)) return Forbid();
         var page = await db.CmsPages.FirstOrDefaultAsync(p => p.Id == id && p.SchoolId == schoolId && !p.IsDeleted, ct);
         if (page is null) return NotFound();
@@ -153,6 +167,8 @@ public class CmsController(AppDbContext db) : ControllerBase
     [HttpPost("pages/{id:guid}/submit-review")]
     public async Task<IActionResult> SubmitPageForReview(Guid schoolId, Guid id, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (!await SchoolBelongsToTenant(schoolId, ct)) return Forbid();
         var page = await db.CmsPages.FirstOrDefaultAsync(p => p.Id == id && p.SchoolId == schoolId && !p.IsDeleted, ct);
         if (page is null) return NotFound();
@@ -165,6 +181,8 @@ public class CmsController(AppDbContext db) : ControllerBase
     [Authorize(Roles = "OrganizationAdmin,PlatformSuperAdmin,SchoolAdmin")]
     public async Task<IActionResult> ApprovePage(Guid schoolId, Guid id, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (!await SchoolBelongsToTenant(schoolId, ct)) return Forbid();
         var page = await db.CmsPages.FirstOrDefaultAsync(p => p.Id == id && p.SchoolId == schoolId && !p.IsDeleted, ct);
         if (page is null) return NotFound();
@@ -177,6 +195,8 @@ public class CmsController(AppDbContext db) : ControllerBase
     [HttpPost("pages/{id:guid}/publish")]
     public async Task<IActionResult> PublishPage(Guid schoolId, Guid id, [FromBody] PublishPageRequest? req, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (!await SchoolBelongsToTenant(schoolId, ct)) return Forbid();
         var page = await db.CmsPages.FirstOrDefaultAsync(p => p.Id == id && p.SchoolId == schoolId && !p.IsDeleted, ct);
         if (page is null) return NotFound();
@@ -202,6 +222,8 @@ public class CmsController(AppDbContext db) : ControllerBase
     [HttpPost("pages/{id:guid}/unpublish")]
     public async Task<IActionResult> UnpublishPage(Guid schoolId, Guid id, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (!await SchoolBelongsToTenant(schoolId, ct)) return Forbid();
         var page = await db.CmsPages.FirstOrDefaultAsync(p => p.Id == id && p.SchoolId == schoolId && !p.IsDeleted, ct);
         if (page is null) return NotFound();
@@ -213,6 +235,8 @@ public class CmsController(AppDbContext db) : ControllerBase
     [HttpPost("pages/{id:guid}/archive")]
     public async Task<IActionResult> ArchivePage(Guid schoolId, Guid id, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (!await SchoolBelongsToTenant(schoolId, ct)) return Forbid();
         var page = await db.CmsPages.FirstOrDefaultAsync(p => p.Id == id && p.SchoolId == schoolId && !p.IsDeleted, ct);
         if (page is null) return NotFound();
@@ -224,6 +248,8 @@ public class CmsController(AppDbContext db) : ControllerBase
     [HttpGet("pages/{id:guid}/revisions")]
     public async Task<IActionResult> GetRevisions(Guid schoolId, Guid id, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (!await SchoolBelongsToTenant(schoolId, ct)) return Forbid();
         var revisions = await db.CmsPageRevisions
             .Where(r => r.PageId == id && !r.IsDeleted)
@@ -236,6 +262,8 @@ public class CmsController(AppDbContext db) : ControllerBase
     [HttpPost("pages/{id:guid}/revisions/{revisionId:guid}/restore")]
     public async Task<IActionResult> RestoreRevision(Guid schoolId, Guid id, Guid revisionId, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (!await SchoolBelongsToTenant(schoolId, ct)) return Forbid();
         var page = await db.CmsPages.FirstOrDefaultAsync(p => p.Id == id && p.SchoolId == schoolId && !p.IsDeleted, ct);
         if (page is null) return NotFound();
@@ -251,6 +279,8 @@ public class CmsController(AppDbContext db) : ControllerBase
     [HttpDelete("pages/{id:guid}")]
     public async Task<IActionResult> DeletePage(Guid schoolId, Guid id, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (!await SchoolBelongsToTenant(schoolId, ct)) return Forbid();
         var page = await db.CmsPages.FirstOrDefaultAsync(p => p.Id == id && p.SchoolId == schoolId && !p.IsDeleted, ct);
         if (page is null) return NotFound();
@@ -264,6 +294,8 @@ public class CmsController(AppDbContext db) : ControllerBase
     [HttpGet("banners")]
     public async Task<IActionResult> GetBanners(Guid schoolId, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (!await SchoolBelongsToTenant(schoolId, ct)) return Forbid();
         var banners = await db.CmsBanners
             .Where(b => b.SchoolId == schoolId && !b.IsDeleted)
@@ -275,6 +307,8 @@ public class CmsController(AppDbContext db) : ControllerBase
     [HttpPost("banners")]
     public async Task<IActionResult> CreateBanner(Guid schoolId, [FromBody] SaveBannerRequest req, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (!await SchoolBelongsToTenant(schoolId, ct)) return Forbid();
         var banner = new CmsBanner
         {
@@ -290,6 +324,8 @@ public class CmsController(AppDbContext db) : ControllerBase
     [HttpPut("banners/{id:guid}")]
     public async Task<IActionResult> UpdateBanner(Guid schoolId, Guid id, [FromBody] SaveBannerRequest req, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (!await SchoolBelongsToTenant(schoolId, ct)) return Forbid();
         var banner = await db.CmsBanners.FirstOrDefaultAsync(b => b.Id == id && b.SchoolId == schoolId && !b.IsDeleted, ct);
         if (banner is null) return NotFound();
@@ -303,6 +339,8 @@ public class CmsController(AppDbContext db) : ControllerBase
     [HttpDelete("banners/{id:guid}")]
     public async Task<IActionResult> DeleteBanner(Guid schoolId, Guid id, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (!await SchoolBelongsToTenant(schoolId, ct)) return Forbid();
         var banner = await db.CmsBanners.FirstOrDefaultAsync(b => b.Id == id && b.SchoolId == schoolId && !b.IsDeleted, ct);
         if (banner is null) return NotFound();
@@ -316,6 +354,8 @@ public class CmsController(AppDbContext db) : ControllerBase
     [HttpGet("gallery")]
     public async Task<IActionResult> GetGallery(Guid schoolId, [FromQuery] string? album, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (!await SchoolBelongsToTenant(schoolId, ct)) return Forbid();
         var query = db.CmsGalleryItems.Where(g => g.SchoolId == schoolId && !g.IsDeleted);
         if (!string.IsNullOrWhiteSpace(album)) query = query.Where(g => g.Album == album);
@@ -326,6 +366,8 @@ public class CmsController(AppDbContext db) : ControllerBase
     [HttpPost("gallery")]
     public async Task<IActionResult> AddGalleryItem(Guid schoolId, [FromBody] SaveGalleryItemRequest req, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (!await SchoolBelongsToTenant(schoolId, ct)) return Forbid();
         var item = new CmsGalleryItem
         {
@@ -342,6 +384,8 @@ public class CmsController(AppDbContext db) : ControllerBase
     [HttpPut("gallery/{id:guid}")]
     public async Task<IActionResult> UpdateGalleryItem(Guid schoolId, Guid id, [FromBody] SaveGalleryItemRequest req, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (!await SchoolBelongsToTenant(schoolId, ct)) return Forbid();
         var item = await db.CmsGalleryItems.FirstOrDefaultAsync(g => g.Id == id && g.SchoolId == schoolId && !g.IsDeleted, ct);
         if (item is null) return NotFound();
@@ -355,6 +399,8 @@ public class CmsController(AppDbContext db) : ControllerBase
     [HttpPost("gallery/{id:guid}/hide")]
     public async Task<IActionResult> HideGalleryItem(Guid schoolId, Guid id, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (!await SchoolBelongsToTenant(schoolId, ct)) return Forbid();
         var item = await db.CmsGalleryItems.FirstOrDefaultAsync(g => g.Id == id && g.SchoolId == schoolId && !g.IsDeleted, ct);
         if (item is null) return NotFound();
@@ -366,6 +412,8 @@ public class CmsController(AppDbContext db) : ControllerBase
     [HttpPost("gallery/{id:guid}/restore")]
     public async Task<IActionResult> RestoreGalleryItem(Guid schoolId, Guid id, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (!await SchoolBelongsToTenant(schoolId, ct)) return Forbid();
         var item = await db.CmsGalleryItems.FirstOrDefaultAsync(g => g.Id == id && g.SchoolId == schoolId && !g.IsDeleted, ct);
         if (item is null) return NotFound();
@@ -377,6 +425,8 @@ public class CmsController(AppDbContext db) : ControllerBase
     [HttpDelete("gallery/{id:guid}")]
     public async Task<IActionResult> DeleteGalleryItem(Guid schoolId, Guid id, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (!await SchoolBelongsToTenant(schoolId, ct)) return Forbid();
         var item = await db.CmsGalleryItems.FirstOrDefaultAsync(g => g.Id == id && g.SchoolId == schoolId && !g.IsDeleted, ct);
         if (item is null) return NotFound();
@@ -390,6 +440,8 @@ public class CmsController(AppDbContext db) : ControllerBase
     [HttpGet("events")]
     public async Task<IActionResult> GetEvents(Guid schoolId, [FromQuery] string? status, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (!await SchoolBelongsToTenant(schoolId, ct)) return Forbid();
         var query = db.CmsEvents.Where(e => e.SchoolId == schoolId && !e.IsDeleted);
         if (!string.IsNullOrWhiteSpace(status)) query = query.Where(e => e.Status == status);
@@ -400,6 +452,8 @@ public class CmsController(AppDbContext db) : ControllerBase
     [HttpPost("events")]
     public async Task<IActionResult> CreateEvent(Guid schoolId, [FromBody] SaveCmsEventRequest req, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (!await SchoolBelongsToTenant(schoolId, ct)) return Forbid();
         var ev = new CmsEvent
         {
@@ -415,6 +469,8 @@ public class CmsController(AppDbContext db) : ControllerBase
     [HttpPut("events/{id:guid}")]
     public async Task<IActionResult> UpdateEvent(Guid schoolId, Guid id, [FromBody] SaveCmsEventRequest req, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (!await SchoolBelongsToTenant(schoolId, ct)) return Forbid();
         var ev = await db.CmsEvents.FirstOrDefaultAsync(e => e.Id == id && e.SchoolId == schoolId && !e.IsDeleted, ct);
         if (ev is null) return NotFound();
@@ -427,6 +483,8 @@ public class CmsController(AppDbContext db) : ControllerBase
     [HttpPost("events/{id:guid}/publish")]
     public async Task<IActionResult> PublishEvent(Guid schoolId, Guid id, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (!await SchoolBelongsToTenant(schoolId, ct)) return Forbid();
         var ev = await db.CmsEvents.FirstOrDefaultAsync(e => e.Id == id && e.SchoolId == schoolId && !e.IsDeleted, ct);
         if (ev is null) return NotFound();
@@ -438,6 +496,8 @@ public class CmsController(AppDbContext db) : ControllerBase
     [HttpDelete("events/{id:guid}")]
     public async Task<IActionResult> DeleteEvent(Guid schoolId, Guid id, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (!await SchoolBelongsToTenant(schoolId, ct)) return Forbid();
         var ev = await db.CmsEvents.FirstOrDefaultAsync(e => e.Id == id && e.SchoolId == schoolId && !e.IsDeleted, ct);
         if (ev is null) return NotFound();
@@ -451,6 +511,8 @@ public class CmsController(AppDbContext db) : ControllerBase
     [HttpGet("navigation")]
     public async Task<IActionResult> GetNavigation(Guid schoolId, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (!await SchoolBelongsToTenant(schoolId, ct)) return Forbid();
         var menus = await db.CmsNavMenus
             .Include(m => m.Items)
@@ -462,6 +524,8 @@ public class CmsController(AppDbContext db) : ControllerBase
     [HttpPut("navigation/{location}")]
     public async Task<IActionResult> SaveNavigation(Guid schoolId, string location, [FromBody] SaveNavMenuRequest req, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (!await SchoolBelongsToTenant(schoolId, ct)) return Forbid();
         var menu = await db.CmsNavMenus.Include(m => m.Items)
             .FirstOrDefaultAsync(m => m.SchoolId == schoolId && m.Location == location && !m.IsDeleted, ct);

@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using SchoolERP.API.Authorization;
 using SchoolERP.Application.DTOs;
 using SchoolERP.Domain.Enums;
 using SchoolERP.Infrastructure.Data;
@@ -16,15 +17,25 @@ public class RegistrationsController(RegistrationService registrations, AppDbCon
 {
     [HttpGet("summary")]
     public async Task<IActionResult> Summary(Guid schoolId, [FromQuery] Guid? academicYearId, CancellationToken ct)
-        => Ok(await registrations.SummaryAsync(schoolId, Tenant(), academicYearId, ct));
+    {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
+        return Ok(await registrations.SummaryAsync(schoolId, Tenant(), academicYearId, ct));
+    }
 
     [HttpGet]
     public async Task<IActionResult> List(Guid schoolId, [FromQuery] string? search, [FromQuery] Guid? academicYearId, [FromQuery] Guid? classId, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, [FromQuery] string? feeStatus, [FromQuery] string? documentStatus, [FromQuery] string? status, [FromQuery] string? sort, [FromQuery] bool desc = true, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken ct = default)
-        => Ok(await registrations.ListAsync(schoolId, Tenant(), search, academicYearId, classId, from, to, feeStatus, documentStatus, status, sort, desc, page, pageSize, ct));
+    {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
+        return Ok(await registrations.ListAsync(schoolId, Tenant(), search, academicYearId, classId, from, to, feeStatus, documentStatus, status, sort, desc, page, pageSize, ct));
+    }
 
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> Get(Guid schoolId, Guid id, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         try { return Ok(await registrations.GetAsync(schoolId, Tenant(), id, ct)); }
         catch (InvalidOperationException ex) { return NotFound(new { error = ex.Message }); }
     }
@@ -32,6 +43,8 @@ public class RegistrationsController(RegistrationService registrations, AppDbCon
     [HttpPut("{id:guid}")]
     public async Task<IActionResult> Update(Guid schoolId, Guid id, [FromBody] CreateRegistrationRequest body, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         try { return Ok(await registrations.UpdateAsync(schoolId, Tenant(), id, body, Actor(), ct)); }
         catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
     }
@@ -40,6 +53,8 @@ public class RegistrationsController(RegistrationService registrations, AppDbCon
     [Authorize(Roles = "SchoolAdmin,OrganizationAdmin,PlatformSuperAdmin,AdmissionOfficer")]
     public async Task<IActionResult> Cancel(Guid schoolId, Guid id, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         try { return Ok(await registrations.CancelAsync(schoolId, Tenant(), id, Actor(), ct)); }
         catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
     }
@@ -47,6 +62,8 @@ public class RegistrationsController(RegistrationService registrations, AppDbCon
     [HttpPost]
     public async Task<IActionResult> Create(Guid schoolId, [FromBody] CreateRegistrationRequest body, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         try { return Ok(await registrations.CreateAsync(schoolId, Tenant(), body, Actor(), ct)); }
         catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
     }
@@ -54,6 +71,8 @@ public class RegistrationsController(RegistrationService registrations, AppDbCon
     [HttpPost("{id:guid}/fee")]
     public async Task<IActionResult> Fee(Guid schoolId, Guid id, [FromBody] PayRegistrationFeeRequest body, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         try { return Ok(await registrations.PayFeeAsync(schoolId, Tenant(), id, body, Actor(), ct)); }
         catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
     }
@@ -62,6 +81,8 @@ public class RegistrationsController(RegistrationService registrations, AppDbCon
     [Authorize(Roles = "SchoolAdmin,OrganizationAdmin,PlatformSuperAdmin,AdmissionOfficer")]
     public async Task<IActionResult> Confirm(Guid schoolId, Guid id, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         try { return Ok(await registrations.ConfirmAsync(schoolId, Tenant(), id, Actor(), ct)); }
         catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
     }
@@ -70,6 +91,8 @@ public class RegistrationsController(RegistrationService registrations, AppDbCon
     [Authorize(Roles = "SchoolAdmin,OrganizationAdmin,PlatformSuperAdmin,AdmissionOfficer")]
     public async Task<IActionResult> Bonafide(Guid schoolId, Guid id, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         try { return Ok(await registrations.IssueBonafideAsync(schoolId, Tenant(), id, Actor(), ct)); }
         catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
     }
@@ -77,6 +100,8 @@ public class RegistrationsController(RegistrationService registrations, AppDbCon
     [HttpGet("{id:guid}/acknowledgement")]
     public async Task<IActionResult> Acknowledgement(Guid schoolId, Guid id, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var reg = await registrations.Require(schoolId, Tenant(), id, ct);
         var school = await db.Schools.AsNoTracking().FirstAsync(s => s.Id == schoolId && s.TenantId == Tenant(), ct);
         return Content(registrations.AcknowledgementHtml(reg, school.Name), "text/html");
@@ -85,6 +110,8 @@ public class RegistrationsController(RegistrationService registrations, AppDbCon
     [HttpGet("{id:guid}/receipt")]
     public async Task<IActionResult> Receipt(Guid schoolId, Guid id, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var reg = await registrations.Require(schoolId, Tenant(), id, ct);
         if (!reg.FeePaid || string.IsNullOrEmpty(reg.FeeReceiptNumber))
             return BadRequest(new { error = "Collect the registration fee before printing a receipt." });
@@ -97,6 +124,8 @@ public class RegistrationsController(RegistrationService registrations, AppDbCon
     [HttpGet("{id:guid}/admission-form")]
     public async Task<IActionResult> AdmissionForm(Guid schoolId, Guid id, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var reg = await registrations.Require(schoolId, Tenant(), id, ct);
         if (string.IsNullOrEmpty(reg.AdmissionNumber))
             return BadRequest(new { error = "Confirm the seat before printing the admission form." });
@@ -106,12 +135,18 @@ public class RegistrationsController(RegistrationService registrations, AppDbCon
 
     [HttpGet("{id:guid}/documents")]
     public async Task<IActionResult> Documents(Guid schoolId, Guid id, CancellationToken ct)
-        => Ok(await registrations.DocumentsAsync(schoolId, Tenant(), id, ct));
+    {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
+        return Ok(await registrations.DocumentsAsync(schoolId, Tenant(), id, ct));
+    }
 
     [HttpPost("{id:guid}/documents")]
     [RequestSizeLimit(8_000_000)]
     public async Task<IActionResult> Upload(Guid schoolId, Guid id, [FromForm] IFormFile file, [FromForm] string kind, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (file is null || file.Length == 0 || file.Length > 8_000_000)
             return BadRequest(new { error = "Choose a non-empty document no larger than 8 MB." });
         if (!Enum.TryParse<StudentDocumentKind>(kind, true, out var k) || k == StudentDocumentKind.Other)
@@ -141,6 +176,8 @@ public class RegistrationsController(RegistrationService registrations, AppDbCon
     [HttpGet("documents/{documentId:guid}/file")]
     public async Task<IActionResult> Download(Guid schoolId, Guid documentId, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var tenantId = Tenant();
         var doc = await db.StudentDocuments.AsNoTracking().FirstOrDefaultAsync(d =>
             d.Id == documentId && d.SchoolId == schoolId && d.TenantId == tenantId, ct);
@@ -157,6 +194,8 @@ public class RegistrationsController(RegistrationService registrations, AppDbCon
     [Authorize(Roles = "SchoolAdmin,OrganizationAdmin,PlatformSuperAdmin,AdmissionOfficer")]
     public async Task<IActionResult> Verify(Guid schoolId, Guid documentId, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         try { await registrations.VerifyDocumentAsync(schoolId, Tenant(), documentId, Actor(), ct); return Ok(new { verified = true }); }
         catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
     }
@@ -165,6 +204,8 @@ public class RegistrationsController(RegistrationService registrations, AppDbCon
     [Authorize(Roles = "SchoolAdmin,OrganizationAdmin,PlatformSuperAdmin,AdmissionOfficer")]
     public async Task<IActionResult> RejectDocument(Guid schoolId, Guid documentId, [FromBody] RejectDocumentRequest body, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         try { await registrations.RejectDocumentAsync(schoolId, Tenant(), documentId, body.Reason, Actor(), ct); return Ok(new { verified = false, status = "Rejected" }); }
         catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
     }
@@ -180,6 +221,8 @@ public class RegistrationsController(RegistrationService registrations, AppDbCon
     [HttpPost("import/preview")]
     public async Task<IActionResult> Preview(Guid schoolId, [FromQuery] Guid academicYearId, IFormFile file, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         using var reader = new StreamReader(file.OpenReadStream());
         var csv = await reader.ReadToEndAsync(ct);
         return Ok(await registrations.PreviewImportAsync(schoolId, Tenant(), academicYearId, csv, ct));
@@ -189,6 +232,8 @@ public class RegistrationsController(RegistrationService registrations, AppDbCon
     [Authorize(Roles = "SchoolAdmin,OrganizationAdmin,PlatformSuperAdmin,AdmissionOfficer")]
     public async Task<IActionResult> Commit(Guid schoolId, [FromQuery] Guid academicYearId, IFormFile file, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         using var reader = new StreamReader(file.OpenReadStream());
         var csv = await reader.ReadToEndAsync(ct);
         try { return Ok(await registrations.CommitImportAsync(schoolId, Tenant(), academicYearId, csv, Actor(), ct)); }

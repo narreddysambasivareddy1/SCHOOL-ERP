@@ -20,6 +20,8 @@ public class HomeworkController(AppDbContext db, INotificationService notificati
     [HttpGet]
     public async Task<IActionResult> GetAll(Guid schoolId, [FromQuery] Guid? sectionId, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         var query = db.Homeworks
             .Where(h => h.TenantId == tenantId && h.SchoolId == schoolId && h.IsPublished
@@ -88,6 +90,8 @@ public class HomeworkController(AppDbContext db, INotificationService notificati
     [Authorize(Roles = "Student")]
     public async Task<IActionResult> Submit(Guid schoolId, Guid homeworkId, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         var userId = StudentAccess.UserId(User);
         if (userId is null) return Unauthorized();
@@ -134,6 +138,8 @@ public class HomeworkController(AppDbContext db, INotificationService notificati
     [Authorize(Roles = RoleNames.Teaching)]
     public async Task<IActionResult> Create(Guid schoolId, [FromBody] CreateHomeworkRequest req, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         var actor = User.FindFirstValue(ClaimTypes.Email) ?? "unknown";
 

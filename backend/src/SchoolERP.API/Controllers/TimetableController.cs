@@ -21,6 +21,8 @@ public class TimetableController(AcademicOpsService ops, AppDbContext db) : Cont
     [HttpGet("settings")]
     public async Task<IActionResult> Settings(Guid schoolId, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         try
         {
             var s = await ops.SettingsAsync(schoolId, Tenant(), ct);
@@ -37,6 +39,8 @@ public class TimetableController(AcademicOpsService ops, AppDbContext db) : Cont
     [Authorize(Roles = RoleNames.Leadership)]
     public async Task<IActionResult> SaveSettings(Guid schoolId, [FromBody] DiaryDeadlineRequest body, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (!TimeOnly.TryParse(body.DiaryDeadline, out var t)) return BadRequest(new { error = "Use HH:mm for the diary deadline." });
         TimeOnly? planDeadline = null;
         if (body.WeeklyPlanDeadline is not null)
@@ -52,6 +56,8 @@ public class TimetableController(AcademicOpsService ops, AppDbContext db) : Cont
     [HttpGet("periods")]
     public async Task<IActionResult> Periods(Guid schoolId, [FromQuery] Guid academicYearId, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         try
         {
             await ops.EnsureDefaultPeriodsAsync(schoolId, Tenant(), academicYearId, ct);
@@ -64,6 +70,8 @@ public class TimetableController(AcademicOpsService ops, AppDbContext db) : Cont
     [Authorize(Roles = RoleNames.Leadership)]
     public async Task<IActionResult> SavePeriod(Guid schoolId, [FromBody] SavePeriodRequest body, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (!TimeOnly.TryParse(body.StartTime, out var start) || !TimeOnly.TryParse(body.EndTime, out var end))
             return BadRequest(new { error = "Start and end times must be HH:mm." });
         if (!Enum.TryParse<PeriodBand>(body.Band, true, out var band))
@@ -79,6 +87,8 @@ public class TimetableController(AcademicOpsService ops, AppDbContext db) : Cont
     [Authorize(Roles = RoleNames.Leadership)]
     public async Task<IActionResult> DeletePeriod(Guid schoolId, Guid id, [FromQuery] Guid academicYearId, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         try
         {
             await ops.DeletePeriodAsync(schoolId, Tenant(), academicYearId, id, ct);
@@ -90,6 +100,8 @@ public class TimetableController(AcademicOpsService ops, AppDbContext db) : Cont
     [HttpGet("grid")]
     public async Task<IActionResult> Grid(Guid schoolId, [FromQuery] Guid academicYearId, [FromQuery] Guid sectionId, [FromQuery] DateOnly? date, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         try
         {
             var visibleSections = await VisibleSectionsAsync(schoolId, date ?? DateOnly.FromDateTime(DateTime.UtcNow.AddHours(5.5)), ct);
@@ -104,6 +116,8 @@ public class TimetableController(AcademicOpsService ops, AppDbContext db) : Cont
     [Authorize(Roles = RoleNames.Leadership)]
     public async Task<IActionResult> Slot(Guid schoolId, [FromBody] SaveSlotRequest body, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         try
         {
             return Ok(await ops.UpsertSlotAsync(schoolId, Tenant(), body.AcademicYearId, body.ClassId, body.SectionId,
@@ -116,6 +130,8 @@ public class TimetableController(AcademicOpsService ops, AppDbContext db) : Cont
     [Authorize(Roles = RoleNames.Leadership)]
     public async Task<IActionResult> Clear(Guid schoolId, Guid id, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         try { await ops.ClearSlotAsync(schoolId, Tenant(), id, ct); return NoContent(); }
         catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
     }

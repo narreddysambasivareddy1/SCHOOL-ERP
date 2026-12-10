@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
+using SchoolERP.API.Authorization;
 using SchoolERP.Application.Interfaces;
 using SchoolERP.API.Hubs;
 using SchoolERP.Infrastructure.Data;
@@ -22,6 +23,8 @@ public class EnquiriesController(IEnquiryService enquiries, AppDbContext db, IHu
     [HttpGet]
     public async Task<IActionResult> List(Guid schoolId, [FromQuery] string? status, [FromQuery] string? kind, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         return Ok(await enquiries.ListAsync(schoolId, tenantId, status, kind, ct));
     }
@@ -29,6 +32,8 @@ public class EnquiriesController(IEnquiryService enquiries, AppDbContext db, IHu
     [HttpGet("{enquiryId:guid}")]
     public async Task<IActionResult> Get(Guid schoolId, Guid enquiryId, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         var detail = await enquiries.GetAsync(schoolId, tenantId, enquiryId, ct);
         return detail is null ? NotFound() : Ok(detail);
@@ -37,6 +42,8 @@ public class EnquiriesController(IEnquiryService enquiries, AppDbContext db, IHu
     [HttpGet("staff")]
     public async Task<IActionResult> Staff(Guid schoolId, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         var allowed = new[] { "FrontOffice", "AdmissionOfficer", "SchoolAdmin" };
         var users = await db.Users
@@ -54,6 +61,8 @@ public class EnquiriesController(IEnquiryService enquiries, AppDbContext db, IHu
     [HttpPost("{enquiryId:guid}/assign")]
     public async Task<IActionResult> Assign(Guid schoolId, Guid enquiryId, [FromBody] AssignEnquiryRequest req, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         try
         {
             var item = await enquiries.AssignAsync(schoolId, Tenant(), enquiryId, req.AssignedToUserId, ActorId(), ActorName(), ct);
@@ -66,6 +75,8 @@ public class EnquiriesController(IEnquiryService enquiries, AppDbContext db, IHu
     [HttpPost("{enquiryId:guid}/status")]
     public async Task<IActionResult> Status(Guid schoolId, Guid enquiryId, [FromBody] UpdateEnquiryStatusRequest req, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         try
         {
             var item = await enquiries.UpdateStatusAsync(schoolId, Tenant(), enquiryId, req.Status, req.FollowUpOn, ActorId(), ActorName(), ct);
@@ -78,6 +89,8 @@ public class EnquiriesController(IEnquiryService enquiries, AppDbContext db, IHu
     [HttpPost("{enquiryId:guid}/notes")]
     public async Task<IActionResult> Notes(Guid schoolId, Guid enquiryId, [FromBody] EnquiryNoteRequest req, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         try
         {
             await enquiries.AddNoteAsync(schoolId, Tenant(), enquiryId, req.Note, req.Action ?? "Call", ActorId(), ActorName(), ct);

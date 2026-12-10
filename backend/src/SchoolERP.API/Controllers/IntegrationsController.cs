@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using SchoolERP.API.Authorization;
 using SchoolERP.Application.Interfaces;
 using SchoolERP.Domain.Entities;
 using SchoolERP.Domain.Enums;
@@ -21,6 +22,8 @@ public class IntegrationsController(AppDbContext db, INotificationService notifi
     [HttpGet]
     public async Task<IActionResult> List(Guid schoolId, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         await EnsureDefaults(tenantId, schoolId, ct);
         var rows = await db.IntegrationSettings
@@ -38,6 +41,8 @@ public class IntegrationsController(AppDbContext db, INotificationService notifi
     [HttpPut("{providerKey}")]
     public async Task<IActionResult> Update(Guid schoolId, string providerKey, [FromBody] UpdateIntegrationRequest req, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         var actor = User.FindFirstValue(ClaimTypes.Email) ?? "unknown";
         var setting = await db.IntegrationSettings
@@ -62,6 +67,8 @@ public class IntegrationsController(AppDbContext db, INotificationService notifi
     [HttpPost("{providerKey}/test")]
     public async Task<IActionResult> Test(Guid schoolId, string providerKey, [FromBody] TestIntegrationRequest? req, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         var setting = await db.IntegrationSettings
             .FirstOrDefaultAsync(s => s.SchoolId == schoolId && s.TenantId == tenantId && s.ProviderKey == providerKey, ct);

@@ -27,6 +27,8 @@ public class AccountingController(AppDbContext db, IAuditService audit) : Contro
     [HttpGet("accounts")]
     public async Task<IActionResult> Accounts(Guid schoolId, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (!await SchoolBelongsToTenant(schoolId, ct)) return NotFound();
         var rows = await db.ChartOfAccounts
             .Where(a => a.SchoolId == schoolId && a.TenantId == TenantId)
@@ -39,6 +41,8 @@ public class AccountingController(AppDbContext db, IAuditService audit) : Contro
     [HttpPost("accounts")]
     public async Task<IActionResult> SaveAccount(Guid schoolId, [FromBody] SaveAccountRequest req, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (!await SchoolBelongsToTenant(schoolId, ct)) return NotFound();
         if (string.IsNullOrWhiteSpace(req.Code) || string.IsNullOrWhiteSpace(req.Name))
             return BadRequest(new { error = "Account code and name are required." });
@@ -61,6 +65,8 @@ public class AccountingController(AppDbContext db, IAuditService audit) : Contro
     [HttpGet("cash-accounts")]
     public async Task<IActionResult> CashAccounts(Guid schoolId, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (!await SchoolBelongsToTenant(schoolId, ct)) return NotFound();
         var rows = await db.CashBankAccounts
             .Where(a => a.SchoolId == schoolId && a.TenantId == TenantId)
@@ -73,6 +79,8 @@ public class AccountingController(AppDbContext db, IAuditService audit) : Contro
     [HttpPost("cash-accounts")]
     public async Task<IActionResult> SaveCashAccount(Guid schoolId, [FromBody] SaveCashAccountRequest req, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (!await SchoolBelongsToTenant(schoolId, ct)) return NotFound();
         if (string.IsNullOrWhiteSpace(req.Name)) return BadRequest(new { error = "Account name is required." });
         var account = new CashBankAccount
@@ -90,6 +98,8 @@ public class AccountingController(AppDbContext db, IAuditService audit) : Contro
     [HttpGet("journals")]
     public async Task<IActionResult> Journals(Guid schoolId, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (!await SchoolBelongsToTenant(schoolId, ct)) return NotFound();
         var rows = await db.AccountingJournalEntries
             .Where(e => e.SchoolId == schoolId && e.TenantId == TenantId)
@@ -109,6 +119,8 @@ public class AccountingController(AppDbContext db, IAuditService audit) : Contro
     [HttpPost("journals")]
     public async Task<IActionResult> CreateJournal(Guid schoolId, [FromBody] SaveJournalEntryRequest req, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (!await SchoolBelongsToTenant(schoolId, ct)) return NotFound();
         if (string.IsNullOrWhiteSpace(req.Description)) return BadRequest(new { error = "Description is required." });
         if (req.Lines.Count < 2) return BadRequest(new { error = "A journal entry requires at least two lines." });
@@ -150,6 +162,8 @@ public class AccountingController(AppDbContext db, IAuditService audit) : Contro
     [HttpGet("trial-balance")]
     public async Task<IActionResult> TrialBalance(Guid schoolId, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (!await SchoolBelongsToTenant(schoolId, ct)) return NotFound();
         var rows = await db.AccountingJournalLines
             .Where(l => l.TenantId == TenantId && l.JournalEntry!.SchoolId == schoolId

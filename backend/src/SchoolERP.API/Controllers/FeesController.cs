@@ -22,6 +22,8 @@ public class FeesController(AppDbContext db, Application.Interfaces.IAuditServic
     [HttpGet("student/{studentId}")]
     public async Task<IActionResult> GetStudentPayments(Guid schoolId, Guid studentId, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         if (!await StudentAccess.CanReadFees(db, User, schoolId, tenantId, studentId, ct))
             return Forbid();
@@ -40,6 +42,8 @@ public class FeesController(AppDbContext db, Application.Interfaces.IAuditServic
     [HttpGet("student/{studentId}/schedule")]
     public async Task<IActionResult> Schedule(Guid schoolId, Guid studentId, [FromQuery] Guid academicYearId, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         if (!await StudentAccess.CanReadFees(db, User, schoolId, tenantId, studentId, ct))
             return Forbid();
@@ -73,6 +77,8 @@ public class FeesController(AppDbContext db, Application.Interfaces.IAuditServic
     [Authorize(Roles = RoleNames.FeesStaff)]
     public async Task<IActionResult> Categories(Guid schoolId, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         var items = await db.FeeCategories
             .Where(c => c.SchoolId == schoolId && c.TenantId == tenantId && !c.IsDeleted)
@@ -86,6 +92,8 @@ public class FeesController(AppDbContext db, Application.Interfaces.IAuditServic
     [Authorize(Roles = RoleNames.FeesStaff)]
     public async Task<IActionResult> SaveCategory(Guid schoolId, [FromBody] FeeCategoryRequest req, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (string.IsNullOrWhiteSpace(req.Name)) return BadRequest(new { error = "Fee category name is required." });
         var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         var name = req.Name.Trim();
@@ -101,6 +109,8 @@ public class FeesController(AppDbContext db, Application.Interfaces.IAuditServic
     [Authorize(Roles = RoleNames.FeesStaff)]
     public async Task<IActionResult> Structures(Guid schoolId, [FromQuery] Guid academicYearId, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         var yearOk = await db.AcademicYears.AnyAsync(y => y.Id == academicYearId && y.SchoolId == schoolId && y.TenantId == tenantId, ct);
         if (!yearOk) return NotFound();
@@ -119,6 +129,8 @@ public class FeesController(AppDbContext db, Application.Interfaces.IAuditServic
     [Authorize(Roles = RoleNames.FeesStaff)]
     public async Task<IActionResult> SaveStructure(Guid schoolId, [FromBody] UpsertFeeStructureRequest req, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (req.Amount <= 0) return BadRequest(new { error = "Fee amount must be greater than zero." });
         var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         var yearOk = await db.AcademicYears.AnyAsync(y => y.Id == req.AcademicYearId && y.SchoolId == schoolId && y.TenantId == tenantId, ct);
@@ -148,6 +160,8 @@ public class FeesController(AppDbContext db, Application.Interfaces.IAuditServic
     [Authorize(Roles = RoleNames.FeesStaff)]
     public async Task<IActionResult> RecordPayment(Guid schoolId, [FromBody] RecordPaymentRequest req, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (req.Amount <= 0) return BadRequest(new { error = "Amount must be greater than zero." });
         var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         var actor = User.FindFirstValue(ClaimTypes.Email) ?? "unknown";
@@ -178,6 +192,8 @@ public class FeesController(AppDbContext db, Application.Interfaces.IAuditServic
     [Authorize(Roles = RoleNames.FeesStaff)]
     public async Task<IActionResult> CreateOnlineOrder(Guid schoolId, [FromBody] OnlineOrderRequest req, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (req.Amount <= 0) return BadRequest(new { error = "Amount must be greater than zero." });
         var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         var actor = User.FindFirstValue(ClaimTypes.Email) ?? "unknown";

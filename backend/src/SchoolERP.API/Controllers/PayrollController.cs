@@ -21,6 +21,8 @@ public class PayrollController(AppDbContext db, IAuditService audit) : Controlle
     [HttpGet("runs")]
     public async Task<IActionResult> Runs(Guid schoolId, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         var list = await db.PayrollRuns
             .Where(r => r.SchoolId == schoolId && r.TenantId == tenantId)
@@ -37,6 +39,8 @@ public class PayrollController(AppDbContext db, IAuditService audit) : Controlle
     [HttpPost("runs")]
     public async Task<IActionResult> Create(Guid schoolId, [FromBody] CreatePayrollRunRequest req, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (req.Month is < 1 or > 12) return BadRequest(new { error = "Month must be 1-12." });
         var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         var actor = User.FindFirstValue(ClaimTypes.Email) ?? "unknown";
@@ -87,6 +91,8 @@ public class PayrollController(AppDbContext db, IAuditService audit) : Controlle
     [HttpPost("runs/{runId}/finalize")]
     public async Task<IActionResult> Finalize(Guid schoolId, Guid runId, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         var actor = User.FindFirstValue(ClaimTypes.Email) ?? "unknown";
         var run = await db.PayrollRuns
@@ -117,6 +123,8 @@ public class PayrollController(AppDbContext db, IAuditService audit) : Controlle
     [HttpGet("runs/{runId}/payslips")]
     public async Task<IActionResult> Payslips(Guid schoolId, Guid runId, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         var runInSchool = await db.PayrollRuns.AnyAsync(r =>
             r.Id == runId && r.SchoolId == schoolId && r.TenantId == tenantId, ct);

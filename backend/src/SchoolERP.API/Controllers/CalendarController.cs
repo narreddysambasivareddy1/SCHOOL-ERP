@@ -18,6 +18,8 @@ public class CalendarController(AppDbContext db) : ControllerBase
     [HttpGet]
     public async Task<IActionResult> List(Guid schoolId, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         var schoolOk = await db.Schools.AnyAsync(s => s.Id == schoolId && s.TenantId == tenantId && !s.IsDeleted, ct);
         if (!schoolOk) return NotFound();
@@ -34,6 +36,8 @@ public class CalendarController(AppDbContext db) : ControllerBase
     [Authorize(Roles = RoleNames.Leadership + ",Teacher")]
     public async Task<IActionResult> Create(Guid schoolId, [FromBody] SaveCalendarEventRequest req, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (string.IsNullOrWhiteSpace(req.Title)) return BadRequest(new { error = "A title is required." });
         var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         var schoolOk = await db.Schools.AnyAsync(s => s.Id == schoolId && s.TenantId == tenantId && !s.IsDeleted, ct);
