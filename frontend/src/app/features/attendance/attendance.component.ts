@@ -34,18 +34,28 @@ interface AttendanceRow { studentId: string; studentName: string; code: string; 
           </label>
         </div>
       }
-      @if (apiError()) { <div class="alert-error">{{ apiError() }}</div> }
-      @if (own()) {
+      @if (ownLoading()) {
+        <div class="skeleton" aria-busy="true" aria-label="Loading attendance">
+          @for (row of [1, 2, 3]; track row) { <span></span> }
+        </div>
+      } @else if (apiError()) {
+        <div class="alert-error" role="alert">{{ apiError() }} <button type="button" (click)="retry()">Try again</button></div>
+      } @else if (own()?.records?.length) {
         <div class="session-card">
           <div class="session-meta">{{ own().present }} present of {{ own().total }} marked days · {{ own().percentage }}%</div>
           <table class="att-table">
             <thead><tr><th>Date</th><th>Status</th></tr></thead>
             <tbody>
               @for (r of own().records; track r.date) {
-                <tr><td>{{ r.date | date:'mediumDate' }}</td><td>{{ r.code }}</td></tr>
+                <tr><td>{{ r.date | date:'mediumDate' }}</td><td><span class="badge" [class]="badgeClass(r.code)"><i [class]="codeIcon(r.code)" aria-hidden="true"></i> {{ r.code }}</span></td></tr>
               }
             </tbody>
           </table>
+        </div>
+      } @else {
+        <div class="empty-state">
+          <i class="pi pi-calendar empty-icon" aria-hidden="true"></i>
+          <p>No attendance is recorded for the last 30 days.</p>
         </div>
       }
     } @else {
@@ -79,11 +89,17 @@ interface AttendanceRow { studentId: string; studentName: string; code: string; 
     </div>
 
     @if (apiError()) {
-      <div class="alert-error">{{ apiError() }}</div>
+      <div class="alert-error" role="alert">{{ apiError() }} <button type="button" (click)="retry()">Try again</button></div>
+    }
+
+    @if (loadingSession()) {
+      <div class="skeleton" aria-busy="true" aria-label="Loading register">
+        @for (row of [1, 2, 3, 4]; track row) { <span></span> }
+      </div>
     }
 
     <!-- Session already marked -->
-    @if (session() && !markingMode()) {
+    @if (session() && !markingMode() && !loadingSession()) {
       <div class="session-card">
         <div class="session-header">
           <div>
@@ -98,17 +114,20 @@ interface AttendanceRow { studentId: string; studentName: string; code: string; 
             @for (r of session()!.records; track r.studentId) {
               <tr>
                 <td>{{ r.studentName }}</td>
-                <td><span class="badge" [class]="badgeClass(r.code)">{{ r.code }}</span></td>
+                <td><span class="badge" [class]="badgeClass(r.code)"><i [class]="codeIcon(r.code)" aria-hidden="true"></i> {{ r.code }}</span></td>
                 <td class="muted">
                   {{ r.remarks || '—' }}
                   @if (canMark) {
-                    <form (ngSubmit)="requestCorrection(r)">
-                      <select [(ngModel)]="correctionCode[r.studentId]" [name]="'code' + r.studentId">
-                        <option>Present</option><option>Absent</option><option>Late</option><option>Excused</option>
-                      </select>
-                      <input [(ngModel)]="correctionReason[r.studentId]" [name]="'reason' + r.studentId" placeholder="Reason" />
-                      <button type="submit">Request correction</button>
-                    </form>
+                    <details class="correct">
+                      <summary>Request correction</summary>
+                      <form (ngSubmit)="requestCorrection(r)">
+                        <select [(ngModel)]="correctionCode[r.studentId]" [name]="'code' + r.studentId">
+                          <option>Present</option><option>Absent</option><option>Late</option><option>Excused</option>
+                        </select>
+                        <input [(ngModel)]="correctionReason[r.studentId]" [name]="'reason' + r.studentId" placeholder="Reason" />
+                        <button type="submit">Request correction</button>
+                      </form>
+                    </details>
                   }
                 </td>
               </tr>
@@ -119,7 +138,7 @@ interface AttendanceRow { studentId: string; studentName: string; code: string; 
     }
 
     <!-- Not yet marked — load students to mark -->
-    @if (notMarked() && !markingMode()) {
+    @if (notMarked() && !markingMode() && !loadingSession()) {
       <div class="empty-state">
         <div class="empty-icon">📋</div>
         <p>Attendance not yet marked for this session.</p>
@@ -146,7 +165,9 @@ interface AttendanceRow { studentId: string; studentName: string; code: string; 
         </div>
 
         @if (loadingStudents()) {
-          <div class="loading-row">Loading students…</div>
+          <div class="skeleton" aria-busy="true" aria-label="Loading students">
+            @for (row of [1, 2, 3]; track row) { <span></span> }
+          </div>
         } @else {
           <table class="att-table">
             <thead><tr><th>Student</th><th>Status</th><th>Remarks</th></tr></thead>
@@ -179,10 +200,10 @@ interface AttendanceRow { studentId: string; studentName: string; code: string; 
       </div>
     }
 
-    @if (!session() && !notMarked() && !markingMode() && !loadingSession()) {
+    @if (!session() && !notMarked() && !markingMode() && !loadingSession() && !apiError()) {
       <div class="empty-state">
-        <div class="empty-icon">🏫</div>
-        <p>Select a class, section and date to view or mark attendance.</p>
+        <i class="pi pi-check-square empty-icon" aria-hidden="true"></i>
+        <p>Select a class, section and date, then choose View.</p>
       </div>
     }
     @if (canApprove && corrections().length) {
@@ -203,46 +224,51 @@ interface AttendanceRow { studentId: string; studentName: string; code: string; 
     h1 { margin: 4px 0; font-size: 22px; font-weight: 800; color: var(--navy); }
     .filter-bar { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 20px; margin-bottom: 20px; box-shadow: var(--shadow); }
     .filter-group { display: flex; flex-direction: column; gap: 5px; }
-    .filter-group label { font-size: 11px; font-weight: 700; color: #506078; text-transform: uppercase; letter-spacing: 0.4px; }
+    .filter-group label { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
     select, input[type=date] { height: 36px; border: 1px solid var(--line); border-radius: 8px; padding: 0 10px; font-size: 13px; color: var(--ink); background: var(--surface); outline: none; min-width: 140px; }
-    select:focus, input[type=date]:focus { border-color: #2463eb; }
-    select:disabled { background: #f4f7fb; color: var(--muted); }
-    .btn-primary { height: 36px; padding: 0 18px; background: #2463eb; color: white; border: none; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+    select:focus, input[type=date]:focus { border-color: var(--primary); box-shadow: var(--focus); }
+    select:disabled { background: var(--canvas); color: var(--muted); }
+    .btn-primary { height: 36px; padding: 0 18px; background: var(--primary); color: white; border: none; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
     .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
     .btn-ghost { height: 34px; padding: 0 14px; background: var(--surface); color: var(--navy); border: 1px solid var(--line); border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; }
-    .btn-ghost:hover { background: #f4f7fb; }
-    .alert-error { background: #fff0f0; border: 1px solid #f5c6c6; border-radius: 8px; padding: 10px 14px; font-size: 12px; color: #c0392b; margin-bottom: 16px; }
+    .btn-ghost:hover { background: var(--primary-soft); }
+    .alert-error { display: flex; gap: 12px; align-items: center; background: var(--danger-soft); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; font-size: 13px; color: var(--danger); margin-bottom: 16px; }
+    .alert-error button { margin-left: auto; border: 1px solid var(--danger); background: transparent; color: var(--danger); border-radius: 8px; padding: 6px 10px; cursor: pointer; }
     .session-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
     .session-header { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--line); flex-wrap: wrap; gap: 10px; }
     .session-title { font-size: 14px; font-weight: 700; color: var(--navy); }
     .session-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
     .header-actions { display: flex; gap: 8px; }
     .att-table { width: 100%; border-collapse: collapse; }
-    .att-table thead th { background: #f8fafc; color: #8290a4; font-size: 11px; letter-spacing: 0.6px; text-transform: uppercase; padding: 10px 20px; text-align: left; border-bottom: 1px solid var(--line); }
-    .att-table tbody tr:hover { background: #fafbfd; }
+    .att-table thead th { background: var(--primary-soft); color: var(--muted); font-size: 11px; letter-spacing: 0.6px; text-transform: uppercase; padding: 10px 20px; text-align: left; border-bottom: 1px solid var(--line); }
+    .att-table tbody tr:hover { background: color-mix(in srgb, var(--primary-soft) 70%, var(--surface)); }
     .att-table td { padding: 10px 20px; font-size: 13px; border-bottom: 1px solid var(--line); vertical-align: middle; }
     .att-table tbody tr:last-child td { border-bottom: none; }
-    .badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 20px; }
-    .badge-success { background: #e5f8f1; color: #087d68; }
-    .badge-present { background: #e5f8f1; color: #087d68; }
-    .badge-absent { background: #fdecea; color: #c0392b; }
-    .badge-late { background: #fff4db; color: #9a6900; }
-    .badge-excused { background: #eaf3ff; color: #1c5cb7; }
+    .badge { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 20px; }
+    .badge-success, .badge-present { background: var(--success-soft); color: var(--success); }
+    .badge-absent { background: var(--danger-soft); color: var(--danger); }
+    .badge-late { background: var(--warn-soft); color: var(--warn); }
+    .badge-excused { background: var(--info-soft); color: var(--info); }
     .muted { color: var(--muted); font-size: 12px; }
     .muted-sm { font-size: 12px; color: var(--muted); }
     .status-pills { display: flex; gap: 4px; flex-wrap: wrap; }
     .pill { padding: 4px 10px; border-radius: 20px; border: 1px solid var(--line); background: var(--surface); font-size: 11px; font-weight: 600; cursor: pointer; color: var(--muted); }
-    .pill.active.pill-present { background: #e5f8f1; color: #087d68; border-color: #087d68; }
-    .pill.active.pill-absent { background: #fdecea; color: #c0392b; border-color: #c0392b; }
-    .pill.active.pill-late { background: #fff4db; color: #9a6900; border-color: #f5c97a; }
-    .pill.active.pill-excused { background: #eaf3ff; color: #1c5cb7; border-color: #1c5cb7; }
+    .pill.active.pill-present { background: var(--success-soft); color: var(--success); border-color: var(--success); }
+    .pill.active.pill-absent { background: var(--danger-soft); color: var(--danger); border-color: var(--danger); }
+    .pill.active.pill-late { background: var(--warn-soft); color: var(--warn); border-color: var(--warn); }
+    .pill.active.pill-excused { background: var(--info-soft); color: var(--info); border-color: var(--info); }
     .remarks-input { border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; font-size: 12px; width: 100%; max-width: 200px; outline: none; }
-    .remarks-input:focus { border-color: #2463eb; }
+    .remarks-input:focus { border-color: var(--primary); }
+    .correct { margin-top: 6px; }
+    .correct summary { cursor: pointer; color: var(--primary); }
+    .skeleton { display: grid; gap: 8px; margin: 8px 0 16px; }
+    .skeleton span { display: block; height: 32px; border-radius: 8px; background: linear-gradient(90deg, var(--primary-soft), var(--surface), var(--primary-soft)); background-size: 200% 100%; animation: shine 1.2s ease infinite; }
+    @keyframes shine { from { background-position: 100% 0; } to { background-position: -100% 0; } }
     .mark-footer { display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; border-top: 1px solid var(--line); flex-wrap: wrap; gap: 10px; }
     .footer-actions { display: flex; gap: 8px; }
     .loading-row { padding: 32px; text-align: center; color: var(--muted); font-size: 13px; }
-    .empty-state { text-align: center; padding: 60px 20px; color: var(--muted); }
-    .empty-icon { font-size: 40px; margin-bottom: 12px; }
+    .empty-state { display: grid; justify-items: center; text-align: center; padding: 48px 20px; color: var(--muted); }
+    .empty-icon { font-size: 28px; color: var(--primary); margin-bottom: 8px; }
     .empty-state p { font-size: 13px; margin: 0 0 16px; }
   `]
 })
@@ -254,6 +280,7 @@ export class AttendanceComponent implements OnInit {
   markingMode = signal(false);
   markRows = signal<AttendanceRow[]>([]);
   loadingSession = signal(false);
+  ownLoading = signal(false);
   loadingStudents = signal(false);
   saving = signal(false);
   apiError = signal<string | null>(null);
@@ -337,14 +364,26 @@ export class AttendanceComponent implements OnInit {
 
   loadOwn(studentId: string) {
     this.selectedChild = studentId;
+    this.ownLoading.set(true);
+    this.apiError.set(null);
     const to = new Date();
     const from = new Date();
     from.setDate(to.getDate() - 30);
     const iso = (d: Date) => d.toISOString().slice(0, 10);
     this.api.getStudentAttendance(this.ctx.schoolId, studentId, iso(from), iso(to)).subscribe({
-      next: res => this.own.set(res),
-      error: () => this.apiError.set('Could not load attendance.')
+      next: res => { this.own.set(res); this.ownLoading.set(false); },
+      error: () => { this.ownLoading.set(false); this.apiError.set('Could not load attendance.'); }
     });
+  }
+
+  retry() {
+    if (this.personal() && this.selectedChild) this.loadOwn(this.selectedChild);
+    else this.loadAttendance();
+  }
+
+  codeIcon(code: string) {
+    const map: Record<string, string> = { Present: 'pi pi-check', Absent: 'pi pi-times', Late: 'pi pi-clock', Excused: 'pi pi-info-circle' };
+    return map[code] ?? 'pi pi-circle';
   }
 
   onClassChange(classId: string) {

@@ -94,29 +94,39 @@ interface StudentOption { id: string; firstName: string; lastName: string; stude
       }
     }
 
-    @if (notice()) { <p class="ok">{{ notice() }}</p> }
-    @if (error()) { <p class="alert">{{ error() }}</p> }
+    @if (notice()) { <p class="ok" role="status">{{ notice() }}</p> }
+    @if (error()) {
+      <p class="alert" role="alert">{{ error() }}
+        @if (studentId) { <button type="button" (click)="loadPayments()">Try again</button> }
+      </p>
+    }
 
-    @if (payments().length) {
+    @if (loading()) {
+      <div class="skeleton" aria-busy="true" aria-label="Loading receipts">
+        @for (row of [1, 2, 3]; track row) { <span></span> }
+      </div>
+    } @else if (payments().length) {
       <p class="total">Recorded {{ recorded() | money }} · {{ payments().length }} receipt(s)</p>
       <p-table [value]="payments()" styleClass="p-datatable-sm mt-3">
         <ng-template pTemplate="header">
-          <tr><th>Receipt</th><th>Amount</th><th>Method</th><th>Status</th><th>Date</th></tr>
+          <tr><th>Receipt</th><th class="num">Amount</th><th>Method</th><th>Status</th><th>Date</th></tr>
         </ng-template>
         <ng-template pTemplate="body" let-p>
           <tr>
             <td><strong>{{ p.receiptNumber || 'Pending' }}</strong></td>
-            <td>{{ p.amount | money }}</td>
+            <td class="num">{{ p.amount | money }}</td>
             <td>{{ p.method }}</td>
             <td><p-tag [value]="p.status" [severity]="p.status === 'Successful' ? 'success' : 'warn'" /></td>
             <td>{{ p.paidAt | date:'dd MMM yyyy' }}</td>
           </tr>
         </ng-template>
       </p-table>
-    } @else if (studentId && !loading()) {
-      <p-card styleClass="mt-3">
-        <p class="text-muted">No payments recorded for this student yet.</p>
-      </p-card>
+    } @else if (studentId) {
+      <div class="empty">
+        <i class="pi pi-wallet" aria-hidden="true"></i>
+        <strong>No receipts for this student</strong>
+        <p>Payments recorded for this academic year will show here. A successful status means the receipt was stored, not that a card was charged.</p>
+      </div>
     }
   `,
   styles: [`
@@ -125,8 +135,15 @@ interface StudentOption { id: string; firstName: string; lastName: string; stude
     .total { font-weight: 700; color: var(--navy); }
     .schedule { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 12px; }
     .line { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--line); }
-    .ok { background: #e5f8f1; color: #087d68; padding: 10px; border-radius: 8px; }
-    .alert { background: var(--warn-soft); color: var(--warn); padding: 10px; border-radius: 8px; }
+    .ok { background: var(--success-soft); color: var(--success); padding: 10px 12px; border-radius: 8px; }
+    .alert { display: flex; gap: 12px; align-items: center; background: var(--warn-soft); color: var(--warn); padding: 10px 12px; border-radius: 8px; }
+    .alert button { margin-left: auto; border: 1px solid var(--warn); background: transparent; color: var(--warn); border-radius: 8px; padding: 6px 10px; cursor: pointer; }
+    .skeleton { display: grid; gap: 8px; margin-top: 12px; }
+    .skeleton span { display: block; height: 36px; border-radius: 8px; background: linear-gradient(90deg, var(--primary-soft), var(--surface), var(--primary-soft)); background-size: 200% 100%; animation: shine 1.2s ease infinite; }
+    .empty { display: grid; justify-items: start; gap: 6px; margin-top: 12px; padding: 20px; border-radius: 12px; background: var(--surface); box-shadow: var(--shadow-sm); }
+    .empty i { color: var(--primary); }
+    .empty p { margin: 0; max-width: 62ch; color: var(--muted); }
+    @keyframes shine { from { background-position: 100% 0; } to { background-position: -100% 0; } }
   `]
 })
 export class FeesComponent implements OnInit {
