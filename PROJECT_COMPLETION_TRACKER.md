@@ -9,7 +9,7 @@ COMPLETE means the workflow is implemented, integrated, and verified in this ses
 | Students | Partial | Partial | Complete | Partial | Partial | Not verified | Passed (suite) | List now requires JWT tenant and session school; teachers still receive the full school list |
 | Staff | Partial | Partial | Complete | Partial | Partial | Not verified | Passed (suite) | Same tenant and session-school check as students |
 | Organization / campuses | Partial | Partial | Complete | Partial | Partial | Not verified | Passed (suite) | Not re-tested in this session |
-| Admissions, fees, payroll, exams, attendance, CMS, transport | Partial | Partial | Complete | Partial | Partial | Not verified | Not run per module | Existing API screens; payments, payroll finalize, and messages are recorded locally (sandbox providers) |
+| Admissions, fees, payroll, exams, attendance, CMS, transport | Partial | Partial | Complete | Partial | Partial | Not verified | Not run per module | UI states added on staff, transport, exams, homework, and leave. Online confirm refuses a successful charge until a live merchant webhook secret exists. Library and inventory are not in the routes. |
 
 ## Verification this session
 

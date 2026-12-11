@@ -27,17 +27,40 @@ import { AuthService } from '../../core/auth/auth.service';
       </form>
     }
 
-    @if (error()) { <div class="alert">{{ error() }}</div> }
-    @if (notice()) { <div class="ok">{{ notice() }}</div> }
-    @if (loading()) { <p class="text-muted">Loading…</p> }
-    @else if (!exams().length) { <div class="empty">No examinations for this academic year.</div> }
-    @else {
+    @if (error()) {
+      <div class="alert" role="alert">
+        <span>{{ error() }}</span>
+        <button type="button" (click)="ngOnInit()">Try again</button>
+      </div>
+    }
+    @if (notice()) { <div class="ok" role="status">{{ notice() }}</div> }
+    @if (loading()) {
+      <div class="skeleton" aria-busy="true" aria-label="Loading examinations">
+        <span></span><span></span><span></span>
+      </div>
+    } @else if (!exams().length && !error()) {
+      <div class="empty">
+        <i class="pi pi-file" aria-hidden="true"></i>
+        <strong>No examinations yet</strong>
+        @if (canCreate) {
+          <p>Create an examination for this academic year using the form above.</p>
+        } @else {
+          <p>Published results appear here.</p>
+        }
+      </div>
+    } @else if (exams().length) {
       <div class="list">
         @for (e of visibleExams(); track e.id) {
           <div class="item">
             <div>
               <strong>{{ e.name }}</strong>
-              <small>{{ e.term || '—' }} · {{ e.isPublished ? 'Published' : 'Draft' }}</small>
+              <small>
+                <span>{{ e.term || '—' }}</span>
+                <span class="state" [class.live]="e.isPublished">
+                  <i [class]="e.isPublished ? 'pi pi-check-circle' : 'pi pi-pencil'" aria-hidden="true"></i>
+                  {{ e.isPublished ? 'Published' : 'Draft' }}
+                </span>
+              </small>
             </div>
             <div class="actions">
               @if (canEnter && !e.isPublished) {
@@ -114,17 +137,27 @@ import { AuthService } from '../../core/auth/auth.service';
     }
   `,
   styles: [`
-    .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+    .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 16px; box-shadow: var(--shadow-sm); }
     .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; align-items: center; }
     input, select { height: 36px; border: 1px solid var(--line); border-radius: 8px; padding: 0 10px; min-width: 140px; background: var(--surface); color: var(--ink); }
-    .chk { font-size: 13px; display: flex; gap: 6px; align-items: center; }
+    input:focus, select:focus { outline: 2px solid var(--primary); outline-offset: 1px; }
+    .chk { font-size: 13px; display: flex; gap: 6px; align-items: center; color: var(--ink); }
     .list { display: flex; flex-direction: column; gap: 8px; }
-    .item { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .item { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 8px; box-shadow: var(--shadow-sm); }
     .actions { display: flex; gap: 8px; flex-wrap: wrap; }
-    .item small { display: block; color: var(--muted); font-size: 11px; margin-top: 4px; }
-    .empty { padding: 24px; text-align: center; color: var(--muted); background: var(--surface); border: 1px dashed var(--line); border-radius: 12px; }
-    .alert { background: var(--warn-soft); color: var(--warn); padding: 10px 12px; border-radius: 8px; }
-    .ok { background: #e5f8f1; color: #087d68; padding: 10px 12px; border-radius: 8px; margin-bottom: 12px; }
+    .item small { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; margin-top: 4px; }
+    .state { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; background: var(--warn-soft); color: var(--warn); font-weight: 650; }
+    .state.live { background: var(--success-soft); color: var(--success); }
+    .empty { display: grid; justify-items: start; gap: 6px; padding: 20px; color: var(--muted); background: var(--surface); border: 1px dashed var(--line); border-radius: 12px; box-shadow: var(--shadow-sm); }
+    .empty i { color: var(--primary); font-size: 22px; }
+    .empty strong { color: var(--ink); }
+    .empty p { margin: 0; }
+    .alert { display: flex; gap: 12px; align-items: center; justify-content: space-between; background: var(--danger-soft); color: var(--danger); padding: 10px 12px; border-radius: 8px; margin-bottom: 12px; }
+    .alert button { border: 1px solid var(--danger); background: var(--surface); color: var(--danger); border-radius: 8px; padding: 6px 10px; cursor: pointer; font-weight: 650; }
+    .ok { background: var(--success-soft); color: var(--success); padding: 10px 12px; border-radius: 8px; margin-bottom: 12px; }
+    .skeleton { display: grid; gap: 8px; margin-bottom: 16px; }
+    .skeleton span { display: block; height: 48px; border-radius: 10px; background: linear-gradient(90deg, var(--line), var(--surface), var(--line)); background-size: 200% 100%; animation: shine 1.2s ease infinite; }
+    @keyframes shine { from { background-position: 100% 0; } to { background-position: -100% 0; } }
   `]
 })
 export class ExaminationsComponent implements OnInit {
@@ -165,7 +198,9 @@ export class ExaminationsComponent implements OnInit {
   }
 
   ngOnInit() {
+    this.error.set(null);
     if (!this.ctx.schoolId || !this.ctx.academicYearId) { this.loading.set(false); return; }
+    this.loading.set(true);
     this.api.getExaminations(this.ctx.schoolId, this.ctx.academicYearId).subscribe({
       next: d => { this.exams.set(d); this.loading.set(false); },
       error: () => { this.error.set('Could not load examinations.'); this.loading.set(false); }

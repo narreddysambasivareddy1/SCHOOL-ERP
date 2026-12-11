@@ -68,4 +68,12 @@ SchoolScope.DenyIfOutsideScope now runs first on the school-scoped actions in fe
 
 Unit tests after this change: 73 passed, 0 failed. The 17 integration tests did not run their assertions because PostgreSQL timed out while the test host opened a connection.
 
-The rest of the master prompt (every module workflow, a premium redesign of every screen, live payment and SMS providers, and browser verification) is still open.
+### 2026-12-11 continuation
+
+UI craft states (theme tokens, status icon plus word, skeleton, empty next step, Try again) were applied to staff, transport, examinations, homework, and leave. No API payloads were changed.
+
+`POST api/schools/{schoolId}/fees/online-order/{paymentId}/confirm` refuses to mark a payment Successful. Without a live school payments integration (`IsEnabled`, `IsSandbox=false`, and `ConfigJson.webhookSecret`) it returns 503 and leaves the order Initiated. No `.env` file was changed. Live card charges and live SMS or email are still not operational.
+
+These modules are not VERIFIED. Signed-in browser checks were not run. Library and inventory screens are not in the application routes.
+
+The rest of the master prompt remains open.

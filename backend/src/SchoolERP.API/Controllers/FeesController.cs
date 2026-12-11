@@ -222,6 +222,53 @@ public class FeesController(AppDbContext db, Application.Interfaces.IAuditServic
         });
     }
 
+    [HttpPost("online-order/{paymentId:guid}/confirm")]
+    [Authorize(Roles = RoleNames.FeesStaff)]
+    public async Task<IActionResult> ConfirmOnlineOrder(Guid schoolId, Guid paymentId, CancellationToken ct)
+    {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
+        var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
+        var payment = await db.Payments.FirstOrDefaultAsync(
+            p => p.Id == paymentId && p.SchoolId == schoolId && p.TenantId == tenantId, ct);
+        if (payment is null) return NotFound();
+        if (payment.Status == PaymentStatus.Successful)
+            return Ok(new { payment.Id, status = payment.Status.ToString(), alreadyRecorded = true });
+
+        var payCfg = await db.IntegrationSettings.AsNoTracking()
+            .FirstOrDefaultAsync(s => s.SchoolId == schoolId && s.TenantId == tenantId && s.ProviderKey == "payments", ct);
+        if (payCfg is not { IsEnabled: true, IsSandbox: false } || !HasWebhookSecret(payCfg.ConfigJson))
+        {
+            return StatusCode(503, new
+            {
+                error = "Live payment verification is not configured. This order stays Initiated. No charge was recorded.",
+                status = payment.Status.ToString(),
+                required = new[] { "IntegrationSettings.ProviderKey=payments", "IsEnabled=true", "IsSandbox=false", "ConfigJson.webhookSecret" }
+            });
+        }
+
+        return StatusCode(501, new
+        {
+            error = "A merchant account is marked live, but no gateway adapter is connected. The payment stays Initiated.",
+            status = payment.Status.ToString()
+        });
+    }
+
+    private static bool HasWebhookSecret(string? json)
+    {
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(string.IsNullOrWhiteSpace(json) ? "{}" : json);
+            return doc.RootElement.TryGetProperty("webhookSecret", out var secret)
+                && secret.ValueKind == System.Text.Json.JsonValueKind.String
+                && !string.IsNullOrWhiteSpace(secret.GetString());
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return false;
+        }
+    }
+
     private async Task<bool> StudentEnrolledInYear(Guid schoolId, Guid tenantId, Guid studentId, Guid academicYearId, CancellationToken ct)
     {
         var yearOk = await db.AcademicYears.AnyAsync(y => y.Id == academicYearId && y.SchoolId == schoolId && y.TenantId == tenantId, ct);
