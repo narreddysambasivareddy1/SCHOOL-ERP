@@ -15,7 +15,7 @@
   padding: 64px;
   background:
     radial-gradient(600px 280px at 20% 10%, rgba(217, 154, 53, .28), transparent 55%),
-    linear-gradient(165deg, #222746 0%, #3a348f 100%);
+    linear-gradient(115deg, #0c4a6e 0%, #0284c7 48%, #059669 100%);
   color: #fff;
   display: flex;
   flex-direction: column;
@@ -99,7 +99,7 @@
 .platform-surface h2 { margin: 0 0 12px; font-size: 18px; }
 .platform-bars { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; align-items: end; min-height: 180px; }
 .platform-bars div { display: grid; align-items: end; justify-items: center; gap: 6px; height: 180px; }
-.platform-bars i { width: 100%; border-radius: 8px 8px 4px 4px; background: linear-gradient(180deg, #7a72ef, #6258df); display: block; }
+.platform-bars i { width: 100%; border-radius: 8px 8px 4px 4px; background: linear-gradient(180deg, #38bdf8, #059669); display: block; }
 .platform-bars small { color: var(--muted); font-size: 11px; }
 .platform-table { width: 100%; border-collapse: collapse; }
 .platform-table th { text-align: left; font-size: 12px; color: var(--muted); letter-spacing: .04em; padding: 10px 8px; border-bottom: 1px solid var(--line); }
@@ -115,7 +115,7 @@
 .platform-empty, .platform-error, .platform-loading { padding: 28px; text-align: center; color: var(--muted); }
 .platform-error { color: var(--danger); }
 .platform-link { color: var(--primary); font-weight: 700; text-decoration: none; }
-.platform-note { background: var(--primary-soft); color: #3c348f; border-radius: 12px; padding: 12px 14px; margin: 12px 0; word-break: break-all; }
+.platform-note { background: var(--primary-soft); color: #0c4a6e; border-radius: 12px; padding: 12px 14px; margin: 12px 0; word-break: break-all; }
 .platform-toast-stack { position: fixed; right: 18px; bottom: 18px; display: grid; gap: 8px; z-index: 30; }
 .platform-toast { background: var(--navy); color: #fff; padding: 12px 14px; border-radius: 12px; min-width: 240px; box-shadow: var(--shadow); }
 .platform-toast.err { background: var(--danger); }

@@ -203,23 +203,23 @@ import { ApiService } from '../../core/services/api.service';
     .nav { position: sticky; top: 0; z-index: 100; background: rgba(255,255,255,0.96); backdrop-filter: blur(12px); border-bottom: 1px solid #e4eaf2; }
     .nav-inner { max-width: 1200px; margin: 0 auto; padding: 0 24px; height: 64px; display: flex; align-items: center; gap: 32px; }
     .nav-brand { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 800; color: #17365D; text-decoration: none; }
-    .nav-logo { width: 34px; height: 34px; border-radius: 9px; background: linear-gradient(145deg,#1c5cb7,#0b9c9a); display: grid; place-items: center; color: white; font-size: 16px; flex-shrink: 0; }
+    .nav-logo { width: 34px; height: 34px; border-radius: 9px; background: linear-gradient(145deg,#0284c7,#059669); display: grid; place-items: center; color: white; font-size: 16px; flex-shrink: 0; }
     .nav-logo.small { width: 26px; height: 26px; font-size: 12px; border-radius: 7px; }
     .nav-links { display: flex; gap: 28px; margin-left: auto; }
     .nav-links a { text-decoration: none; color: #506078; font-size: 13px; font-weight: 500; transition: color 0.15s; }
     .nav-links a:hover { color: #17365D; }
-    .nav-cta { background: #17365D; color: white; padding: 8px 18px; border-radius: 8px; font-size: 13px; font-weight: 600; text-decoration: none; }
-    .nav-cta:hover { background: #1c5cb7; }
+    .nav-cta { background: #0284c7; color: white; padding: 8px 18px; border-radius: 8px; font-size: 13px; font-weight: 600; text-decoration: none; }
+    .nav-cta:hover { background: #0369a1; }
 
-    .hero { background: linear-gradient(135deg, #0b2442 0%, #17365D 55%, #0e4a6e 100%); padding: 80px 24px; min-height: 88vh; display: flex; align-items: center; }
+    .hero { background: linear-gradient(115deg, #0c4a6e 0%, #0284c7 52%, #059669 100%); padding: 80px 24px; min-height: 88vh; display: flex; align-items: center; }
     .hero-inner { max-width: 1200px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: center; width: 100%; }
     .hero-badge { display: inline-block; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: #93c5fd; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; padding: 6px 14px; border-radius: 20px; margin-bottom: 20px; }
     .hero h1 { font-size: 50px; font-weight: 900; color: white; line-height: 1.1; margin: 0 0 20px; letter-spacing: -1px; }
-    .hero-accent { background: linear-gradient(90deg,#38bdf8,#0b9c9a); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+    .hero-accent { background: linear-gradient(90deg,#e0f2fe,#a7f3d0); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
     .hero-sub { color: #93b4d4; font-size: 16px; line-height: 1.7; margin: 0 0 32px; }
     .hero-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 40px; }
-    .btn-primary-lg { background: #2463eb; color: white; padding: 14px 28px; border-radius: 10px; font-size: 15px; font-weight: 700; text-decoration: none; display: inline-block; transition: background 0.15s; }
-    .btn-primary-lg:hover { background: #1d4ed8; }
+    .btn-primary-lg { background: #0284c7; color: white; padding: 14px 28px; border-radius: 10px; font-size: 15px; font-weight: 700; text-decoration: none; display: inline-block; transition: background 0.15s; }
+    .btn-primary-lg:hover { background: #0369a1; }
     .btn-primary-lg.dark { background: #17365D; }
     .btn-primary-lg.dark:hover { background: #1c5cb7; }
     .btn-ghost-lg { background: rgba(255,255,255,0.08); color: white; border: 1px solid rgba(255,255,255,0.2); padding: 14px 28px; border-radius: 10px; font-size: 15px; font-weight: 600; text-decoration: none; display: inline-block; transition: background 0.15s; }
@@ -242,13 +242,13 @@ import { ApiService } from '../../core/services/api.service';
     .preview-main { flex: 1; padding: 10px; min-width: 0; }
     .preview-stats { display: grid; grid-template-columns: repeat(4,1fr); gap: 5px; margin-bottom: 10px; }
     .ps { border-radius: 7px; padding: 7px 5px; text-align: center; }
-    .ps.blue { background: #eaf3ff; } .ps.green { background: #e3f8f3; } .ps.amber { background: #fff4db; } .ps.purple { background: #f0ebff; }
+    .ps.blue { background: #e0f2fe; } .ps.green { background: #d1fae5; } .ps.amber { background: #fff4db; } .ps.purple { background: #e0f2fe; }
     .ps-val { font-size: 11px; font-weight: 800; color: #17365D; }
     .ps-lbl { font-size: 8px; color: #8290a4; }
     .preview-th { display: grid; grid-template-columns: 1fr 1fr 1fr; font-size: 8px; color: #8290a4; text-transform: uppercase; padding: 3px 4px; border-bottom: 1px solid #e4eaf2; margin-bottom: 3px; }
     .preview-row { display: grid; grid-template-columns: 20px 1fr 1fr 1fr; align-items: center; gap: 5px; padding: 4px; font-size: 9px; border-bottom: 1px solid #f4f7fb; }
     .av { width: 20px; height: 20px; border-radius: 5px; background: #eaf3ff; color: #1c5cb7; display: grid; place-items: center; font-size: 7px; font-weight: 800; }
-    .av.teal { background: #e3f8f3; color: #087d68; } .av.purple { background: #f0ebff; color: #6b3fa0; }
+    .av.teal { background: #d1fae5; color: #047857; } .av.purple { background: #e0f2fe; color: #0369a1; }
     .tg { background: #e5f8f1; color: #087d68; font-size: 8px; font-weight: 700; padding: 2px 5px; border-radius: 8px; }
     .tg.amber { background: #fff4db; color: #9a6900; }
 
@@ -334,11 +334,11 @@ export class HomeComponent implements OnInit {
   features = [
     { icon: 'pi pi-users', title: 'Student Management', desc: 'Admissions, enrolments, guardian records and complete student lifecycle management.', bg: '#eaf3ff', color: '#1d4e89' },
     { icon: 'pi pi-check-square', title: 'Attendance', desc: 'Class-level attendance with Present, Absent, Late and Excused codes. Biometric-ready.', bg: '#fff4db', color: '#b45309' },
-    { icon: 'pi pi-wallet', title: 'Fees & Payments', desc: 'Fee structures, instalment plans, online payments, receipts and reconciliation in the school currency.', bg: '#f0ebff', color: '#3730a3' },
+    { icon: 'pi pi-wallet', title: 'Fees & Payments', desc: 'Fee structures, instalment plans, online payments, receipts and reconciliation in the school currency.', bg: '#e0f2fe', color: '#0369a1' },
     { icon: 'pi pi-map', title: 'Transport & GPS', desc: 'Route management, vehicle tracking, trip logs and student transport assignments.', bg: '#e3f8f3', color: '#1f6b4a' },
     { icon: 'pi pi-id-card', title: 'Staff & HRMS', desc: 'Employee records, departments, designations, leave management and payroll runs.', bg: '#fff0f0', color: '#9f1239' },
     { icon: 'pi pi-book', title: 'Academics', desc: 'Teacher-subject-section assignments, homework, examinations and mark entry.', bg: '#f0fff4', color: '#1f6b4a' },
     { icon: 'pi pi-chart-bar', title: 'Analytics', desc: 'Live dashboards for student strength, attendance trends, fee collection and staff reports.', bg: '#fffbeb', color: '#b45309' },
-    { icon: 'pi pi-lock', title: 'Security & Audit', desc: 'JWT auth, role-based access control, full audit trail and multi-tenant isolation.', bg: '#f8f4ff', color: '#3730a3' },
+    { icon: 'pi pi-lock', title: 'Security & Audit', desc: 'JWT auth, role-based access control, full audit trail and multi-tenant isolation.', bg: '#d1fae5', color: '#047857' },
   ];
 }

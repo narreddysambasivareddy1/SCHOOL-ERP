@@ -169,12 +169,12 @@ interface Stat {
     .intro-date{display:flex;align-items:center;gap:7px;color:#8792a7;font-size:12px}
     .intro-actions{display:flex;align-items:flex-end;flex-direction:column;gap:12px}
     .school-context{display:flex;align-items:center;gap:10px;padding:9px 12px;border:1px solid #e7ebf3;border-radius:12px;background:#fff}
-    .school-icon{display:grid;width:34px;height:34px;place-items:center;border-radius:10px;background:#efefff;color:#514bc8}
+    .school-icon{display:grid;width:34px;height:34px;place-items:center;border-radius:10px;background:#e0f2fe;color:#0369a1}
     .school-context strong,.school-context small{display:block}
     .school-context strong{color:#283653;font-size:12px;font-weight:750}
     .school-context small{margin-top:2px;color:#8a95a9;font-size:10px}
-    .primary-action{display:inline-flex;min-height:40px;align-items:center;gap:8px;padding:0 14px;border:1px solid #4b43c4;border-radius:10px;background:#5149c9;color:#fff;font-size:12px;font-weight:750;text-decoration:none;box-shadow:0 4px 12px rgba(79,70,200,.14);transition:background .15s ease,transform .15s ease}
-    .primary-action:hover{background:#4038b4;transform:translateY(-1px)}
+    .primary-action{display:inline-flex;min-height:40px;align-items:center;gap:8px;padding:0 14px;border:1px solid #0369a1;border-radius:10px;background:linear-gradient(135deg,#0284c7,#059669);color:#fff;font-size:12px;font-weight:750;text-decoration:none;box-shadow:0 4px 12px rgba(2,132,199,.22);transition:filter .15s ease,transform .15s ease}
+    .primary-action:hover{filter:brightness(.95);transform:translateY(-1px)}
     .error-banner{display:flex;align-items:center;gap:10px;margin:0 0 20px;padding:12px 14px;border:1px solid #f2d4d7;border-radius:11px;background:#fff5f5;color:#a23d4b;font-size:13px}
     .section-block{margin-bottom:30px}
     .section-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin:0 0 14px}
@@ -183,10 +183,10 @@ interface Stat {
     .live-caption .live-dot{width:6px;height:6px}
     .metric-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
     .metric-card{display:flex;min-width:0;min-height:158px;flex-direction:column;padding:17px 18px 16px;border:1px solid #e6ebf3;border-radius:15px;background:#fff;color:inherit;text-decoration:none;box-shadow:0 2px 8px rgba(25,42,78,.035);transition:border-color .16s ease,box-shadow .16s ease,transform .16s ease}
-    a.metric-card:hover{border-color:#c7c7f0;box-shadow:0 10px 24px rgba(40,48,100,.08);transform:translateY(-2px)}
+    a.metric-card:hover{border-color:#7dd3fc;box-shadow:0 10px 24px rgba(2,132,199,.12);transform:translateY(-2px)}
     .metric-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:13px}
     .metric-icon{display:grid;width:37px;height:37px;place-items:center;border-radius:11px;font-size:15px}
-    .metric-icon.students{background:#eeefff;color:#5751c8}
+    .metric-icon.students{background:#e0f2fe;color:#0369a1}
     .metric-icon.staff{background:#eaf4ff;color:#3478c8}
     .metric-icon.attendance{background:#e8f7f1;color:#16866b}
     .metric-icon.fees{background:#fff4e5;color:#a66d1f}
@@ -201,7 +201,7 @@ interface Stat {
     .card-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
     .card-heading h3{margin:5px 0 0;color:#243451;font-size:16px;font-weight:800;letter-spacing:-.02em}
     .card-heading p,.card-description{margin:6px 0 0;color:#8994a8;font-size:11px;line-height:1.55}
-    .text-link{display:inline-flex;flex:none;align-items:center;gap:7px;padding-top:4px;color:#514bc8;font-size:11px;font-weight:750;text-decoration:none}
+    .text-link{display:inline-flex;flex:none;align-items:center;gap:7px;padding-top:4px;color:#0284c7;font-size:11px;font-weight:750;text-decoration:none}
     .text-link:hover{text-decoration:underline}
     .attendance-status{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:18px 0 10px;padding:13px 15px;border-radius:12px;background:#f6f7fc}
     .attendance-total{display:flex;align-items:baseline;gap:10px;min-width:0}
@@ -214,8 +214,8 @@ interface Stat {
     .chart-columns{display:grid;gap:10px;align-items:end;border-bottom:1px solid #e8edf4;background:repeating-linear-gradient(to top,transparent 0,transparent calc(25% - 1px),#f0f2f7 calc(25% - 1px),#f0f2f7 25%)}
     .chart-day{display:flex;min-width:0;height:100%;flex-direction:column;align-items:center;justify-content:flex-end;gap:5px}
     .bar-track{display:flex;width:100%;height:145px;align-items:flex-end;justify-content:center}
-    .bar-track span{width:min(28px,68%);min-height:3px;border-radius:6px 6px 2px 2px;background:#8d91e8;transition:height .25s ease}
-    .chart-day.latest .bar-track span{background:#514bc8}
+    .bar-track span{width:min(28px,68%);min-height:3px;border-radius:6px 6px 2px 2px;background:#38bdf8;transition:height .25s ease}
+    .chart-day.latest .bar-track span{background:linear-gradient(180deg,#0284c7,#059669)}
     .chart-day strong{color:#53617b;font-size:10px;font-weight:750;font-variant-numeric:tabular-nums}
     .chart-day small{color:#8792a7;font-size:9px}
     .chart-day .chart-date{margin-top:-4px;color:#a4adbc}
@@ -224,20 +224,20 @@ interface Stat {
     .chart-skeleton span:nth-child(2n){height:78%}
     .chart-skeleton span:nth-child(3n){height:60%}
     .empty-state{display:grid;min-height:170px;place-content:center;justify-items:center;text-align:center}
-    .empty-icon{display:grid;width:40px;height:40px;place-items:center;border-radius:12px;background:#f0f1ff;color:#615bd1}
+    .empty-icon{display:grid;width:40px;height:40px;place-items:center;border-radius:12px;background:#e0f2fe;color:#0369a1}
     .empty-state strong{margin-top:9px;color:#34425f;font-size:12px}
     .empty-state p{margin:5px 0 0;color:#8994a8;font-size:10px}
     .card-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:13px;padding-top:12px;border-top:1px solid #edf0f5;color:#929db0;font-size:10px}
     .card-footer span,.card-footer a{display:flex;align-items:center;gap:6px}
-    .card-footer a{color:#514bc8;font-weight:750;text-decoration:none}
+    .card-footer a{color:#0284c7;font-weight:750;text-decoration:none}
     .attention-heading{align-items:center}
-    .attention-count{display:grid;min-width:31px;height:31px;place-items:center;border-radius:10px;background:#efefff;color:#514bc8;font-size:13px;font-weight:800}
+    .attention-count{display:grid;min-width:31px;height:31px;place-items:center;border-radius:10px;background:#d1fae5;color:#047857;font-size:13px;font-weight:800}
     .card-description{margin:7px 0 11px}
     .queue-list{display:grid}
     .queue-item{display:flex;min-width:0;min-height:62px;align-items:center;gap:10px;border-top:1px solid #edf0f5;color:inherit;text-decoration:none}
-    .queue-item:hover .queue-copy strong{color:#514bc8}
+    .queue-item:hover .queue-copy strong{color:#0284c7}
     .queue-icon{display:grid;width:34px;height:34px;flex:none;place-items:center;border-radius:10px;font-size:13px}
-    .queue-icon.enquiries{background:#eef0ff;color:#5b55cf}
+    .queue-icon.enquiries{background:#e0f2fe;color:#0369a1}
     .queue-icon.finance{background:#eaf7f2;color:#16866b}
     .queue-icon.staffing{background:#edf5ff;color:#3979bf}
     .queue-icon.diary{background:#fff5e8;color:#a66d1f}
@@ -250,8 +250,8 @@ interface Stat {
     .role-note{display:flex;align-items:center;gap:7px;margin-top:8px;padding-top:12px;border-top:1px solid #edf0f5;color:#9aa4b5;font-size:9px}
     .quick-links{display:grid;margin-top:10px}
     .quick-links a{display:flex;min-height:48px;align-items:center;gap:10px;border-top:1px solid #edf0f5;color:#44516b;font-size:11px;font-weight:700;text-decoration:none}
-    .quick-links a:hover{color:#514bc8}
-    .quick-icon{display:grid;width:29px;height:29px;place-items:center;border-radius:9px;background:#f0f1ff;color:#5953cb}
+    .quick-links a:hover{color:#0284c7}
+    .quick-icon{display:grid;width:29px;height:29px;place-items:center;border-radius:9px;background:#e0f2fe;color:#0369a1}
     .quick-links a>i:last-child{margin-left:auto;color:#a8b1c0;font-size:10px}
     .availability-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-top:15px}
     .availability-item{display:grid;gap:6px;padding:12px;border:1px solid #edf0f5;border-radius:11px;background:#fafbfe}
