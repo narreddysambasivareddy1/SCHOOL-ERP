@@ -22,6 +22,7 @@ public class Tenant : BaseEntity
 {
     public string Name { get; set; } = string.Empty;
     public string Slug { get; set; } = string.Empty;
+    public string Code { get; set; } = string.Empty;
     public bool IsActive { get; set; } = true;
     public ICollection<School> Schools { get; set; } = [];
 }
@@ -257,6 +258,50 @@ public class PlatformAdmin : BaseEntity
     public string LastName { get; set; } = string.Empty;
     public bool IsActive { get; set; } = true;
     public DateTime? LastLoginAt { get; set; }
+}
+
+/// <summary>Provider-level audit trail. School operational audits stay on <see cref="AuditEvent"/>.</summary>
+public class PlatformAuditLog : BaseEntity
+{
+    public string Actor { get; set; } = string.Empty;
+    public string Action { get; set; } = string.Empty;
+    public string EntityType { get; set; } = string.Empty;
+    public string? EntityId { get; set; }
+    public string? Details { get; set; }
+    public string? IpAddress { get; set; }
+    public DateTime OccurredAt { get; set; } = DateTime.UtcNow;
+}
+
+public class PlatformSetting : BaseEntity
+{
+    public string Key { get; set; } = string.Empty;
+    public string Value { get; set; } = string.Empty;
+}
+
+/// <summary>Catalog of SaaS plans. This is administration only and does not record payments.</summary>
+public class SubscriptionPlan : BaseEntity
+{
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public int? MaxStudents { get; set; }
+    public int? MaxUsers { get; set; }
+    public int? MaxSchools { get; set; }
+    public int? MaxCampuses { get; set; }
+    public bool IsActive { get; set; } = true;
+}
+
+/// <summary>Assignment of a plan to an organization. History is retained; no payment is implied.</summary>
+public class OrganizationSubscription : TenantEntity
+{
+    public Guid PlanId { get; set; }
+    public SubscriptionPlan? Plan { get; set; }
+    public string Status { get; set; } = "Active";
+    public DateTime StartsAt { get; set; } = DateTime.UtcNow;
+    public DateTime? ExpiresAt { get; set; }
+    public bool IsCurrent { get; set; } = true;
+    public string? Notes { get; set; }
+    public string AssignedBy { get; set; } = string.Empty;
 }
 
 // ── Invitation tokens ───────────────────────────────────────────────────────

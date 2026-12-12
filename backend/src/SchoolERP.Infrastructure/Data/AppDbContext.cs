@@ -38,7 +38,11 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options) : DbCo
             }
         }
 
-        modelBuilder.Entity<Tenant>(e => e.HasIndex(x => x.Slug).IsUnique());
+        modelBuilder.Entity<Tenant>(e =>
+        {
+            e.HasIndex(x => x.Slug).IsUnique();
+            e.HasIndex(x => x.Code).IsUnique();
+        });
         modelBuilder.Entity<User>(e => e.HasIndex(x => new { x.TenantId, x.Email }).IsUnique());
         modelBuilder.Entity<UserRole>(e =>
         {
@@ -109,6 +113,17 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options) : DbCo
 
         modelBuilder.Entity<PlatformAdmin>(e =>
             e.HasIndex(x => x.Email).IsUnique());
+        modelBuilder.Entity<PlatformAuditLog>(e =>
+            e.HasIndex(x => x.OccurredAt));
+        modelBuilder.Entity<PlatformSetting>(e =>
+            e.HasIndex(x => x.Key).IsUnique());
+        modelBuilder.Entity<SubscriptionPlan>(e =>
+            e.HasIndex(x => x.Code).IsUnique());
+        modelBuilder.Entity<OrganizationSubscription>(e =>
+        {
+            e.HasIndex(x => new { x.TenantId, x.IsCurrent });
+            e.HasOne(x => x.Plan).WithMany().HasForeignKey(x => x.PlanId).OnDelete(DeleteBehavior.Restrict);
+        });
         modelBuilder.Entity<UserInvitation>(e =>
         {
             e.HasIndex(x => x.TokenHash).IsUnique();
@@ -146,11 +161,28 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options) : DbCo
         return System.Linq.Expressions.Expression.Lambda(body, param);
     }
 
+    public override int SaveChanges()
+    {
+        PrepareEntities();
+        return base.SaveChanges();
+    }
+
     public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
+        PrepareEntities();
+        return base.SaveChangesAsync(cancellationToken);
+    }
+
+    private void PrepareEntities()
+    {
+        foreach (var entry in ChangeTracker.Entries<Tenant>())
+        {
+            if (entry.State == EntityState.Added && string.IsNullOrWhiteSpace(entry.Entity.Code))
+                entry.Entity.Code = "ORG-" + entry.Entity.Id.ToString("N")[..10].ToUpperInvariant();
+        }
+
         foreach (var entry in ChangeTracker.Entries<BaseEntity>())
             if (entry.State == EntityState.Modified)
                 entry.Entity.UpdatedAt = DateTime.UtcNow;
-        return base.SaveChangesAsync(cancellationToken);
     }
 }

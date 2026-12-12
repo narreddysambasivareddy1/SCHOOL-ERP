@@ -6,6 +6,7 @@ import { AuthService } from '../auth/auth.service';
 export const jwtInterceptor: HttpInterceptorFn = (req, next) => {
   const auth = inject(AuthService);
   const token = auth.token;
+  if (req.url.includes('/api/platform/')) return next(req);
   if (req.url.includes('/api/')) {
     const headers: Record<string, string> = {};
     if (token) headers['Authorization'] = `Bearer ${token}`;

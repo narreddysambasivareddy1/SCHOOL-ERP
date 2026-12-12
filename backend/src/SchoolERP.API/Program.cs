@@ -109,6 +109,17 @@ try
     app.UseCors("Frontend");
     app.UseAuthentication();
     app.UseAuthorization();
+    app.Use(async (ctx, next) =>
+    {
+        if (SchoolERP.API.Authorization.PlatformIsolation.BlocksSchoolApi(ctx.User, ctx.Request.Path))
+        {
+            ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+            ctx.Response.ContentType = "application/json";
+            await ctx.Response.WriteAsJsonAsync(new { error = "Platform administrators cannot access school operational APIs." });
+            return;
+        }
+        await next();
+    });
     app.MapControllers();
     app.MapHub<SchoolERP.API.Hubs.EnquiryHub>("/hubs/enquiries");
     app.MapHealthChecks("/health", new HealthCheckOptions

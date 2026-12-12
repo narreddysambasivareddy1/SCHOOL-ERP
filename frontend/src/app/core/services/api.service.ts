@@ -41,12 +41,78 @@ export class ApiService {
   forgotPassword(body: { email: string; schoolCode: string }) { return this.http.post<any>(`${this.base}/org/password/forgot`, body); }
   resetPassword(body: { token: string; newPassword: string }) { return this.http.post<any>(`${this.base}/org/password/reset`, body); }
 
+  private platformAuth(token: string) { return { headers: { Authorization: `Bearer ${token}` } }; }
   platformLogin(body: { email: string; password: string }) { return this.http.post<any>(`${this.base}/platform/auth/login`, body); }
-  getPlatformOrganizations(token: string) { return this.http.get<any[]>(`${this.base}/platform/organizations`, { headers: { Authorization: `Bearer ${token}` } }); }
-  createPlatformOrganization(token: string, body: any) { return this.http.post<any>(`${this.base}/platform/organizations`, body, { headers: { Authorization: `Bearer ${token}` } }); }
-  updatePlatformOrganization(token: string, id: string, body: any) { return this.http.put<any>(`${this.base}/platform/organizations/${id}`, body, { headers: { Authorization: `Bearer ${token}` } }); }
-  suspendPlatformOrganization(token: string, id: string) { return this.http.post<any>(`${this.base}/platform/organizations/${id}/suspend`, {}, { headers: { Authorization: `Bearer ${token}` } }); }
-  activatePlatformOrganization(token: string, id: string) { return this.http.post<any>(`${this.base}/platform/organizations/${id}/activate`, {}, { headers: { Authorization: `Bearer ${token}` } }); }
+  getPlatformDashboard(token: string) { return this.http.get<any>(`${this.base}/platform/dashboard`, this.platformAuth(token)); }
+  getPlatformOrganizations(token: string, params?: { search?: string; status?: string; page?: number; pageSize?: number }) {
+    let httpParams = new HttpParams();
+    if (params?.search) httpParams = httpParams.set('search', params.search);
+    if (params?.status) httpParams = httpParams.set('status', params.status);
+    if (params?.page) httpParams = httpParams.set('page', params.page);
+    if (params?.pageSize) httpParams = httpParams.set('pageSize', params.pageSize);
+    return this.http.get<any>(`${this.base}/platform/organizations`, { ...this.platformAuth(token), params: httpParams });
+  }
+  getPlatformOrganization(token: string, id: string) { return this.http.get<any>(`${this.base}/platform/organizations/${id}`, this.platformAuth(token)); }
+  createPlatformOrganization(token: string, body: any) { return this.http.post<any>(`${this.base}/platform/organizations`, body, this.platformAuth(token)); }
+  updatePlatformOrganization(token: string, id: string, body: any) { return this.http.put<any>(`${this.base}/platform/organizations/${id}`, body, this.platformAuth(token)); }
+  suspendPlatformOrganization(token: string, id: string) { return this.http.post<any>(`${this.base}/platform/organizations/${id}/suspend`, {}, this.platformAuth(token)); }
+  activatePlatformOrganization(token: string, id: string) { return this.http.post<any>(`${this.base}/platform/organizations/${id}/activate`, {}, this.platformAuth(token)); }
+  getPlatformCampuses(token: string, params?: { organizationId?: string; search?: string; status?: string; page?: number; pageSize?: number }) {
+    let httpParams = new HttpParams();
+    if (params?.organizationId) httpParams = httpParams.set('organizationId', params.organizationId);
+    if (params?.search) httpParams = httpParams.set('search', params.search);
+    if (params?.status) httpParams = httpParams.set('status', params.status);
+    if (params?.page) httpParams = httpParams.set('page', params.page);
+    if (params?.pageSize) httpParams = httpParams.set('pageSize', params.pageSize);
+    return this.http.get<any>(`${this.base}/platform/campuses`, { ...this.platformAuth(token), params: httpParams });
+  }
+  createPlatformSchool(token: string, organizationId: string, body: any) { return this.http.post<any>(`${this.base}/platform/organizations/${organizationId}/schools`, body, this.platformAuth(token)); }
+  updatePlatformSchool(token: string, organizationId: string, schoolId: string, body: any) { return this.http.put<any>(`${this.base}/platform/organizations/${organizationId}/schools/${schoolId}`, body, this.platformAuth(token)); }
+  createPlatformCampus(token: string, organizationId: string, schoolId: string, body: any) { return this.http.post<any>(`${this.base}/platform/organizations/${organizationId}/schools/${schoolId}/campuses`, body, this.platformAuth(token)); }
+  updatePlatformCampus(token: string, campusId: string, body: any) { return this.http.put<any>(`${this.base}/platform/campuses/${campusId}`, body, this.platformAuth(token)); }
+  suspendPlatformCampus(token: string, campusId: string) { return this.http.post<any>(`${this.base}/platform/campuses/${campusId}/suspend`, {}, this.platformAuth(token)); }
+  activatePlatformCampus(token: string, campusId: string) { return this.http.post<any>(`${this.base}/platform/campuses/${campusId}/activate`, {}, this.platformAuth(token)); }
+  getPlatformAdministrators(token: string, params?: { organizationId?: string; search?: string; status?: string }) {
+    let httpParams = new HttpParams();
+    if (params?.organizationId) httpParams = httpParams.set('organizationId', params.organizationId);
+    if (params?.search) httpParams = httpParams.set('search', params.search);
+    if (params?.status) httpParams = httpParams.set('status', params.status);
+    return this.http.get<any>(`${this.base}/platform/administrators`, { ...this.platformAuth(token), params: httpParams });
+  }
+  invitePlatformAdministrator(token: string, organizationId: string, body: any) { return this.http.post<any>(`${this.base}/platform/organizations/${organizationId}/invitations`, body, this.platformAuth(token)); }
+  resendPlatformInvitation(token: string, organizationId: string, invitationId: string) { return this.http.post<any>(`${this.base}/platform/organizations/${organizationId}/invitations/${invitationId}/resend`, {}, this.platformAuth(token)); }
+  suspendPlatformAdministrator(token: string, organizationId: string, userId: string) { return this.http.post<any>(`${this.base}/platform/organizations/${organizationId}/administrators/${userId}/suspend`, {}, this.platformAuth(token)); }
+  activatePlatformAdministrator(token: string, organizationId: string, userId: string) { return this.http.post<any>(`${this.base}/platform/organizations/${organizationId}/administrators/${userId}/activate`, {}, this.platformAuth(token)); }
+  getPlatformAdministratorActivity(token: string, organizationId: string, userId: string) { return this.http.get<any>(`${this.base}/platform/organizations/${organizationId}/administrators/${userId}/activity`, this.platformAuth(token)); }
+  resetPlatformAdministrator(token: string, organizationId: string, adminEmail: string) { return this.http.post<any>(`${this.base}/platform/organizations/${organizationId}/reset-admin`, { adminEmail }, this.platformAuth(token)); }
+  getPlatformAdmins(token: string) { return this.http.get<any[]>(`${this.base}/platform/admins`, this.platformAuth(token)); }
+  createPlatformAdmin(token: string, body: any) { return this.http.post<any>(`${this.base}/platform/admins`, body, this.platformAuth(token)); }
+  suspendPlatformAdmin(token: string, id: string) { return this.http.post<any>(`${this.base}/platform/admins/${id}/suspend`, {}, this.platformAuth(token)); }
+  activatePlatformAdmin(token: string, id: string) { return this.http.post<any>(`${this.base}/platform/admins/${id}/activate`, {}, this.platformAuth(token)); }
+  getPlatformPlans(token: string) { return this.http.get<any[]>(`${this.base}/platform/subscriptions/plans`, this.platformAuth(token)); }
+  savePlatformPlan(token: string, body: any, id?: string) {
+    return id
+      ? this.http.put<any>(`${this.base}/platform/subscriptions/plans/${id}`, body, this.platformAuth(token))
+      : this.http.post<any>(`${this.base}/platform/subscriptions/plans`, body, this.platformAuth(token));
+  }
+  getPlatformSubscriptions(token: string, params?: { status?: string; page?: number; pageSize?: number }) {
+    let httpParams = new HttpParams();
+    if (params?.status) httpParams = httpParams.set('status', params.status);
+    if (params?.page) httpParams = httpParams.set('page', params.page);
+    if (params?.pageSize) httpParams = httpParams.set('pageSize', params.pageSize);
+    return this.http.get<any>(`${this.base}/platform/subscriptions`, { ...this.platformAuth(token), params: httpParams });
+  }
+  assignPlatformSubscription(token: string, organizationId: string, body: any) { return this.http.post<any>(`${this.base}/platform/organizations/${organizationId}/subscription`, body, this.platformAuth(token)); }
+  getPlatformSubscriptionHistory(token: string, organizationId: string) { return this.http.get<any>(`${this.base}/platform/organizations/${organizationId}/subscription/history`, this.platformAuth(token)); }
+  getPlatformAudit(token: string, params?: { page?: number; pageSize?: number; search?: string }) {
+    let httpParams = new HttpParams();
+    if (params?.page) httpParams = httpParams.set('page', params.page);
+    if (params?.pageSize) httpParams = httpParams.set('pageSize', params.pageSize);
+    if (params?.search) httpParams = httpParams.set('search', params.search);
+    return this.http.get<any>(`${this.base}/platform/audit`, { ...this.platformAuth(token), params: httpParams });
+  }
+  getPlatformSettings(token: string) { return this.http.get<any>(`${this.base}/platform/settings`, this.platformAuth(token)); }
+  updatePlatformSettings(token: string, body: any) { return this.http.put<any>(`${this.base}/platform/settings`, body, this.platformAuth(token)); }
 
   getCmsDashboard(schoolId: string) { return this.http.get<any>(`${this.base}/schools/${schoolId}/cms/dashboard`); }
   getCmsBranding(schoolId: string) { return this.http.get<any>(`${this.base}/schools/${schoolId}/cms/branding`); }

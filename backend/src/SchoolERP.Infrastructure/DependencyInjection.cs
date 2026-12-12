@@ -25,6 +25,7 @@ public static class DependencyInjection
         services.AddScoped<RegistrationService>();
         services.AddScoped<AcademicOpsService>();
         services.AddScoped<AttendanceCorrectionService>();
+        services.AddScoped<PlatformAdministrationService>();
         services.AddHostedService<CmsScheduledPublishingService>();
 
         return services;

@@ -110,7 +110,11 @@ export class AuthService {
 
   logout() {
     const path = this.loginPath();
-    sessionStorage.clear();
+    sessionStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(USER_KEY);
+    sessionStorage.removeItem(TENANT_KEY);
+    sessionStorage.removeItem(PORTAL_KEY);
+    sessionStorage.removeItem('erp_active_child');
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
     localStorage.removeItem(TENANT_KEY);

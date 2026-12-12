@@ -46,7 +46,8 @@
               "node_modules/primeflex/primeflex.css",
               "node_modules/quill/dist/quill.snow.css",
               "src/styles.scss",
-              "src/premium-education.scss"
+              "src/premium-education.scss",
+              "src/platform-portal.scss"
             ],
             "scripts": []
           },
@@ -110,7 +111,8 @@
             ],
             "tsConfig": "tsconfig.spec.json",
             "styles": [
-              "src/styles.scss"
+              "src/styles.scss",
+              "src/platform-portal.scss"
             ],
             "scripts": []
           }

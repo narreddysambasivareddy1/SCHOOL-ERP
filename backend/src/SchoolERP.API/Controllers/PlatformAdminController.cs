@@ -1,347 +1,214 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
-using System.Security.Cryptography;
-using System.Text;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.IdentityModel.Tokens;
-using SchoolERP.Domain.Entities;
-using SchoolERP.Infrastructure.Data;
-using SchoolERP.Application.Interfaces;
+using SchoolERP.Infrastructure.Services;
 
 namespace SchoolERP.API.Controllers;
 
 public record PlatformLoginRequest(string Email, string Password);
 public record CreateOrganizationRequest(
-    string OrganizationName, string Slug,
+    string OrganizationName, string? Slug,
     string SchoolName, string? PrimaryColor,
-    string TimeZone, string Locale, string Currency,
-    string AdminEmail, string AdminFirstName, string AdminLastName);
+    string? TimeZone, string? Locale, string? Currency,
+    string AdminEmail, string AdminFirstName, string AdminLastName,
+    string? OrganizationCode);
 public record UpdateOrganizationRequest(string Name, bool IsActive);
 public record ResetAdminPasswordRequest(string AdminEmail);
 public record CreatePlatformAdminRequest(string Email, string FirstName, string LastName, string Password);
+public record PlatformSchoolRequest(string Name, string? PrimaryColor, string? TimeZone, string? Locale, string? Currency);
+public record PlatformCampusRequest(string Name, string? Address);
+public record InviteAdministratorRequest(string Email, string FirstName, string LastName, string RoleName, Guid? SchoolId, Guid? CampusId, int? ExpiresInDays);
+public record SaveSubscriptionPlanRequest(string Code, string Name, string? Description, int? MaxStudents, int? MaxUsers, int? MaxSchools, int? MaxCampuses, bool IsActive);
+public record AssignSubscriptionRequest(Guid PlanId, string Status, DateTime StartsAt, DateTime? ExpiresAt, string? Notes);
+public record UpdatePlatformSettingsRequest(int InvitationExpiryDays, int PasswordResetExpiryHours, string PlatformName, string SupportEmail);
 
 /// <summary>
 /// Platform-level administration — belongs to the software provider, not any tenant.
-/// Uses a separate "platform" JWT claim to prevent tenant users from accessing these endpoints.
+/// Tokens carry platform_admin and are rejected on school operational APIs.
 /// </summary>
 [ApiController]
 [Route("api/platform")]
-public class PlatformAdminController(
-    AppDbContext db,
-    IConfiguration config,
-    IEmailDeliveryService emailDelivery) : ControllerBase
+[Authorize(Policy = "PlatformAdmin")]
+public class PlatformAdminController(PlatformAdministrationService platform) : ControllerBase
 {
-    // ── Authentication ──────────────────────────────────────────────────────
-
     [HttpPost("auth/login")]
+    [AllowAnonymous]
     public async Task<IActionResult> Login([FromBody] PlatformLoginRequest req, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(req.Email) || string.IsNullOrWhiteSpace(req.Password))
-            return BadRequest(new { error = "Email and password are required." });
-
-        var admin = await db.PlatformAdmins
-            .FirstOrDefaultAsync(a => a.Email == req.Email.Trim().ToLowerInvariant() && a.IsActive && !a.IsDeleted, ct);
-
-        if (admin is null || !BCrypt.Net.BCrypt.Verify(req.Password, admin.PasswordHash))
-            return Unauthorized(new { error = "Invalid credentials." });
-
-        admin.LastLoginAt = DateTime.UtcNow;
-        await db.SaveChangesAsync(ct);
-
-        var token = GeneratePlatformToken(admin);
-        return Ok(new
+        try
         {
-            accessToken = token,
-            tokenType = "Bearer",
-            expiresIn = 3600,
-            admin = new { admin.Id, admin.Email, admin.FirstName, admin.LastName }
-        });
+            var result = await platform.LoginAsync(req.Email, req.Password, ClientIp(), ct);
+            return result is null ? Unauthorized(new { error = "Invalid credentials." }) : Ok(result);
+        }
+        catch (PlatformRuleException ex)
+        {
+            return StatusCode(ex.StatusCode, new { error = ex.Message });
+        }
     }
 
-    // ── Organizations (Tenants) ─────────────────────────────────────────────
+    [HttpGet("dashboard")]
+    public Task<IActionResult> Dashboard(CancellationToken ct) =>
+        Run(() => platform.GetDashboardAsync(ct));
 
     [HttpGet("organizations")]
-    [Authorize(Policy = "PlatformAdmin")]
-    public async Task<IActionResult> ListOrganizations(CancellationToken ct)
-    {
-        var orgs = await db.Tenants
-            .OrderBy(t => t.Name)
-            .Select(t => new
-            {
-                t.Id, t.Name, t.Slug, t.IsActive, t.CreatedAt,
-                schoolCount = db.Schools.Count(s => s.TenantId == t.Id && !s.IsDeleted),
-                userCount = db.Users.Count(u => u.TenantId == t.Id && !u.IsDeleted)
-            })
-            .ToListAsync(ct);
-        return Ok(orgs);
-    }
+    public Task<IActionResult> ListOrganizations([FromQuery] string? search, [FromQuery] string? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken ct = default) =>
+        Run(() => platform.ListOrganizationsAsync(search, status, page, pageSize, ct));
 
     [HttpGet("organizations/{id:guid}")]
-    [Authorize(Policy = "PlatformAdmin")]
-    public async Task<IActionResult> GetOrganization(Guid id, CancellationToken ct)
-    {
-        var org = await db.Tenants
-            .Where(t => t.Id == id)
-            .Select(t => new
-            {
-                t.Id, t.Name, t.Slug, t.IsActive, t.CreatedAt,
-                schools = db.Schools
-                    .Where(s => s.TenantId == t.Id && !s.IsDeleted)
-                    .Select(s => new { s.Id, s.Name, s.LogoUrl, s.PrimaryColor, s.TimeZone, s.Locale, s.Currency })
-                    .ToList(),
-                admins = db.Users
-                    .Where(u => u.TenantId == t.Id && !u.IsDeleted &&
-                        u.UserRoles.Any(r => r.Role!.Name == "SchoolAdmin" || r.Role!.Name == "PlatformSuperAdmin"))
-                    .Select(u => new { u.Id, u.Email, u.FirstName, u.LastName, u.IsActive, u.LastLoginAt })
-                    .ToList()
-            })
-            .FirstOrDefaultAsync(ct);
-        return org is null ? NotFound() : Ok(org);
-    }
+    public Task<IActionResult> GetOrganization(Guid id, CancellationToken ct) =>
+        Run(() => platform.GetOrganizationAsync(id, ct));
 
     [HttpPost("organizations")]
-    [Authorize(Policy = "PlatformAdmin")]
-    public async Task<IActionResult> CreateOrganization([FromBody] CreateOrganizationRequest req, CancellationToken ct)
-    {
-        if (string.IsNullOrWhiteSpace(req.OrganizationName) || string.IsNullOrWhiteSpace(req.Slug))
-            return BadRequest(new { error = "Organization name and slug are required." });
-        if (string.IsNullOrWhiteSpace(req.AdminEmail))
-            return BadRequest(new { error = "Admin email is required." });
-
-        var slug = req.Slug.Trim().ToLowerInvariant();
-        if (await db.Tenants.AnyAsync(t => t.Slug == slug, ct))
-            return Conflict(new { error = "A tenant with this slug already exists." });
-
-        var tenantId = Guid.NewGuid();
-        var schoolId = Guid.NewGuid();
-
-        var tenant = new Tenant { Id = tenantId, Name = req.OrganizationName.Trim(), Slug = slug, IsActive = true };
-        var school = new School
-        {
-            Id = schoolId, TenantId = tenantId,
-            Name = req.SchoolName.Trim(),
-            PrimaryColor = req.PrimaryColor,
-            TimeZone = string.IsNullOrWhiteSpace(req.TimeZone) ? "Asia/Kolkata" : req.TimeZone,
-            DefaultLanguage = "en",
-            Locale = string.IsNullOrWhiteSpace(req.Locale) ? "en-IN" : req.Locale,
-            Currency = string.IsNullOrWhiteSpace(req.Currency) ? "INR" : req.Currency
-        };
-
-        // Ensure the organization-level administrator role exists.
-        var adminRole = await db.Roles.FirstOrDefaultAsync(r => r.Name == "OrganizationAdmin", ct)
-            ?? new Role { Name = "OrganizationAdmin", Description = "Organization-wide school and campus administrator" };
-        if (adminRole.Id == Guid.Empty) db.Roles.Add(adminRole);
-
-        var adminEmail = req.AdminEmail.Trim().ToLowerInvariant();
-        if (await db.Users.AnyAsync(u => u.TenantId == tenantId && u.Email == adminEmail, ct))
-            return Conflict(new { error = "A user with this email already exists in this organization." });
-
-        // Seed default academic year
-        var ay = new AcademicYear
-        {
-            TenantId = tenantId, SchoolId = schoolId,
-            Name = $"{DateTime.UtcNow.Year}-{DateTime.UtcNow.Year + 1}",
-            StartDate = new DateOnly(DateTime.UtcNow.Year, 6, 1),
-            EndDate = new DateOnly(DateTime.UtcNow.Year + 1, 3, 31),
-            IsCurrent = true
-        };
-
-        db.Tenants.Add(tenant);
-        db.Schools.Add(school);
-        db.AcademicYears.Add(ay);
-
-        var rawInvitationToken = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
-        var invitation = new UserInvitation
-        {
-            TenantId = tenantId,
-            Email = adminEmail,
-            FirstName = req.AdminFirstName.Trim(),
-            LastName = req.AdminLastName.Trim(),
-            RoleName = "OrganizationAdmin",
-            TokenHash = Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(rawInvitationToken))),
-            ExpiresAt = DateTime.UtcNow.AddDays(7),
-            InvitedBy = "platform"
-        };
-        db.UserInvitations.Add(invitation);
-        await db.SaveChangesAsync(ct);
-
-        var inviteUrl = $"{config["App:BaseUrl"] ?? "http://localhost:8380"}/accept-invitation?token={Uri.EscapeDataString(rawInvitationToken)}";
-        var emailSent = false;
-        if (emailDelivery.IsConfigured)
-        {
-            emailSent = await emailDelivery.SendAsync(new EmailDeliveryRequest(
-                invitation.Email,
-                $"Organization administrator invitation - {tenant.Name}",
-                $"<p>You have been invited as the organization administrator for {tenant.Name}.</p><p><a href=\"{inviteUrl}\">Accept invitation</a></p>",
-                $"Accept invitation: {inviteUrl}"), ct);
-        }
-        return Ok(new
-        {
-            tenant.Id, tenant.Name, tenant.Slug,
-            schoolId = school.Id,
-            invitationId = invitation.Id,
-            adminEmail = invitation.Email,
-            emailSent,
-            note = emailSent
-                ? "Invitation email sent. No password was created or returned."
-                : "No password was created or returned. Configure the Email SMTP settings; invitation URLs are never exposed by the API."
-        });
-    }
+    public Task<IActionResult> CreateOrganization([FromBody] CreateOrganizationRequest req, CancellationToken ct) =>
+        Run(() => platform.CreateOrganizationAsync(
+            req.OrganizationName, req.Slug, req.OrganizationCode, req.SchoolName, req.PrimaryColor,
+            req.TimeZone, req.Locale, req.Currency, req.AdminEmail, req.AdminFirstName, req.AdminLastName, Actor(), ct));
 
     [HttpPut("organizations/{id:guid}")]
-    [Authorize(Policy = "PlatformAdmin")]
-    public async Task<IActionResult> UpdateOrganization(Guid id, [FromBody] UpdateOrganizationRequest req, CancellationToken ct)
-    {
-        var tenant = await db.Tenants.FirstOrDefaultAsync(t => t.Id == id, ct);
-        if (tenant is null) return NotFound();
-        tenant.Name = req.Name.Trim();
-        tenant.IsActive = req.IsActive;
-        await db.SaveChangesAsync(ct);
-        return Ok(new { tenant.Id, tenant.Name, tenant.Slug, tenant.IsActive });
-    }
+    public Task<IActionResult> UpdateOrganization(Guid id, [FromBody] UpdateOrganizationRequest req, CancellationToken ct) =>
+        Run(() => platform.UpdateOrganizationAsync(id, req.Name, req.IsActive, Actor(), ct));
 
     [HttpPost("organizations/{id:guid}/suspend")]
-    [Authorize(Policy = "PlatformAdmin")]
-    public async Task<IActionResult> Suspend(Guid id, CancellationToken ct)
-    {
-        var tenant = await db.Tenants.FirstOrDefaultAsync(t => t.Id == id, ct);
-        if (tenant is null) return NotFound();
-        tenant.IsActive = false;
-        await db.SaveChangesAsync(ct);
-        return Ok(new { message = "Organization suspended." });
-    }
+    public Task<IActionResult> Suspend(Guid id, CancellationToken ct) =>
+        Run(() => platform.SetOrganizationActiveAsync(id, false, Actor(), ct));
 
     [HttpPost("organizations/{id:guid}/activate")]
-    [Authorize(Policy = "PlatformAdmin")]
-    public async Task<IActionResult> Activate(Guid id, CancellationToken ct)
-    {
-        var tenant = await db.Tenants.FirstOrDefaultAsync(t => t.Id == id, ct);
-        if (tenant is null) return NotFound();
-        tenant.IsActive = true;
-        await db.SaveChangesAsync(ct);
-        return Ok(new { message = "Organization activated." });
-    }
+    public Task<IActionResult> Activate(Guid id, CancellationToken ct) =>
+        Run(() => platform.SetOrganizationActiveAsync(id, true, Actor(), ct));
+
+    [HttpPost("organizations/{id:guid}/reactivate")]
+    public Task<IActionResult> Reactivate(Guid id, CancellationToken ct) =>
+        Run(() => platform.SetOrganizationActiveAsync(id, true, Actor(), ct));
+
+    [HttpGet("organizations/{id:guid}/usage")]
+    public Task<IActionResult> Usage(Guid id, CancellationToken ct) =>
+        Run(() => platform.GetUsageAsync(id, ct));
+
+    [HttpPost("organizations/{id:guid}/schools")]
+    public Task<IActionResult> CreateSchool(Guid id, [FromBody] PlatformSchoolRequest req, CancellationToken ct) =>
+        Run(() => platform.CreateSchoolAsync(id, req.Name, req.PrimaryColor, req.TimeZone, req.Locale, req.Currency, Actor(), ct));
+
+    [HttpPut("organizations/{id:guid}/schools/{schoolId:guid}")]
+    public Task<IActionResult> UpdateSchool(Guid id, Guid schoolId, [FromBody] PlatformSchoolRequest req, CancellationToken ct) =>
+        Run(() => platform.UpdateSchoolAsync(id, schoolId, req.Name, req.PrimaryColor, req.TimeZone, req.Locale, req.Currency, Actor(), ct));
+
+    [HttpGet("campuses")]
+    public Task<IActionResult> ListCampuses([FromQuery] Guid? organizationId, [FromQuery] string? search, [FromQuery] string? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken ct = default) =>
+        Run(() => platform.ListCampusesAsync(organizationId, search, status, page, pageSize, ct));
+
+    [HttpPost("organizations/{id:guid}/schools/{schoolId:guid}/campuses")]
+    public Task<IActionResult> CreateCampus(Guid id, Guid schoolId, [FromBody] PlatformCampusRequest req, CancellationToken ct) =>
+        Run(() => platform.CreateCampusAsync(id, schoolId, req.Name, req.Address, Actor(), ct));
+
+    [HttpPut("campuses/{campusId:guid}")]
+    public Task<IActionResult> UpdateCampus(Guid campusId, [FromBody] PlatformCampusRequest req, CancellationToken ct) =>
+        Run(() => platform.UpdateCampusAsync(campusId, req.Name, req.Address, Actor(), ct));
+
+    [HttpPost("campuses/{campusId:guid}/suspend")]
+    public Task<IActionResult> SuspendCampus(Guid campusId, CancellationToken ct) =>
+        Run(() => platform.SetCampusActiveAsync(campusId, false, Actor(), ct));
+
+    [HttpPost("campuses/{campusId:guid}/activate")]
+    public Task<IActionResult> ActivateCampus(Guid campusId, CancellationToken ct) =>
+        Run(() => platform.SetCampusActiveAsync(campusId, true, Actor(), ct));
+
+    [HttpGet("administrators")]
+    public Task<IActionResult> ListAdministrators([FromQuery] Guid? organizationId, [FromQuery] string? search, [FromQuery] string? status, CancellationToken ct) =>
+        Run(() => platform.ListAdministratorsAsync(organizationId, search, status, ct));
+
+    [HttpPost("organizations/{id:guid}/invitations")]
+    public Task<IActionResult> Invite(Guid id, [FromBody] InviteAdministratorRequest req, CancellationToken ct) =>
+        Run(() => platform.InviteAdministratorAsync(id, req.Email, req.FirstName, req.LastName, req.RoleName, req.SchoolId, req.CampusId, req.ExpiresInDays, Actor(), ct));
+
+    [HttpPost("organizations/{id:guid}/invitations/{invitationId:guid}/resend")]
+    public Task<IActionResult> Resend(Guid id, Guid invitationId, CancellationToken ct) =>
+        Run(() => platform.ResendInvitationAsync(id, invitationId, Actor(), ct));
+
+    [HttpPost("organizations/{id:guid}/administrators/{userId:guid}/suspend")]
+    public Task<IActionResult> SuspendAdministrator(Guid id, Guid userId, CancellationToken ct) =>
+        Run(() => platform.SetAdministratorActiveAsync(id, userId, false, Actor(), ct));
+
+    [HttpPost("organizations/{id:guid}/administrators/{userId:guid}/activate")]
+    public Task<IActionResult> ActivateAdministrator(Guid id, Guid userId, CancellationToken ct) =>
+        Run(() => platform.SetAdministratorActiveAsync(id, userId, true, Actor(), ct));
+
+    [HttpGet("organizations/{id:guid}/administrators/{userId:guid}/activity")]
+    public Task<IActionResult> AdministratorActivity(Guid id, Guid userId, CancellationToken ct) =>
+        Run(() => platform.GetAdministratorActivityAsync(id, userId, ct));
 
     [HttpPost("organizations/{id:guid}/reset-admin")]
-    [Authorize(Policy = "PlatformAdmin")]
-    public async Task<IActionResult> ResetAdminPassword(Guid id, [FromBody] ResetAdminPasswordRequest req, CancellationToken ct)
-    {
-        var user = await db.Users.FirstOrDefaultAsync(u =>
-            u.TenantId == id && u.Email == req.AdminEmail.Trim().ToLowerInvariant() && !u.IsDeleted, ct);
-        if (user is null) return NotFound(new { error = "Admin user not found in this organization." });
-
-        var existing = await db.PasswordResetTokens
-            .Where(t => t.UserId == user.Id && t.UsedAt == null && !t.IsDeleted)
-            .ToListAsync(ct);
-        foreach (var token in existing) token.IsDeleted = true;
-
-        var rawToken = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
-        db.PasswordResetTokens.Add(new PasswordResetToken
-        {
-            TenantId = id,
-            UserId = user.Id,
-            TokenHash = Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(rawToken))),
-            ExpiresAt = DateTime.UtcNow.AddHours(2),
-            IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString()
-        });
-        await db.SaveChangesAsync(ct);
-        var resetUrl = $"{config["App:BaseUrl"] ?? "http://localhost:8380"}/reset-password?token={Uri.EscapeDataString(rawToken)}";
-        var emailSent = false;
-        if (emailDelivery.IsConfigured)
-        {
-            emailSent = await emailDelivery.SendAsync(new EmailDeliveryRequest(
-                user.Email,
-                "School ERP administrator password reset",
-                $"<p>A password reset was requested for your organization administrator account.</p><p><a href=\"{resetUrl}\">Reset password</a></p>",
-                $"Reset password: {resetUrl}"), ct);
-        }
-        return Ok(new
-        {
-            message = "A secure administrator reset link was created.",
-            emailSent,
-            note = emailSent
-                ? "Reset email sent. No password was created or returned."
-                : "No password was created or returned. Configure the Email SMTP settings; reset URLs are never exposed by the API."
-        });
-    }
-
-    // ── Platform Admin management ───────────────────────────────────────────
+    public Task<IActionResult> ResetAdminPassword(Guid id, [FromBody] ResetAdminPasswordRequest req, CancellationToken ct) =>
+        Run(() => platform.RequestAdministratorResetAsync(id, req.AdminEmail, Actor(), ct));
 
     [HttpGet("admins")]
-    [Authorize(Policy = "PlatformAdmin")]
-    public async Task<IActionResult> ListAdmins(CancellationToken ct)
-    {
-        var admins = await db.PlatformAdmins
-            .OrderBy(a => a.Email)
-            .Select(a => new { a.Id, a.Email, a.FirstName, a.LastName, a.IsActive, a.LastLoginAt, a.CreatedAt })
-            .ToListAsync(ct);
-        return Ok(admins);
-    }
+    public Task<IActionResult> ListAdmins(CancellationToken ct) =>
+        Run(() => platform.ListPlatformAdminsAsync(ct));
 
     [HttpPost("admins")]
-    [Authorize(Policy = "PlatformAdmin")]
-    public async Task<IActionResult> CreateAdmin([FromBody] CreatePlatformAdminRequest req, CancellationToken ct)
-    {
-        if (string.IsNullOrWhiteSpace(req.Email) || string.IsNullOrWhiteSpace(req.Password))
-            return BadRequest(new { error = "Email and password are required." });
-        if (req.Password.Length < 8)
-            return BadRequest(new { error = "Password must be at least 8 characters." });
+    public Task<IActionResult> CreateAdmin([FromBody] CreatePlatformAdminRequest req, CancellationToken ct) =>
+        Run(() => platform.CreatePlatformAdminAsync(req.Email, req.FirstName, req.LastName, req.Password, Actor(), ct));
 
-        var email = req.Email.Trim().ToLowerInvariant();
-        if (await db.PlatformAdmins.AnyAsync(a => a.Email == email, ct))
-            return Conflict(new { error = "A platform admin with this email already exists." });
+    [HttpPost("admins/{id:guid}/suspend")]
+    public Task<IActionResult> SuspendAdmin(Guid id, CancellationToken ct) =>
+        Run(() => platform.SetPlatformAdminActiveAsync(id, false, Actor(), ct));
 
-        var admin = new PlatformAdmin
-        {
-            Email = email,
-            FirstName = req.FirstName.Trim(),
-            LastName = req.LastName.Trim(),
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword(req.Password),
-            IsActive = true
-        };
-        db.PlatformAdmins.Add(admin);
-        await db.SaveChangesAsync(ct);
-        return Ok(new { admin.Id, admin.Email, admin.FirstName, admin.LastName });
-    }
+    [HttpPost("admins/{id:guid}/activate")]
+    public Task<IActionResult> ActivateAdmin(Guid id, CancellationToken ct) =>
+        Run(() => platform.SetPlatformAdminActiveAsync(id, true, Actor(), ct));
 
-    // ── Platform audit log ──────────────────────────────────────────────────
+    [HttpGet("subscriptions/plans")]
+    public Task<IActionResult> Plans(CancellationToken ct) =>
+        Run(() => platform.ListPlansAsync(ct));
+
+    [HttpPost("subscriptions/plans")]
+    public Task<IActionResult> CreatePlan([FromBody] SaveSubscriptionPlanRequest req, CancellationToken ct) =>
+        Run(() => platform.SavePlanAsync(null, req.Code, req.Name, req.Description, req.MaxStudents, req.MaxUsers, req.MaxSchools, req.MaxCampuses, req.IsActive, Actor(), ct));
+
+    [HttpPut("subscriptions/plans/{id:guid}")]
+    public Task<IActionResult> UpdatePlan(Guid id, [FromBody] SaveSubscriptionPlanRequest req, CancellationToken ct) =>
+        Run(() => platform.SavePlanAsync(id, req.Code, req.Name, req.Description, req.MaxStudents, req.MaxUsers, req.MaxSchools, req.MaxCampuses, req.IsActive, Actor(), ct));
+
+    [HttpGet("subscriptions")]
+    public Task<IActionResult> Subscriptions([FromQuery] string? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken ct = default) =>
+        Run(() => platform.ListSubscriptionsAsync(status, page, pageSize, ct));
+
+    [HttpPost("organizations/{id:guid}/subscription")]
+    public Task<IActionResult> AssignSubscription(Guid id, [FromBody] AssignSubscriptionRequest req, CancellationToken ct) =>
+        Run(() => platform.AssignSubscriptionAsync(id, req.PlanId, req.Status, req.StartsAt, req.ExpiresAt, req.Notes, Actor(), ct));
+
+    [HttpGet("organizations/{id:guid}/subscription/history")]
+    public Task<IActionResult> SubscriptionHistory(Guid id, CancellationToken ct) =>
+        Run(() => platform.SubscriptionHistoryAsync(id, ct));
 
     [HttpGet("audit")]
-    [Authorize(Policy = "PlatformAdmin")]
-    public async Task<IActionResult> GetAuditLog([FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken ct = default)
-    {
-        var query = db.AuditEvents.OrderByDescending(a => a.OccurredAt);
-        var total = await query.CountAsync(ct);
-        var items = await query
-            .Skip((page - 1) * pageSize).Take(pageSize)
-            .Select(a => new { a.Id, a.Actor, a.Action, a.EntityType, a.EntityId, a.OccurredAt, a.IpAddress })
-            .ToListAsync(ct);
-        return Ok(new { items, total, page, pageSize });
-    }
+    public Task<IActionResult> GetAuditLog([FromQuery] int page = 1, [FromQuery] int pageSize = 50, [FromQuery] string? search = null, CancellationToken ct = default) =>
+        Run(() => platform.GetAuditAsync(page, pageSize, search, ct));
 
-    // ── Helpers ─────────────────────────────────────────────────────────────
+    [HttpGet("settings")]
+    public Task<IActionResult> GetSettings(CancellationToken ct) =>
+        Run(() => platform.GetSettingsAsync(ct));
 
-    private string GeneratePlatformToken(PlatformAdmin admin)
+    [HttpPut("settings")]
+    public Task<IActionResult> UpdateSettings([FromBody] UpdatePlatformSettingsRequest req, CancellationToken ct) =>
+        Run(() => platform.UpdateSettingsAsync(req.InvitationExpiryDays, req.PasswordResetExpiryHours, req.PlatformName, req.SupportEmail, Actor(), ct));
+
+    private async Task<IActionResult> Run(Func<Task<object>> action)
     {
-        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(config["Jwt:Secret"]!));
-        var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
-        var claims = new[]
+        try
         {
-            new Claim(JwtRegisteredClaimNames.Sub, admin.Id.ToString()),
-            new Claim(JwtRegisteredClaimNames.Email, admin.Email),
-            new Claim("platform_admin", "true"),
-            new Claim("role", "PlatformAdmin"),
-            new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
-        };
-        var token = new JwtSecurityToken(
-            issuer: config["Jwt:Issuer"],
-            audience: config["Jwt:Audience"],
-            claims: claims,
-            expires: DateTime.UtcNow.AddHours(1),
-            signingCredentials: creds);
-        return new JwtSecurityTokenHandler().WriteToken(token);
+            return Ok(await action());
+        }
+        catch (PlatformRuleException ex)
+        {
+            return StatusCode(ex.StatusCode, new { error = ex.Message });
+        }
     }
 
+    private PlatformActor Actor() => new(
+        User.FindFirstValue(JwtRegisteredClaimNames.Email) ?? "platform",
+        ClientIp(),
+        Guid.TryParse(User.FindFirstValue(JwtRegisteredClaimNames.Sub), out var id) ? id : null);
+
+    private string? ClientIp() => HttpContext.Connection.RemoteIpAddress?.ToString();
 }

@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { authGuard, roleGuard } from './core/guards/auth.guard';
 import { Roles } from './core/auth/roles';
+import { platformGuard, platformGuestGuard } from './features/platform/platform.guard';
 
 export const routes: Routes = [
   // Public website
@@ -13,7 +14,24 @@ export const routes: Routes = [
   { path: 'student/login', loadComponent: () => import('./features/auth/student-login.component').then(m => m.StudentLoginComponent) },
   { path: 'parent/login', loadComponent: () => import('./features/auth/parent-login.component').then(m => m.ParentLoginComponent) },
   { path: 'front-office/login', loadComponent: () => import('./features/auth/front-office-login.component').then(m => m.FrontOfficeLoginComponent) },
-  { path: 'platform/login', loadComponent: () => import('./features/platform/platform-admin.component').then(m => m.PlatformAdminComponent) },
+  { path: 'platform/login', canActivate: [platformGuestGuard], loadComponent: () => import('./features/platform/platform-login.component').then(m => m.PlatformLoginComponent) },
+  {
+    path: 'platform',
+    canActivate: [platformGuard],
+    loadComponent: () => import('./features/platform/platform-shell.component').then(m => m.PlatformShellComponent),
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
+      { path: 'dashboard', loadComponent: () => import('./features/platform/platform-dashboard.component').then(m => m.PlatformDashboardComponent) },
+      { path: 'organizations', loadComponent: () => import('./features/platform/platform-organizations.component').then(m => m.PlatformOrganizationsComponent) },
+      { path: 'organizations/create', loadComponent: () => import('./features/platform/platform-organization-create.component').then(m => m.PlatformOrganizationCreateComponent) },
+      { path: 'organizations/:id', loadComponent: () => import('./features/platform/platform-organization-detail.component').then(m => m.PlatformOrganizationDetailComponent) },
+      { path: 'campuses', loadComponent: () => import('./features/platform/platform-campuses.component').then(m => m.PlatformCampusesComponent) },
+      { path: 'administrators', loadComponent: () => import('./features/platform/platform-administrators.component').then(m => m.PlatformAdministratorsComponent) },
+      { path: 'subscriptions', loadComponent: () => import('./features/platform/platform-subscriptions.component').then(m => m.PlatformSubscriptionsComponent) },
+      { path: 'audit-logs', loadComponent: () => import('./features/platform/platform-audit.component').then(m => m.PlatformAuditComponent) },
+      { path: 'settings', loadComponent: () => import('./features/platform/platform-settings.component').then(m => m.PlatformSettingsComponent) },
+    ]
+  },
   { path: 'forgot-password', loadComponent: () => import('./features/auth/account-recovery.component').then(m => m.AccountRecoveryComponent) },
   { path: 'accept-invitation', loadComponent: () => import('./features/auth/account-recovery.component').then(m => m.AccountRecoveryComponent) },
   { path: 'reset-password', loadComponent: () => import('./features/auth/account-recovery.component').then(m => m.AccountRecoveryComponent) },

@@ -10,6 +10,7 @@ public static partial class DbSeeder
     public static async Task SeedAsync(AppDbContext db)
     {
         await db.Database.MigrateAsync();
+        await EnsurePlatformCatalogAsync(db);
 
         if (await db.Tenants.AnyAsync())
         {
@@ -28,7 +29,7 @@ public static partial class DbSeeder
         var schoolId = Guid.NewGuid();
         var ayId = Guid.NewGuid();
 
-        var tenant = new Tenant { Id = tenantId, Name = "Bright Future School", Slug = "bright-future" };
+        var tenant = new Tenant { Id = tenantId, Name = "Bright Future School", Slug = "bright-future", Code = "ORG-BRIGHT" };
         var school = new School
         {
             Id = schoolId, TenantId = tenantId, Name = "Bright Future International School",
@@ -253,6 +254,56 @@ public static partial class DbSeeder
                 Relationship = "Mother", IsPrimary = true, CanPickup = true, ReceivesNotifications = true
             });
         }
+    }
+
+    private static async Task EnsurePlatformCatalogAsync(AppDbContext db)
+    {
+        if (!await db.PlatformAdmins.AnyAsync())
+        {
+            db.PlatformAdmins.Add(new PlatformAdmin
+            {
+                Email = "platform@educampus.io",
+                FirstName = "Platform",
+                LastName = "Admin",
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword("Admin@1234"),
+                IsActive = true
+            });
+        }
+
+        if (!await db.SubscriptionPlans.AnyAsync())
+        {
+            db.SubscriptionPlans.AddRange(
+                new SubscriptionPlan
+                {
+                    Code = "starter", Name = "Starter",
+                    Description = "One school getting started. Assignment only — no payment is collected here.",
+                    MaxStudents = 500, MaxUsers = 50, MaxSchools = 1, MaxCampuses = 3, IsActive = true
+                },
+                new SubscriptionPlan
+                {
+                    Code = "growth", Name = "Growth",
+                    Description = "Several schools under one organization. Assignment only — no payment is collected here.",
+                    MaxStudents = 2000, MaxUsers = 200, MaxSchools = 5, MaxCampuses = 15, IsActive = true
+                },
+                new SubscriptionPlan
+                {
+                    Code = "enterprise", Name = "Enterprise",
+                    Description = "Organization-wide capacity with no numeric caps. Assignment only — no payment is collected here.",
+                    IsActive = true
+                });
+        }
+
+        async Task EnsureSetting(string key, string value)
+        {
+            if (!await db.PlatformSettings.AnyAsync(s => s.Key == key))
+                db.PlatformSettings.Add(new PlatformSetting { Key = key, Value = value });
+        }
+
+        await EnsureSetting("InvitationExpiryDays", "7");
+        await EnsureSetting("PasswordResetExpiryHours", "2");
+        await EnsureSetting("PlatformName", "EduCampus Platform");
+        await EnsureSetting("SupportEmail", "platform@educampus.io");
+        await db.SaveChangesAsync();
     }
 
     private static async Task SeedOpsPackAsync(AppDbContext db, Guid tenantId, Guid schoolId)
