@@ -47,7 +47,8 @@
               "node_modules/quill/dist/quill.snow.css",
               "src/styles.scss",
               "src/premium-education.scss",
-              "src/platform-portal.scss"
+              "src/platform-portal.scss",
+              "src/educampus-saas.scss"
             ],
             "scripts": []
           },

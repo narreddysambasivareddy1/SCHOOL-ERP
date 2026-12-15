@@ -1,0 +1,329 @@
+import { Component, Input, Output, EventEmitter } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { RouterLink, RouterLinkActive } from '@angular/router';
+
+interface NavItem {
+  label: string;
+  icon: string;
+  route: string;
+  children?: NavItem[];
+}
+
+@Component({
+  selector: 'app-premium-sidebar',
+  standalone: true,
+  imports: [CommonModule, RouterLink, RouterLinkActive],
+  template: `
+    <aside class="premium-sidebar" [class.collapsed]="collapsed">
+      <!-- Brand -->
+      <div class="brand">
+        <div class="logo">E</div>
+        <div class="brand-copy" *ngIf="!collapsed">
+          <strong>EduCampus</strong>
+          <small>SCHOOL MANAGEMENT</small>
+        </div>
+      </div>
+
+      <!-- Navigation -->
+      <div class="nav-label" *ngIf="!collapsed">WORKSPACE</div>
+      <nav class="nav">
+        <ng-container *ngFor="let item of navItems">
+          <a 
+            class="nav-item" 
+            [routerLink]="item.route"
+            routerLinkActive="active"
+            [routerLinkActiveOptions]="{exact: true}"
+            *ngIf="!collapsed"
+          >
+            <span class="nav-icon">{{ item.icon }}</span>
+            <span>{{ item.label }}</span>
+          </a>
+          <a 
+            class="nav-item collapsed" 
+            [routerLink]="item.route"
+            routerLinkActive="active"
+            [routerLinkActiveOptions]="{exact: true}"
+            [title]="item.label"
+            *ngIf="collapsed"
+          >
+            <span class="nav-icon">{{ item.icon }}</span>
+          </a>
+        </ng-container>
+      </nav>
+
+      <!-- System Navigation -->
+      <div class="nav-label" *ngIf="!collapsed" style="margin-top: 17px">SYSTEM</div>
+      <nav class="nav">
+        <ng-container *ngFor="let item of systemItems">
+          <a 
+            class="nav-item" 
+            [routerLink]="item.route"
+            routerLinkActive="active"
+            [routerLinkActiveOptions]="{exact: true}"
+            *ngIf="!collapsed"
+          >
+            <span class="nav-icon">{{ item.icon }}</span>
+            <span>{{ item.label }}</span>
+          </a>
+          <a 
+            class="nav-item collapsed" 
+            [routerLink]="item.route"
+            routerLinkActive="active"
+            [routerLinkActiveOptions]="{exact: true}"
+            [title]="item.label"
+            *ngIf="collapsed"
+          >
+            <span class="nav-icon">{{ item.icon }}</span>
+          </a>
+        </ng-container>
+      </nav>
+
+      <!-- Sidebar Bottom -->
+      <div class="sidebar-bottom" *ngIf="!collapsed">
+        <strong>✦ Your school workspace</strong>
+        <p>Keep your school operations connected and running smoothly.</p>
+        <div class="progress">
+          <span [style.width.%]="progress"></span>
+        </div>
+      </div>
+
+      <!-- Collapse Button -->
+      <button class="collapse-btn" (click)="toggleCollapse()" [title]="collapsed ? 'Expand sidebar' : 'Collapse sidebar'">
+        {{ collapsed ? '→' : '←' }}
+      </button>
+    </aside>
+  `,
+  styles: [`
+    .premium-sidebar {
+      width: var(--sidebar-w);
+      background: linear-gradient(180deg, var(--navy), var(--navy2));
+      color: white;
+      padding: 24px 16px;
+      position: fixed;
+      inset: 0 auto 0 0;
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      transition: width 0.25s ease;
+      overflow-y: auto;
+    }
+
+    .premium-sidebar.collapsed {
+      width: var(--sidebar-collapsed-w);
+      padding: 24px 10px;
+    }
+
+    /* Brand */
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 2px 10px 28px;
+    }
+
+    .logo {
+      width: 42px;
+      height: 42px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #a18aff, #5e57dd);
+      display: grid;
+      place-items: center;
+      font-weight: 900;
+      font-size: 18px;
+      box-shadow: 0 8px 20px rgba(101, 92, 231, 0.33);
+      flex-shrink: 0;
+    }
+
+    .brand-copy strong {
+      font-size: 18px;
+      letter-spacing: -0.4px;
+      display: block;
+    }
+
+    .brand-copy small {
+      display: block;
+      color: #aeb4d1;
+      font-size: 10px;
+      letter-spacing: 1.8px;
+      margin-top: 3px;
+    }
+
+    /* Navigation Labels */
+    .nav-label {
+      font-size: 10px;
+      letter-spacing: 1.5px;
+      color: #858cac;
+      padding: 10px 12px 9px;
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+
+    /* Navigation Items */
+    .nav {
+      display: grid;
+      gap: 5px;
+    }
+
+    .nav-item {
+      border: 0;
+      background: transparent;
+      color: #b8bfd9;
+      text-align: left;
+      padding: 12px 13px;
+      border-radius: 11px;
+      display: flex;
+      align-items: center;
+      gap: 13px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      transition: all 0.2s ease;
+      text-decoration: none;
+    }
+
+    .nav-item.collapsed {
+      justify-content: center;
+      padding: 12px;
+    }
+
+    .nav-item:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: white;
+    }
+
+    .nav-item.active {
+      background: linear-gradient(100deg, #6b61e9, #8270ed);
+      color: white;
+      box-shadow: 0 8px 20px rgba(98, 89, 220, 0.27);
+    }
+
+    .nav-icon {
+      width: 19px;
+      text-align: center;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+
+    /* Sidebar Bottom */
+    .sidebar-bottom {
+      margin-top: auto;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 15px;
+      padding: 14px;
+    }
+
+    .sidebar-bottom strong {
+      font-size: 12px;
+      display: block;
+    }
+
+    .sidebar-bottom p {
+      font-size: 11px;
+      color: #aeb4d1;
+      line-height: 1.5;
+      margin: 7px 0 12px;
+    }
+
+    .progress {
+      height: 5px;
+      background: rgba(255, 255, 255, 0.13);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .progress span {
+      display: block;
+      width: 72%;
+      height: 100%;
+      background: linear-gradient(90deg, #8b7bff, #53d6bd);
+      border-radius: 8px;
+    }
+
+    /* Collapse Button */
+    .collapse-btn {
+      position: absolute;
+      top: 24px;
+      right: -12px;
+      width: 24px;
+      height: 24px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--surface);
+      color: var(--ink);
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+      cursor: pointer;
+      z-index: 51;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    }
+
+    .collapse-btn:hover {
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+
+    /* Scrollbar */
+    .premium-sidebar::-webkit-scrollbar {
+      width: 4px;
+    }
+
+    .premium-sidebar::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .premium-sidebar::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 2px;
+    }
+
+    .premium-sidebar::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    /* Responsive */
+    @media (max-width: 800px) {
+      .premium-sidebar {
+        transform: translateX(-100%);
+      }
+      
+      .premium-sidebar.open {
+        transform: translateX(0);
+      }
+      
+      .collapse-btn {
+        display: none;
+      }
+    }
+  `]
+})
+export class PremiumSidebarComponent {
+  @Input() collapsed = false;
+  @Output() collapsedChange = new EventEmitter<boolean>();
+
+  progress = 72;
+
+  navItems: NavItem[] = [
+    { label: 'Overview', icon: '▦', route: '/dashboard' },
+    { label: 'Students', icon: '♙', route: '/students' },
+    { label: 'Teachers & Staff', icon: '♟', route: '/staff' },
+    { label: 'Admissions', icon: '✚', route: '/admissions' },
+    { label: 'Attendance', icon: '◷', route: '/attendance' },
+    { label: 'Academics', icon: '▤', route: '/academics' },
+    { label: 'Fees & Finance', icon: '₹', route: '/fees' },
+    { label: 'Examinations', icon: '✎', route: '/examinations' },
+    { label: 'Transport', icon: '⌖', route: '/transport' },
+    { label: 'Reports & Analytics', icon: '▥', route: '/analytics' },
+  ];
+
+  systemItems: NavItem[] = [
+    { label: 'Settings', icon: '⚙', route: '/settings' },
+    { label: 'Help & Support', icon: 'ⓘ', route: '/help' },
+  ];
+
+  toggleCollapse() {
+    this.collapsed = !this.collapsed;
+    this.collapsedChange.emit(this.collapsed);
+  }
+}

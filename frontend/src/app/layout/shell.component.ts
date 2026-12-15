@@ -63,6 +63,43 @@ const ALL_NAV: NavItem[] = [
   imports: [RouterOutlet, RouterLink, RouterLinkActive, CommonModule, FormsModule],
   template: `
     <div class="app-shell">
+      <button class="sidebar-backdrop" type="button" [hidden]="!sidebarOpen()"
+        aria-label="Close navigation" (click)="sidebarOpen.set(false)"></button>
+      <div class="layout">
+        <aside class="sidebar" id="primary-navigation" [class.open]="sidebarOpen()"
+          [class.collapsed]="sidebarCollapsed()">
+          <div class="sidebar-brand">
+            @if (ctx.context()?.logoUrl) {
+              <img [src]="ctx.context()!.logoUrl" alt="" class="logo-img" />
+            } @else {
+              <span class="logo">E</span>
+            }
+            <span class="sidebar-brand-copy"><strong [attr.title]="ctx.context()?.schoolName ?? 'EduCampus'">{{ ctx.context()?.schoolName ?? 'EduCampus' }}</strong><small>School management</small></span>
+            <button type="button" class="collapse-btn" (click)="toggleSidebar()"
+              [attr.aria-expanded]="!sidebarCollapsed()"
+              [attr.aria-label]="sidebarCollapsed() ? 'Expand navigation' : 'Collapse navigation'"
+              [title]="sidebarCollapsed() ? 'Expand navigation' : 'Collapse navigation'">
+              <i [class]="sidebarCollapsed() ? 'pi pi-angle-double-right' : 'pi pi-angle-double-left'"></i>
+            </button>
+          </div>
+          <nav aria-label="Main navigation">
+            @for (group of navGroups(); track group.name) {
+              <div class="nav-label">{{ group.name }}</div>
+              @for (item of group.items; track item.route) {
+                <a [routerLink]="item.route" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }"
+                  class="nav-item" [attr.title]="sidebarCollapsed() ? item.label : null"
+                  [attr.aria-label]="sidebarCollapsed() ? item.label : null" (click)="sidebarOpen.set(false)">
+                  <i class="nav-icon" [class]="item.icon"></i>
+                  <span>{{ item.label }}</span>
+                </a>
+              }
+            }
+          </nav>
+          <div class="sidebar-footer">
+            <strong>Your school workspace</strong>
+            <p>Keep admissions, attendance, fees and people in one place.</p>
+          </div>
+        </aside>
       <header class="topbar">
         <button class="icon-btn mobile-menu-btn" (click)="sidebarOpen.set(!sidebarOpen())"
           [attr.aria-expanded]="sidebarOpen()" aria-controls="primary-navigation" aria-label="Toggle navigation">
@@ -130,42 +167,6 @@ const ALL_NAV: NavItem[] = [
           </div>
         </div>
       </header>
-
-      <button class="sidebar-backdrop" type="button" [hidden]="!sidebarOpen()"
-        aria-label="Close navigation" (click)="sidebarOpen.set(false)"></button>
-
-      <div class="layout">
-        <aside class="sidebar" id="primary-navigation" [class.open]="sidebarOpen()"
-          [class.collapsed]="sidebarCollapsed()">
-          <div class="sidebar-brand">
-            @if (ctx.context()?.logoUrl) {
-              <img [src]="ctx.context()!.logoUrl" alt="" class="logo-img" />
-            } @else {
-              <span class="logo"><i class="pi pi-sparkles"></i></span>
-            }
-            <span class="sidebar-brand-copy"><strong [attr.title]="ctx.context()?.schoolName ?? 'EduCampus'">{{ ctx.context()?.schoolName ?? 'EduCampus' }}</strong><small>{{ ctx.context()?.academicYearName || 'School workspace' }}</small></span>
-            <button type="button" class="collapse-btn" (click)="toggleSidebar()"
-              [attr.aria-expanded]="!sidebarCollapsed()"
-              [attr.aria-label]="sidebarCollapsed() ? 'Expand navigation' : 'Collapse navigation'"
-              [title]="sidebarCollapsed() ? 'Expand navigation' : 'Collapse navigation'">
-              <i [class]="sidebarCollapsed() ? 'pi pi-angle-double-right' : 'pi pi-angle-double-left'"></i>
-            </button>
-          </div>
-          <nav aria-label="Main navigation">
-            @for (group of navGroups(); track group.name) {
-              <div class="nav-label">{{ group.name }}</div>
-              @for (item of group.items; track item.route) {
-                <a [routerLink]="item.route" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }"
-                  class="nav-item" [attr.title]="sidebarCollapsed() ? item.label : null"
-                  [attr.aria-label]="sidebarCollapsed() ? item.label : null" (click)="sidebarOpen.set(false)">
-                  <i class="nav-icon" [class]="item.icon"></i>
-                  <span>{{ item.label }}</span>
-                </a>
-              }
-            }
-          </nav>
-          <div class="sidebar-footer">EduCampus</div>
-        </aside>
 
         <main class="main-content">
           <router-outlet />

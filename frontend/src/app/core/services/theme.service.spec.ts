@@ -4,9 +4,9 @@ describe('paletteFromHex', () => {
   it('keeps the chosen colour as the primary token on the light shell', () => {
     const palette = paletteFromHex('#1D4E89');
     expect(palette?.['--primary']).toBe('#1d4e89');
-    expect(palette?.['--canvas']).toBe('#f3f7f8');
+    expect(palette?.['--canvas']).toBe('#f5f6fc');
     expect(palette?.['--surface']).toBe('#ffffff');
-    expect(palette?.['--teal']).toBe('#059669');
+    expect(palette?.['--teal']).toBe('#19a77a');
     expect(palette?.['--gold']).toBe('#f2b544');
   });
 
