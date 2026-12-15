@@ -34,12 +34,6 @@ import { PremiumSidebarComponent } from './premium-sidebar.component';
             ☰
           </button>
 
-          <!-- Search -->
-          <div class="search">
-            <span class="search-icon">⌕</span>
-            <input placeholder="Search anything..." (keydown.enter)="onSearch($event)">
-          </div>
-
           <!-- Route Context -->
           <nav class="route-context" aria-label="Breadcrumb">
             <span>{{ currentGroup() }}</span>
@@ -58,9 +52,8 @@ import { PremiumSidebarComponent } from './premium-sidebar.component';
             }
 
             <!-- Notifications -->
-            <button class="icon-btn notifications" title="Notifications">
+            <button class="icon-btn notifications" title="Notifications" (click)="go('/announcements')">
               <span class="bell">♧</span>
-              <span class="dot"></span>
             </button>
 
             <!-- User Profile -->
@@ -678,15 +671,6 @@ export class PremiumShellComponent implements OnInit {
     const year = this.years().find(y => y.id === id);
     if (year) {
       this.ctx.setAcademicYear(year.id, year.name);
-    }
-  }
-
-  onSearch(event: Event) {
-    const input = event.target as HTMLInputElement;
-    const query = input.value.trim();
-    if (query) {
-      console.log('Searching for:', query);
-      // Implement search functionality
     }
   }
 

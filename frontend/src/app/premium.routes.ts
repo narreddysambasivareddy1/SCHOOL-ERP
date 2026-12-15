@@ -78,6 +78,8 @@ export const premiumRoutes: Routes = [
       
       // Operations
       { path: 'transport', canActivate: [roleGuard(Roles.transport)], loadComponent: () => import('./features/transport/transport.component').then(m => m.TransportComponent) },
+      { path: 'library', canActivate: [roleGuard(['SchoolAdmin', 'OrganizationAdmin', 'CampusAdmin', 'PlatformSuperAdmin', 'Teacher'])], loadComponent: () => import('./features/library/library.component').then(m => m.LibraryComponent) },
+      { path: 'inventory', canActivate: [roleGuard(['SchoolAdmin', 'OrganizationAdmin', 'CampusAdmin', 'PlatformSuperAdmin'])], loadComponent: () => import('./features/inventory/inventory.component').then(m => m.InventoryComponent) },
       { path: 'communications', canActivate: [roleGuard(Roles.messages)], loadComponent: () => import('./features/communications/communications.component').then(m => m.CommunicationsComponent) },
       { path: 'announcements', canActivate: [roleGuard(Roles.announcements)], loadComponent: () => import('./features/announcements/announcements.component').then(m => m.AnnouncementsComponent) },
       { path: 'cms', canActivate: [roleGuard(Roles.leadership)], loadComponent: () => import('./features/cms/cms-admin.component').then(m => m.CmsAdminComponent) },

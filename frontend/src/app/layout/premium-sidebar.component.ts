@@ -1,11 +1,13 @@
 import { Component, Input, Output, EventEmitter } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink, RouterLinkActive } from '@angular/router';
+import { AuthService } from '../core/auth/auth.service';
 
 interface NavItem {
   label: string;
   icon: string;
   route: string;
+  roles?: string[];
   children?: NavItem[];
 }
 
@@ -27,7 +29,7 @@ interface NavItem {
       <!-- Navigation -->
       <div class="nav-label" *ngIf="!collapsed">WORKSPACE</div>
       <nav class="nav">
-        <ng-container *ngFor="let item of navItems">
+        <ng-container *ngFor="let item of visibleNavItems">
           <a 
             class="nav-item" 
             [routerLink]="item.route"
@@ -54,7 +56,7 @@ interface NavItem {
       <!-- System Navigation -->
       <div class="nav-label" *ngIf="!collapsed" style="margin-top: 17px">SYSTEM</div>
       <nav class="nav">
-        <ng-container *ngFor="let item of systemItems">
+        <ng-container *ngFor="let item of visibleSystemItems">
           <a 
             class="nav-item" 
             [routerLink]="item.route"
@@ -304,23 +306,39 @@ export class PremiumSidebarComponent {
 
   progress = 72;
 
+  constructor(private auth: AuthService) {}
+
   navItems: NavItem[] = [
-    { label: 'Overview', icon: '▦', route: '/dashboard' },
-    { label: 'Students', icon: '♙', route: '/students' },
-    { label: 'Teachers & Staff', icon: '♟', route: '/staff' },
-    { label: 'Admissions', icon: '✚', route: '/admissions' },
-    { label: 'Attendance', icon: '◷', route: '/attendance' },
-    { label: 'Academics', icon: '▤', route: '/academics' },
-    { label: 'Fees & Finance', icon: '₹', route: '/fees' },
-    { label: 'Examinations', icon: '✎', route: '/examinations' },
-    { label: 'Transport', icon: '⌖', route: '/transport' },
-    { label: 'Reports & Analytics', icon: '▥', route: '/analytics' },
+    { label: 'Overview', icon: '▦', route: '/dashboard', roles: ['SchoolAdmin', 'OrganizationAdmin', 'CampusAdmin', 'PlatformSuperAdmin', 'Accountant', 'HRManager', 'AdmissionOfficer', 'TransportManager', 'FrontOffice'] },
+    { label: 'Students', icon: '♙', route: '/students', roles: ['SchoolAdmin', 'OrganizationAdmin', 'CampusAdmin', 'PlatformSuperAdmin', 'AdmissionOfficer', 'FrontOffice', 'Teacher', 'AttendanceOfficer', 'Accountant'] },
+    { label: 'Teachers & Staff', icon: '♟', route: '/staff', roles: ['SchoolAdmin', 'OrganizationAdmin', 'PlatformSuperAdmin', 'HRManager'] },
+    { label: 'Admissions', icon: '✚', route: '/admissions', roles: ['SchoolAdmin', 'OrganizationAdmin', 'PlatformSuperAdmin', 'AdmissionOfficer', 'FrontOffice'] },
+    { label: 'Attendance', icon: '◷', route: '/attendance', roles: ['SchoolAdmin', 'OrganizationAdmin', 'PlatformSuperAdmin', 'Teacher', 'AttendanceOfficer', 'Parent', 'Student'] },
+    { label: 'Academics', icon: '▤', route: '/academics', roles: ['SchoolAdmin', 'OrganizationAdmin', 'PlatformSuperAdmin', 'Teacher', 'AttendanceOfficer', 'Parent', 'Student'] },
+    { label: 'Fees & Finance', icon: '₹', route: '/fees', roles: ['SchoolAdmin', 'OrganizationAdmin', 'PlatformSuperAdmin', 'Accountant', 'Student', 'Parent'] },
+    { label: 'Examinations', icon: '✎', route: '/examinations', roles: ['SchoolAdmin', 'OrganizationAdmin', 'PlatformSuperAdmin', 'Teacher', 'AttendanceOfficer', 'Parent', 'Student'] },
+    { label: 'Transport', icon: '⌖', route: '/transport', roles: ['SchoolAdmin', 'OrganizationAdmin', 'PlatformSuperAdmin', 'TransportManager', 'Student', 'Parent'] },
+    { label: 'Library', icon: '▤', route: '/library', roles: ['SchoolAdmin', 'OrganizationAdmin', 'CampusAdmin', 'PlatformSuperAdmin', 'Teacher'] },
+    { label: 'Inventory', icon: '◫', route: '/inventory', roles: ['SchoolAdmin', 'OrganizationAdmin', 'CampusAdmin', 'PlatformSuperAdmin'] },
+    { label: 'Reports & Analytics', icon: '▥', route: '/analytics', roles: ['SchoolAdmin', 'OrganizationAdmin', 'CampusAdmin', 'PlatformSuperAdmin'] },
   ];
 
+  get visibleNavItems(): NavItem[] {
+    return this.navItems.filter(item => this.canSee(item));
+  }
+
   systemItems: NavItem[] = [
-    { label: 'Settings', icon: '⚙', route: '/settings' },
-    { label: 'Help & Support', icon: 'ⓘ', route: '/help' },
+    { label: 'Settings', icon: '⚙', route: '/settings', roles: ['SchoolAdmin', 'OrganizationAdmin', 'CampusAdmin', 'PlatformSuperAdmin'] },
   ];
+
+  get visibleSystemItems(): NavItem[] {
+    return this.systemItems.filter(item => this.canSee(item));
+  }
+
+  private canSee(item: NavItem): boolean {
+    const roles = this.auth.user()?.roles ?? [];
+    return !item.roles?.length || item.roles.some(role => roles.includes(role));
+  }
 
   toggleCollapse() {
     this.collapsed = !this.collapsed;

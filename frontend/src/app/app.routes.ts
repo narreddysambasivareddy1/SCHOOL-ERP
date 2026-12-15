@@ -57,6 +57,8 @@ export const routes: Routes = [
       { path: 'fees', canActivate: [roleGuard(Roles.fees)], loadComponent: () => import('./features/fees/fees.component').then(m => m.FeesComponent) },
       { path: 'accounting', canActivate: [roleGuard(Roles.accounting)], loadComponent: () => import('./features/accounting/accounting.component').then(m => m.AccountingComponent) },
       { path: 'transport', canActivate: [roleGuard(Roles.transport)], loadComponent: () => import('./features/transport/transport.component').then(m => m.TransportComponent) },
+      { path: 'library', canActivate: [roleGuard(['SchoolAdmin', 'OrganizationAdmin', 'CampusAdmin', 'PlatformSuperAdmin', 'Teacher'])], loadComponent: () => import('./features/library/library.component').then(m => m.LibraryComponent) },
+      { path: 'inventory', canActivate: [roleGuard(['SchoolAdmin', 'OrganizationAdmin', 'CampusAdmin', 'PlatformSuperAdmin'])], loadComponent: () => import('./features/inventory/inventory.component').then(m => m.InventoryComponent) },
       { path: 'payroll', canActivate: [roleGuard(Roles.payroll)], loadComponent: () => import('./features/payroll/payroll.component').then(m => m.PayrollComponent) },
       { path: 'communications', canActivate: [roleGuard(Roles.messages)], loadComponent: () => import('./features/communications/communications.component').then(m => m.CommunicationsComponent) },
       { path: 'analytics', canActivate: [roleGuard(Roles.leadership)], loadComponent: () => import('./features/analytics/analytics.component').then(m => m.AnalyticsComponent) },

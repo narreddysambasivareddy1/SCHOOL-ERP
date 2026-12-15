@@ -3,7 +3,6 @@ import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/auth/auth.service';
-import { Roles } from '../../core/auth/roles';
 import { SchoolContextService } from '../../core/services/school-context.service';
 import { LocaleService } from '../../core/services/locale.service';
 
@@ -46,13 +45,8 @@ interface Admission {
           <strong>Overview</strong>
         </div>
         <div class="top-actions">
-          <div class="search">
-            <span class="search-icon">⌕</span>
-            <input placeholder="Search anything..." (keydown.enter)="onSearch($event)">
-          </div>
-          <button class="icon-btn notifications" title="Notifications">
+          <button class="icon-btn notifications" title="Notifications" routerLink="/announcements">
             <span class="bell">♧</span>
-            <span class="dot"></span>
           </button>
           <div class="profile">
             <div class="avatar">AD</div>
@@ -94,9 +88,7 @@ interface Admission {
               </span>
             </div>
             <div class="stat-value">{{ loading() ? '—' : stat.value }}</div>
-            <div class="trend">
-              ↗ 8.2% <span>vs last term</span>
-            </div>
+            <div class="trend">{{ stat.sub }}</div>
           </article>
         </section>
 
@@ -106,38 +98,28 @@ interface Admission {
           <article class="card panel">
             <div class="panel-head">
               <div>
-                <h2>School performance</h2>
-                <p>Student enrolment and fee collection overview</p>
-              </div>
-              <select class="select" (change)="onPeriodChange($event)">
-                <option>Last 7 months</option>
-                <option>Last 12 months</option>
-                <option>This year</option>
-              </select>
-            </div>
-            <div class="chart-placeholder">
-              <div class="chart-mock">
-                <div class="chart-line" style="height: 70%"></div>
-                <div class="chart-line" style="height: 85%"></div>
-                <div class="chart-line" style="height: 65%"></div>
-                <div class="chart-line" style="height: 90%"></div>
-                <div class="chart-line" style="height: 75%"></div>
-                <div class="chart-line" style="height: 95%"></div>
-                <div class="chart-line" style="height: 88%"></div>
-              </div>
-              <div class="chart-labels">
-                <span>Jun</span>
-                <span>Jul</span>
-                <span>Aug</span>
-                <span>Sep</span>
-                <span>Oct</span>
-                <span>Nov</span>
-                <span>Dec</span>
+                <h2>Attendance trend</h2>
+                <p>Daily attendance percentage for the last seven days</p>
               </div>
             </div>
+            @if (attendanceTrend().length) {
+              <div class="chart-placeholder">
+                <div class="chart-mock">
+                  @for (point of attendanceTrend(); track point.date) {
+                    <div class="chart-line" [style.height.%]="point.pct"></div>
+                  }
+                </div>
+                <div class="chart-labels">
+                  @for (point of attendanceTrend(); track point.date) {
+                    <span>{{ point.date | date:'EEE' }}</span>
+                  }
+                </div>
+              </div>
+            } @else {
+              <div class="chart-empty">No attendance trend is available for this period.</div>
+            }
             <div class="legend">
-              <span><i class="key purple"></i> Enrolments</span>
-              <span><i class="key green"></i> Fee collection</span>
+              <span><i class="key purple"></i> Daily attendance percentage</span>
             </div>
           </article>
 
@@ -158,9 +140,7 @@ interface Admission {
                 </div>
               </div>
               <div class="ring-legend">
-                <div><i class="key purple"></i>Present <strong>2,698</strong></div>
-                <div><i class="key green"></i>Late <strong>91</strong></div>
-                <div><i class="key orange"></i>Absent <strong>57</strong></div>
+                <div><i class="key purple"></i>Status <strong>{{ attendanceMarked() ? 'Marked' : 'Not marked' }}</strong></div>
               </div>
             </div>
           </article>
@@ -244,6 +224,9 @@ interface Admission {
                       </span>
                     </td>
                   </tr>
+                  <tr *ngIf="recentAdmissions().length === 0">
+                    <td colspan="4" class="empty-state">No recent admissions are available.</td>
+                  </tr>
                 </tbody>
               </table>
             </div>
@@ -268,6 +251,7 @@ interface Admission {
                   <small>{{ activity.time }}</small>
                 </div>
               </div>
+              <div class="empty-state" *ngIf="recentActivities().length === 0">No recent school activity is available.</div>
             </div>
           </article>
         </section>
@@ -1016,6 +1000,7 @@ export class PremiumDashboardComponent implements OnInit {
   error = signal<string | null>(null);
   attendancePct = signal(0);
   attendanceMarked = signal(false);
+  attendanceTrend = signal<Array<{ date: string; pct: number }>>([]);
   
   currentYear = new Date().getFullYear();
 
@@ -1026,19 +1011,8 @@ export class PremiumDashboardComponent implements OnInit {
     { label: 'Fee Collection', value: '—', sub: 'Successful payments', icon: '₹', link: '/fees', color: 'orange' },
   ]);
 
-  recentAdmissions = signal<Admission[]>([
-    { name: 'Aarav Sharma', code: 'ADM-2026-084', grade: 'Grade 6', date: '12 Dec 2026', status: 'new' },
-    { name: 'Meera Reddy', code: 'ADM-2026-083', grade: 'Grade 3', date: '11 Dec 2026', status: 'approved' },
-    { name: 'Vihaan Kumar', code: 'ADM-2026-082', grade: 'Grade 8', date: '11 Dec 2026', status: 'review' },
-    { name: 'Sara Iyer', code: 'ADM-2026-081', grade: 'Grade 1', date: '10 Dec 2026', status: 'approved' },
-  ]);
-
-  recentActivities = signal<Activity[]>([
-    { icon: '♙', title: 'New student registered', description: 'Aarav Sharma joined Grade 6.', time: '12 minutes ago', color: 'purple' },
-    { icon: '₹', title: 'Fee payment received', description: '₹24,500 received from R. Meera.', time: '38 minutes ago', color: 'green' },
-    { icon: '✎', title: 'Exam schedule published', description: 'Term II timetable is now available.', time: '1 hour ago', color: 'orange' },
-    { icon: '✉', title: 'Parent announcement sent', description: 'Winter break circular shared.', time: '2 hours ago', color: 'blue' },
-  ]);
+  recentAdmissions = signal<Admission[]>([]);
+  recentActivities = signal<Activity[]>([]);
 
   constructor(
     public auth: AuthService,
@@ -1057,6 +1031,10 @@ export class PremiumDashboardComponent implements OnInit {
       next: data => {
         this.attendancePct.set(data.attendancePct ?? 0);
         this.attendanceMarked.set(data.attendanceMarked ?? false);
+        this.attendanceTrend.set((data.attendanceTrend ?? []).map((point: any) => ({
+          date: point.date,
+          pct: Number(point.pct ?? 0)
+        })));
         
         this.stats.set([
           { label: 'Total Students', value: Number(data.studentCount ?? 0).toLocaleString(this.ctx.locale), sub: 'Enrolled this academic year', icon: '♙', link: '/students', color: 'purple' },
@@ -1083,15 +1061,6 @@ export class PremiumDashboardComponent implements OnInit {
     return hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening';
   }
 
-  onSearch(event: Event) {
-    const input = event.target as HTMLInputElement;
-    const query = input.value.trim();
-    if (query) {
-      console.log('Searching for:', query);
-      // Implement search functionality
-    }
-  }
-
   exportReport() {
     const rows = [
       ['Metric', 'Value'],
@@ -1108,11 +1077,6 @@ export class PremiumDashboardComponent implements OnInit {
     a.download = 'educampus-dashboard-summary.csv';
     a.click();
     URL.revokeObjectURL(a.href);
-  }
-
-  onPeriodChange(event: Event) {
-    const select = event.target as HTMLSelectElement;
-    console.log('Period changed to:', select.value);
   }
 
   getInitials(name: string): string {

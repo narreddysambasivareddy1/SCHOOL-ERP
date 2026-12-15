@@ -59,4 +59,9 @@ public partial class AppDbContext
     public DbSet<CashBankAccount> CashBankAccounts => Set<CashBankAccount>();
     public DbSet<AccountingJournalEntry> AccountingJournalEntries => Set<AccountingJournalEntry>();
     public DbSet<AccountingJournalLine> AccountingJournalLines => Set<AccountingJournalLine>();
+    public DbSet<LibraryBook> LibraryBooks => Set<LibraryBook>();
+    public DbSet<LibraryIssue> LibraryIssues => Set<LibraryIssue>();
+    public DbSet<InventoryCategory> InventoryCategories => Set<InventoryCategory>();
+    public DbSet<InventoryItem> InventoryItems => Set<InventoryItem>();
+    public DbSet<InventoryMovement> InventoryMovements => Set<InventoryMovement>();
 }

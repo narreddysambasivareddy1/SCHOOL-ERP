@@ -496,6 +496,47 @@ public class SecurityRemediationApiTests(SecurityApiFactory factory) : IClassFix
     }
 
     [Fact]
+    public async Task LibraryAndInventory_KeepStockAndRejectTenantCrossAccess()
+    {
+        var admin = await Login("admin@school.edu");
+        var teacher = await Login("teacher@school.edu");
+
+        var book = await Send(admin.Token, HttpMethod.Post, $"/api/schools/{admin.SchoolId}/library/books",
+            new { title = "Library Test " + Guid.NewGuid().ToString("N")[..6], author = "Test Author", isbn = "ISBN-" + Guid.NewGuid().ToString("N")[..6], category = "Science", totalCopies = 2 });
+        book.StatusCode.Should().Be(HttpStatusCode.OK);
+        var bookId = (await book.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+
+        var teacherBook = await Send(teacher.Token, HttpMethod.Post, $"/api/schools/{admin.SchoolId}/library/books",
+            new { title = "Blocked", totalCopies = 1 });
+        teacherBook.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        var category = await Send(admin.Token, HttpMethod.Post, $"/api/schools/{admin.SchoolId}/inventory/categories",
+            new { name = "Lab " + Guid.NewGuid().ToString("N")[..6] });
+        category.StatusCode.Should().Be(HttpStatusCode.OK);
+        var categoryId = (await category.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+
+        var item = await Send(admin.Token, HttpMethod.Post, $"/api/schools/{admin.SchoolId}/inventory/items",
+            new { categoryId, name = "Microscope", sku = "MIC-" + Guid.NewGuid().ToString("N")[..6], unit = "Unit", openingStock = 5m, reorderLevel = 2m });
+        item.StatusCode.Should().Be(HttpStatusCode.OK);
+        var itemId = (await item.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+
+        var stockOut = await Send(admin.Token, HttpMethod.Post, $"/api/schools/{admin.SchoolId}/inventory/movements",
+            new { itemId, movementType = "Out", quantity = 2m, reference = "ISSUE-1" });
+        var overdraw = await Send(admin.Token, HttpMethod.Post, $"/api/schools/{admin.SchoolId}/inventory/movements",
+            new { itemId, movementType = "Out", quantity = 4m, reference = "OVERDRAW" });
+        stockOut.StatusCode.Should().Be(HttpStatusCode.OK);
+        overdraw.StatusCode.Should().Be(HttpStatusCode.Conflict);
+
+        var items = await Send(admin.Token, HttpMethod.Get, $"/api/schools/{admin.SchoolId}/inventory/items");
+        items.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await items.Content.ReadAsStringAsync()).Should().Contain(itemId.ToString());
+
+        var other = await OtherTenantAdmin();
+        var cross = await Send(other.Token, HttpMethod.Get, $"/api/schools/{admin.SchoolId}/library/books");
+        cross.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
     public async Task AccountingRejectsUnbalancedJournalAndPostsBalancedJournal()
     {
         var admin = await Login("admin@school.edu");

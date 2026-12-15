@@ -507,3 +507,58 @@ public class AccountingJournalLine : TenantEntity
     public decimal Credit { get; set; }
     public string? Memo { get; set; }
 }
+
+// ── Library ────────────────────────────────────────────────
+public class LibraryBook : TenantEntity
+{
+    public Guid SchoolId { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string? Author { get; set; }
+    public string? Isbn { get; set; }
+    public string? Category { get; set; }
+    public int TotalCopies { get; set; }
+    public int AvailableCopies { get; set; }
+}
+
+public class LibraryIssue : TenantEntity
+{
+    public Guid SchoolId { get; set; }
+    public Guid BookId { get; set; }
+    public LibraryBook? Book { get; set; }
+    public Guid StudentId { get; set; }
+    public Student? Student { get; set; }
+    public DateOnly IssuedOn { get; set; }
+    public DateOnly DueOn { get; set; }
+    public DateOnly? ReturnedOn { get; set; }
+    public decimal FineAmount { get; set; }
+}
+
+// ── Inventory ──────────────────────────────────────────────
+public class InventoryCategory : TenantEntity
+{
+    public Guid SchoolId { get; set; }
+    public string Name { get; set; } = string.Empty;
+}
+
+public class InventoryItem : TenantEntity
+{
+    public Guid SchoolId { get; set; }
+    public Guid CategoryId { get; set; }
+    public InventoryCategory? Category { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string? Sku { get; set; }
+    public string Unit { get; set; } = "Unit";
+    public decimal OpeningStock { get; set; }
+    public decimal ReorderLevel { get; set; }
+}
+
+public class InventoryMovement : TenantEntity
+{
+    public Guid SchoolId { get; set; }
+    public Guid ItemId { get; set; }
+    public InventoryItem? Item { get; set; }
+    public string MovementType { get; set; } = "In";
+    public decimal Quantity { get; set; }
+    public string? Reference { get; set; }
+    public string? Notes { get; set; }
+}

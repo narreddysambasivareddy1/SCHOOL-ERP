@@ -207,6 +207,20 @@ export class ApiService {
   getRoutes(schoolId: string) { return this.http.get<any[]>(`${this.base}/schools/${schoolId}/transport/routes`); }
   getActiveTrips(schoolId: string) { return this.http.get<any[]>(`${this.base}/schools/${schoolId}/transport/trips/active`); }
 
+  // Library
+  getLibraryBooks(schoolId: string) { return this.http.get<any[]>(`${this.base}/schools/${schoolId}/library/books`); }
+  saveLibraryBook(schoolId: string, body: any) { return this.http.post<any>(`${this.base}/schools/${schoolId}/library/books`, body); }
+  getLibraryIssues(schoolId: string) { return this.http.get<any[]>(`${this.base}/schools/${schoolId}/library/issues`); }
+  issueLibraryBook(schoolId: string, body: any) { return this.http.post<any>(`${this.base}/schools/${schoolId}/library/issues`, body); }
+  returnLibraryBook(schoolId: string, issueId: string) { return this.http.post<any>(`${this.base}/schools/${schoolId}/library/issues/${issueId}/return`, {}); }
+
+  // Inventory
+  getInventoryCategories(schoolId: string) { return this.http.get<any[]>(`${this.base}/schools/${schoolId}/inventory/categories`); }
+  saveInventoryCategory(schoolId: string, body: any) { return this.http.post<any>(`${this.base}/schools/${schoolId}/inventory/categories`, body); }
+  getInventoryItems(schoolId: string) { return this.http.get<any[]>(`${this.base}/schools/${schoolId}/inventory/items`); }
+  saveInventoryItem(schoolId: string, body: any) { return this.http.post<any>(`${this.base}/schools/${schoolId}/inventory/items`, body); }
+  saveInventoryMovement(schoolId: string, body: any) { return this.http.post<any>(`${this.base}/schools/${schoolId}/inventory/movements`, body); }
+
   // Homework
   getHomework(schoolId: string, sectionId?: string) {
     let params = new HttpParams();
