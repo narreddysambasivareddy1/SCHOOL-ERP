@@ -1,4 +1,4 @@
-﻿import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
@@ -11,7 +11,7 @@ interface Stat {
   value: string;
   sub: string;
   icon: string;
-  tone: string;
+  link: string | null;
 }
 
 @Component({
@@ -19,199 +19,327 @@ interface Stat {
   standalone: true,
   imports: [CommonModule, RouterLink],
   template: `
-    <header class="home-bar">
-      <div>
-        <p class="kicker">{{ ctx.context()?.schoolName || 'School' }} · {{ ctx.context()?.academicYearName || 'Academic year' }}</p>
-        <h1>Good {{ greeting }}, {{ user()?.firstName }}</h1>
-      </div>
-      <div class="home-tools">
-        <span class="date-chip"><i class="pi pi-calendar"></i> {{ todayLabel }}</span>
-        @if (canCreateAdmission) {
-          <a routerLink="/admissions" class="primary-action"><i class="pi pi-plus"></i> New admission</a>
-        }
-      </div>
-    </header>
+    <div class="dashboard">
+      <header class="page-intro">
+        <div class="intro-copy">
+          <div class="eyebrow"><span class="live-dot"></span>{{ ctx.context()?.academicYearName || 'Academic year' }} <span class="eyebrow-separator">/</span> SCHOOL OVERVIEW</div>
+          <h1>Good {{ greeting }}, {{ user()?.firstName || 'there' }}.</h1>
+          <p class="intro-subtitle">Here’s what’s happening at {{ ctx.context()?.schoolName || 'your school' }} today.</p>
+          <div class="intro-date"><i class="pi pi-calendar"></i>{{ todayLabel }}</div>
+        </div>
+        <div class="intro-actions">
+          <div class="school-context">
+            <span class="school-icon"><i class="pi pi-building"></i></span>
+            <span><strong>{{ ctx.context()?.schoolName || 'Your school' }}</strong><small>School workspace</small></span>
+          </div>
+          @if (canCreateAdmission) {
+            <a routerLink="/admissions" class="primary-action"><i class="pi pi-plus"></i> New admission</a>
+          }
+        </div>
+      </header>
 
-    @if (error()) {
-      <div class="alert-banner" role="alert"><i class="pi pi-exclamation-circle"></i> Could not load dashboard statistics — {{ error() }}</div>
-    }
-
-    <section class="metrics" aria-label="School overview" [class.is-loading]="loading()">
-      @for (stat of stats(); track stat.label) {
-        <article class="metric">
-          <span class="metric-icon" aria-hidden="true"><i [class]="stat.icon"></i></span>
-          <span class="metric-label">{{ stat.label }}</span>
-          <strong>{{ loading() ? '—' : stat.value }}</strong>
-          <span class="metric-note">{{ stat.sub }}</span>
-        </article>
+      @if (error()) {
+        <div class="error-banner" role="alert"><i class="pi pi-exclamation-circle"></i><span>{{ error() }}</span></div>
       }
-    </section>
 
-    <section class="board">
-      <article class="panel">
-        <div class="panel-heading">
-          <div>
-            <h2>Attendance this week</h2>
-            <p>Present or late, from marked sessions</p>
-          </div>
-          <div class="today-figure">
-            <strong>{{ loading() ? '—' : (attendanceMarked() ? attendancePct() + '%' : '—') }}</strong>
-            <span>{{ attendanceMarked() ? 'Today' : 'Not marked' }}</span>
-          </div>
-          <a routerLink="/attendance" class="open-link">Open</a>
+      <section class="section-block metrics-section" aria-label="School performance indicators" [attr.aria-busy]="loading()">
+        <div class="section-heading">
+          <div><span class="section-label">AT A GLANCE</span><h2>School performance</h2></div>
+          <span class="live-caption"><span class="live-dot"></span> Live school data</span>
         </div>
-        @if (loading()) {
-          <div class="chart-loading"><span class="skeleton"></span><span class="skeleton"></span><span class="skeleton"></span><span class="skeleton"></span><span class="skeleton"></span><span class="skeleton"></span><span class="skeleton"></span></div>
-        } @else if (attendanceTrend().length) {
-          <div class="trend-chart" role="img" aria-label="Daily attendance trend for the last seven days">
-            @for (point of attendanceTrend(); track point.date; let last = $last) {
-              <div class="trend-day" [class.is-latest]="last" [attr.aria-label]="(point.date | date:'EEE, d MMM') + ': ' + point.pct + '%'">
-                <div class="trend-track"><span class="trend-bar" [style.height.%]="point.pct"></span></div>
-                <strong>{{ point.pct }}</strong>
-                <small>{{ point.date | date:'EEE' }}</small>
-              </div>
-            }
-          </div>
-        } @else {
-          <div class="empty-chart"><i class="pi pi-chart-bar"></i><span>No attendance has been recorded this week.</span></div>
-        }
-      </article>
-
-      <article class="panel">
-        <div class="panel-heading">
-          <div>
-            <h2>Needs attention</h2>
-            <p>Open work for today</p>
-          </div>
-        </div>
-        @if (loading()) {
-          <div class="operation-loading"><span class="skeleton"></span><span class="skeleton"></span><span class="skeleton"></span></div>
-        } @else {
-          <div class="queue">
-            <a routerLink="/enquiries">
-              <span>New enquiries</span>
-              <strong>{{ enquiryNew() }}</strong>
-              <small>{{ enquiryOpen() }} still open</small>
-            </a>
-            <a routerLink="/fees">
-              <span>Fees collected</span>
-              <strong>{{ locale.formatMoney(feeTotal()) }}</strong>
-              <small>This month</small>
-            </a>
-            @if (canSeeAcademicOps) {
-              <a routerLink="/substitutions">
-                <span>Periods to cover</span>
-                <strong>{{ ops()?.openSubstitutions ?? '—' }}</strong>
-                <small>{{ ops()?.onLeave ?? '—' }} on leave · {{ ops()?.presentStaff ?? '—' }} present</small>
+        <div class="metric-grid">
+          @for (stat of stats(); track stat.label) {
+            @if (stat.link) {
+              <a class="metric-card" [routerLink]="stat.link">
+                <div class="metric-top"><span class="metric-icon" [class.students]="stat.label === 'Active students'" [class.staff]="stat.label === 'Staff strength'" [class.attendance]="stat.label === 'Attendance today'" [class.fees]="stat.label === 'Fees this month'"><i [class]="stat.icon"></i></span><i class="pi pi-arrow-up-right metric-link"></i></div>
+                <span class="metric-label">{{ stat.label }}</span>
+                <strong class="metric-value">{{ loading() ? '—' : stat.value }}</strong>
+                <span class="metric-sub">{{ stat.sub }}</span>
               </a>
+            } @else {
+              <article class="metric-card">
+                <div class="metric-top"><span class="metric-icon" [class.students]="stat.label === 'Active students'" [class.staff]="stat.label === 'Staff strength'" [class.attendance]="stat.label === 'Attendance today'" [class.fees]="stat.label === 'Fees this month'"><i [class]="stat.icon"></i></span></div>
+                <span class="metric-label">{{ stat.label }}</span>
+                <strong class="metric-value">{{ loading() ? '—' : stat.value }}</strong>
+                <span class="metric-sub">{{ stat.sub }}</span>
+              </article>
             }
-            @if (canSeeDiaryCompliance) {
-              <a routerLink="/diary">
-                <span>Diary pending</span>
-                <strong>{{ diaryPending() }}</strong>
-                <small>{{ diarySubmitted() }} submitted today</small>
-              </a>
-            }
-          </div>
-          @if (opsError()) { <div class="inline-error" role="alert">{{ opsError() }}</div> }
-          @if (diaryError()) { <div class="inline-error" role="alert">{{ diaryError() }}</div> }
-        }
-      </article>
-    </section>
-
-    @if (canSeeAcademicOps && ops()?.availability?.length) {
-      <section class="panel cover-panel">
-        <div class="panel-heading">
-          <div>
-            <h2>Free teachers</h2>
-            <p>Who can cover a period today</p>
-          </div>
-          <a routerLink="/substitutions" class="open-link">Assign</a>
-        </div>
-        <div class="cover-table">
-          <div class="cover-head"><span>Period</span><span>Free</span><span>Teachers</span></div>
-          @for (period of ops()?.availability || []; track period.periodId) {
-            <div class="cover-row">
-              <span>{{ period.period }}</span>
-              <strong>{{ period.free }}</strong>
-              <small>{{ teacherNames(period) || 'No teachers available' }}</small>
-            </div>
           }
         </div>
       </section>
-    }
+
+      <div class="section-heading work-heading">
+        <div><span class="section-label">DAILY OPERATIONS</span><h2>Today at your school</h2></div>
+        @if (peakDay(); as peak) {
+          <span class="updated-caption">Best attendance · {{ peak.date | date:'EEE, d MMM' }} · {{ peak.pct }}%</span>
+        }
+      </div>
+
+      <div class="workspace-grid">
+        <main class="primary-column">
+          <section class="surface-card attendance-card">
+            <div class="card-heading">
+              <div><span class="section-label">ATTENDANCE OVERVIEW</span><h3>Weekly attendance</h3><p>Attendance recorded across the latest available school days.</p></div>
+              <a routerLink="/attendance" class="text-link">View attendance <i class="pi pi-arrow-up-right"></i></a>
+            </div>
+            <div class="attendance-status">
+              <div class="attendance-total"><strong>{{ loading() ? '—' : (attendanceMarked() ? attendancePct() + '%' : '—') }}</strong><span>{{ attendanceMarked() ? 'Attendance recorded today' : 'Today’s register is awaiting submission' }}</span></div>
+              <span class="status-pill" [class.pending]="!attendanceMarked()"><i [class]="attendanceMarked() ? 'pi pi-check-circle' : 'pi pi-clock'"></i>{{ attendanceMarked() ? 'Register complete' : 'Awaiting register' }}</span>
+            </div>
+            @if (loading()) {
+              <div class="chart-skeleton" aria-label="Loading attendance trend"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+            } @else if (attendanceTrend().length) {
+              <div class="chart-area" role="img" [attr.aria-label]="'Daily attendance trend across ' + attendanceTrend().length + ' available days'">
+                <div class="chart-y-axis"><span>100%</span><span>75%</span><span>50%</span><span>25%</span><span>0%</span></div>
+                <div class="chart-columns" [style.grid-template-columns]="'repeat(' + attendanceTrend().length + ', minmax(0, 1fr))'">
+                  @for (point of attendanceTrend(); track point.date; let last = $last) {
+                    <div class="chart-day" [class.latest]="last" [attr.aria-label]="(point.date | date:'EEE, d MMM') + ': ' + point.pct + '%'">
+                      <div class="bar-track"><span [style.height.%]="point.pct"></span></div>
+                      <strong>{{ point.pct }}%</strong><small>{{ point.date | date:'EEE' }}</small><small class="chart-date">{{ point.date | date:'d MMM' }}</small>
+                    </div>
+                  }
+                </div>
+              </div>
+            } @else {
+              <div class="empty-state"><span class="empty-icon"><i class="pi pi-chart-line"></i></span><strong>Attendance trend will appear here</strong><p>Once attendance is submitted, the latest trend will be shown here.</p></div>
+            }
+            <footer class="card-footer"><span><i class="pi pi-info-circle"></i> Based on submitted attendance sessions</span><a routerLink="/attendance">Open register history <i class="pi pi-arrow-right"></i></a></footer>
+          </section>
+
+          @if (canSeeAcademicOps && ops()?.availability?.length) {
+            <section class="surface-card staffing-card">
+              <div class="card-heading"><div><span class="section-label">STAFF AVAILABILITY</span><h3>Cover and availability</h3><p>Teachers available to cover a period today.</p></div><a routerLink="/substitutions" class="text-link">Manage cover <i class="pi pi-arrow-up-right"></i></a></div>
+              <div class="availability-grid">
+                @for (period of ops()?.availability || []; track period.periodId) {
+                  <article class="availability-item"><span class="period-label">{{ period.period }}</span><strong>{{ period.free }} <small>available</small></strong><span class="teacher-names">{{ teacherNames(period) || 'No teachers available' }}</span></article>
+                }
+              </div>
+            </section>
+          }
+        </main>
+
+        <aside class="secondary-column">
+          <section class="surface-card attention-card">
+            <div class="card-heading attention-heading"><div><span class="section-label">FOLLOW-UP QUEUE</span><h3>Needs attention</h3></div><span class="attention-count" [attr.aria-label]="'Action items: ' + ((enquiryNew() + (ops()?.openSubstitutions ?? 0) + diaryPending()) || 0)">{{ (enquiryNew() + (ops()?.openSubstitutions ?? 0) + diaryPending()) || 0 }}</span></div>
+            <p class="card-description">Items your team may need to follow up today.</p>
+            @if (loading()) {
+              <div class="queue-skeleton"><span></span><span></span><span></span></div>
+            } @else {
+              <div class="queue-list">
+                <a routerLink="/enquiries" class="queue-item"><span class="queue-icon enquiries"><i class="pi pi-inbox"></i></span><span class="queue-copy"><strong>New enquiries</strong><small>{{ enquiryOpen() }} still open</small></span><b>{{ enquiryNew() }}</b><i class="pi pi-chevron-right"></i></a>
+                <a routerLink="/fees" class="queue-item"><span class="queue-icon finance"><i class="pi pi-wallet"></i></span><span class="queue-copy"><strong>Fees collected</strong><small>Successful payments this month</small></span><b class="money-value">{{ locale.formatMoney(feeTotal()) }}</b><i class="pi pi-chevron-right"></i></a>
+                @if (canSeeAcademicOps) {
+                  <a routerLink="/substitutions" class="queue-item"><span class="queue-icon staffing"><i class="pi pi-users"></i></span><span class="queue-copy"><strong>Periods to cover</strong><small>{{ ops()?.onLeave ?? '—' }} on leave · {{ ops()?.presentStaff ?? '—' }} present</small></span><b>{{ ops()?.openSubstitutions ?? '—' }}</b><i class="pi pi-chevron-right"></i></a>
+                }
+                @if (canSeeDiaryCompliance) {
+                  <a routerLink="/diary" class="queue-item"><span class="queue-icon diary"><i class="pi pi-book"></i></span><span class="queue-copy"><strong>Class diary pending</strong><small>{{ diaryPending() }} awaiting · {{ diarySubmitted() }} submitted today</small></span><b>{{ diaryPending() }}</b><i class="pi pi-chevron-right"></i></a>
+                }
+              </div>
+            }
+            @if (opsError()) { <div class="inline-error" role="alert">{{ opsError() }}</div> }
+            @if (diaryError()) { <div class="inline-error" role="alert">{{ diaryError() }}</div> }
+            <div class="role-note"><i class="pi pi-shield"></i> Information shown according to your role</div>
+          </section>
+
+          <section class="surface-card shortcuts-card">
+            <div class="card-heading"><div><span class="section-label">QUICK ACCESS</span><h3>Go to workspace</h3></div></div>
+            <div class="quick-links">
+              @if (canSeeStudents) { <a routerLink="/students"><span class="quick-icon"><i class="pi pi-users"></i></span><span>Student directory</span><i class="pi pi-arrow-up-right"></i></a> }
+              @if (canSeeStaff) { <a routerLink="/staff"><span class="quick-icon"><i class="pi pi-id-card"></i></span><span>Staff & HR</span><i class="pi pi-arrow-up-right"></i></a> }
+              <a routerLink="/timetable"><span class="quick-icon"><i class="pi pi-calendar"></i></span><span>Timetable</span><i class="pi pi-arrow-up-right"></i></a>
+              @if (canSeeAnalytics) { <a routerLink="/analytics"><span class="quick-icon"><i class="pi pi-chart-bar"></i></span><span>School analytics</span><i class="pi pi-arrow-up-right"></i></a> }
+            </div>
+          </section>
+        </aside>
+      </div>
+
+      @if (canCreateAdmission) {
+        <section class="surface-card admissions-card">
+          <div class="card-heading">
+            <div><span class="section-label">ADMISSIONS</span><h3>Recent registrations</h3><p>Latest student applications recorded by the admissions team.</p></div>
+            <a routerLink="/registrations" class="text-link">Open admissions <i class="pi pi-arrow-up-right"></i></a>
+          </div>
+          @if (admissionsLoading()) {
+            <div class="queue-skeleton"><span></span><span></span><span></span></div>
+          } @else if (recentAdmissions().length) {
+            <div class="admission-list">
+              @for (row of recentAdmissions(); track row.id) {
+                <article class="admission-row">
+                  <span class="admission-avatar">{{ admissionInitials(row) }}</span>
+                  <span class="overview-copy"><strong>{{ row.firstName }} {{ row.lastName }}</strong><small>{{ row.registrationNumber }} · {{ row.className || "Class pending" }} · {{ row.sectionName || "Section pending" }}</small></span>
+                  <span class="admission-status" [class.confirmed]="row.status === 'Confirmed'" [class.rejected]="row.status === 'Rejected'">{{ row.status || "Registered" }}</span>
+                </article>
+              }
+            </div>
+          } @else {
+            <div class="empty-state compact-empty"><span class="empty-icon"><i class="pi pi-user-plus"></i></span><strong>No registrations yet</strong><p>New admissions will appear here when recorded.</p></div>
+          }
+          @if (admissionsError()) { <div class="inline-error" role="alert">{{ admissionsError() }}</div> }
+        </section>
+      }
+
+      <div class="overview-grid">
+        <section class="surface-card overview-card">
+          <div class="card-heading">
+            <div><span class="section-label">ACADEMIC PLANNING</span><h3>Examinations</h3><p>Latest examinations created for this academic year.</p></div>
+            <a routerLink="/examinations" class="text-link">View exams <i class="pi pi-arrow-up-right"></i></a>
+          </div>
+          @if (examLoading()) {
+            <div class="queue-skeleton"><span></span><span></span><span></span></div>
+          } @else if (examinations().length) {
+            <div class="overview-list">
+              @for (exam of examinations().slice(0, 4); track exam.id) {
+                <article class="overview-list-item">
+                  <span class="overview-exam-icon"><i class="pi pi-file-edit"></i></span>
+                  <span class="overview-copy"><strong>{{ exam.name }}</strong><small>{{ exam.term || 'Academic assessment' }}</small></span>
+                  <span class="publish-state" [class.unpublished]="!exam.isPublished">{{ exam.isPublished ? 'Published' : 'Draft' }}</span>
+                </article>
+              }
+            </div>
+          } @else {
+            <div class="empty-state compact-empty"><span class="empty-icon"><i class="pi pi-file-edit"></i></span><strong>No examinations yet</strong><p>Examinations created for this academic year will appear here.</p></div>
+          }
+          @if (examError()) { <div class="inline-error" role="alert">{{ examError() }}</div> }
+        </section>
+      </div>
+    </div>
   `,
   styles: [`
-    :host { display: block; }
-    .home-bar { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px 24px; margin: 0 0 20px; }
-    .kicker { margin: 0 0 6px; color: var(--muted); font-size: 13px; font-weight: 600; line-height: 1.4; }
-    .home-bar h1 { margin: 0; color: var(--navy); font-size: 32px; font-weight: 650; letter-spacing: -0.04em; line-height: 1.1; }
-    .home-tools { display: flex; align-items: center; gap: 10px; flex: none; }
-    .date-chip, .primary-action, .open-link { display: inline-flex; align-items: center; height: 40px; border-radius: 10px; font-size: 14px; font-weight: 650; text-decoration: none; }
-    .date-chip { gap: 8px; padding: 0 12px; border: 1px solid var(--line); background: var(--surface); color: var(--navy); }
-    .primary-action { gap: 8px; padding: 0 14px; background: var(--primary); color: white; }
-    .primary-action:hover { background: var(--primary-hover); }
-    .alert-banner { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; padding: 12px 16px; border-radius: 12px; background: var(--warn-soft); color: var(--warn); font-size: 14px; }
-    .metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
-    .metrics.is-loading { opacity: .72; }
-    .metric { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; column-gap: 12px; row-gap: 4px; min-height: 124px; padding: 18px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); box-shadow: var(--shadow-sm); }
-    .metric-icon { grid-row: span 3; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--primary-soft); color: var(--teal); font-size: 16px; }
-    .metric-label, .metric strong, .metric-note { grid-column: 2; }
-    .metric-label { color: var(--muted); font-size: 13px; font-weight: 650; line-height: 1.3; }
-    .metric strong { color: var(--navy); font-size: 32px; font-weight: 700; letter-spacing: -0.04em; line-height: 1.1; font-variant-numeric: tabular-nums; }
-    .metric-note { color: var(--muted); font-size: 13px; line-height: 1.4; }
-    .board { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(280px, 0.85fr); gap: 16px; align-items: stretch; margin-top: 16px; }
-    .panel { display: flex; min-width: 0; flex-direction: column; padding: 20px 22px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-sm); }
-    .panel-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
-    .panel-heading h2 { margin: 0; color: var(--navy); font-size: 17px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.3; }
-    .panel-heading p { margin: 4px 0 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
-    .open-link { padding: 0 14px; border: 1px solid var(--line); background: var(--surface); color: var(--navy); }
-    .open-link:hover { border-color: var(--primary); color: var(--primary); }
-    .today-figure { display: grid; justify-items: end; margin-left: auto; }
-    .today-figure strong { color: var(--navy); font-size: 28px; font-weight: 700; letter-spacing: -0.04em; line-height: 1; font-variant-numeric: tabular-nums; }
-    .today-figure span { color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
-    .trend-chart { display: grid; height: 228px; grid-template-columns: repeat(7, minmax(0, 1fr)); align-items: end; gap: 14px; margin-top: 22px; padding-top: 8px; border-bottom: 1px solid var(--line); }
-    .trend-day { display: grid; height: 100%; grid-template-rows: minmax(0, 1fr) 22px 18px; justify-items: center; align-items: end; gap: 6px; }
-    .trend-track { display: flex; width: min(28px, 100%); height: 100%; align-items: end; justify-content: center; background: transparent; }
-    .trend-bar { display: block; width: 100%; min-height: 4px; border-radius: 8px 8px 0 0; background: var(--navy); }
-    .trend-day.is-latest .trend-bar { background: var(--teal); }
-    .trend-day strong { color: var(--navy); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
-    .trend-day small { color: var(--muted); font-size: 12px; font-weight: 650; line-height: 1; }
-    .chart-loading { display: grid; height: 228px; grid-template-columns: repeat(7, minmax(0, 1fr)); align-items: end; gap: 10px; margin-top: 18px; }
-    .chart-loading .skeleton { height: 55%; border-radius: 8px; }
-    .empty-chart { display: grid; flex: 1; min-height: 200px; align-content: center; justify-items: center; gap: 8px; color: var(--muted); font-size: 14px; text-align: center; }
-    .queue { display: grid; gap: 8px; margin-top: 16px; }
-    .queue a { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; align-items: center; column-gap: 16px; min-height: 68px; padding: 10px 14px; border-radius: 14px; background: var(--canvas); color: inherit; text-decoration: none; }
-    .queue a:hover { background: var(--primary-soft); }
-    .queue a > span { color: var(--navy); font-size: 14px; font-weight: 650; }
-    .queue a > strong { color: var(--navy); font-size: 18px; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; text-align: right; }
-    .queue a > small { grid-column: 1 / -1; color: var(--muted); font-size: 13px; }
-    .inline-error { margin-top: 8px; padding: 8px 12px; border-radius: 8px; background: var(--danger-soft); color: var(--danger); font-size: 13px; }
-    .cover-panel { margin-top: 16px; }
-    .cover-table { margin-top: 12px; }
-    .cover-head, .cover-row { display: grid; grid-template-columns: 140px 72px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 44px; }
-    .cover-head { color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; border-bottom: 1px solid var(--line); }
-    .cover-row { border-bottom: 1px solid var(--line); font-size: 14px; }
-    .cover-row:last-child { border-bottom: 0; }
-    .cover-row > span, .cover-row > strong { color: var(--navy); font-weight: 700; font-variant-numeric: tabular-nums; }
-    .cover-row > small { overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
-    .skeleton { display: block; border-radius: 8px; background: #e7eef6; }
-    .operation-loading { display: grid; gap: 12px; margin-top: 16px; }
-    .operation-loading .skeleton { height: 52px; }
-    @media (max-width: 1100px) {
-      .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .board { grid-template-columns: minmax(0, 1fr); }
-    }
-    @media (max-width: 720px) {
-      .home-bar { flex-direction: column; align-items: flex-start; }
-      .home-tools { flex-wrap: wrap; }
-      .metrics { grid-template-columns: minmax(0, 1fr); }
-      .home-bar h1 { font-size: 26px; }
-      .cover-head, .cover-row { grid-template-columns: 1fr 48px; }
-      .cover-head span:last-child, .cover-row small { grid-column: 1 / -1; }
-    }
+    :host{display:block;color:#172033}
+    .dashboard{width:100%;max-width:1600px;margin:0 auto}
+    .page-intro{display:flex;justify-content:space-between;align-items:flex-start;gap:28px;margin:0 0 28px;padding:0 0 24px;border-bottom:1px solid #e4e8ef}
+    .intro-copy{min-width:0}
+    .eyebrow,.section-label{display:block;color:#667085;font-size:10px;font-weight:800;letter-spacing:.12em}
+    .eyebrow{display:flex;align-items:center;gap:9px;margin:2px 0 12px}
+    .eyebrow-separator{color:#c0c7d2}
+    .live-dot{width:7px;height:7px;flex:none;border-radius:50%;background:#15966c}
+    .intro-copy h1{margin:0;color:#172033;font-size:clamp(27px,3vw,36px);font-weight:750;letter-spacing:-.04em;line-height:1.15}
+    .intro-subtitle{margin:8px 0 12px;color:#667085;font-size:14px}
+    .intro-date{display:flex;align-items:center;gap:7px;color:#667085;font-size:12px}
+    .intro-actions{display:flex;align-items:flex-end;flex-direction:column;gap:12px}
+    .school-context{display:flex;align-items:center;gap:10px;padding:9px 12px;border:1px solid #e4e7ec;border-radius:10px;background:#fff}
+    .school-icon{display:grid;width:34px;height:34px;place-items:center;border-radius:9px;background:#eef2ff;color:#4338ca}
+    .school-context strong,.school-context small{display:block}
+    .school-context strong{color:#172033;font-size:12px;font-weight:750}
+    .school-context small{margin-top:2px;color:#667085;font-size:10px}
+    .primary-action{display:inline-flex;min-height:40px;align-items:center;gap:8px;padding:0 15px;border:1px solid #4338ca;border-radius:9px;background:#4338ca;color:#fff;font-size:12px;font-weight:700;text-decoration:none;transition:background .15s ease}
+    .primary-action:hover{background:#3730a3}
+    .error-banner{display:flex;align-items:center;gap:10px;margin:0 0 20px;padding:12px 14px;border:1px solid #fecdca;border-radius:9px;background:#fff5f4;color:#b42318;font-size:13px}
+    .section-block{margin-bottom:28px}
+    .section-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin:0 0 14px}
+    .section-heading h2{margin:4px 0 0;color:#172033;font-size:19px;font-weight:750;letter-spacing:-.025em}
+    .live-caption,.updated-caption{display:flex;align-items:center;gap:8px;color:#667085;font-size:11px}
+    .live-caption .live-dot{width:6px;height:6px}
+    .metric-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}
+    .metric-card{display:flex;min-width:0;min-height:158px;flex-direction:column;padding:18px;border:1px solid #e4e7ec;border-radius:11px;background:#fff;color:inherit;text-decoration:none;box-shadow:0 1px 2px rgba(16,24,40,.04);transition:border-color .15s ease,box-shadow .15s ease,transform .15s ease}
+    a.metric-card:hover{border-color:#a5b4fc;box-shadow:0 5px 16px rgba(16,24,40,.08);transform:translateY(-1px)}
+    .metric-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:13px}
+    .metric-icon{display:grid;width:36px;height:36px;place-items:center;border-radius:9px;font-size:15px}
+    .metric-icon.students{background:#eef2ff;color:#4338ca}
+    .metric-icon.staff{background:#eff6ff;color:#2563eb}
+    .metric-icon.attendance{background:#ecfdf3;color:#039855}
+    .metric-icon.fees{background:#fffaeb;color:#b54708}
+    .metric-link{color:#98a2b3;font-size:11px}
+    .metric-label{color:#475467;font-size:11px;font-weight:650}
+    .metric-value{display:block;overflow:hidden;margin:6px 0 4px;color:#101828;font-size:clamp(21px,2vw,28px);font-weight:780;letter-spacing:-.035em;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}
+    .metric-sub{overflow:hidden;color:#667085;font-size:10px;text-overflow:ellipsis;white-space:nowrap}
+    .work-heading{margin-bottom:14px}
+    .workspace-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(300px,.9fr);gap:16px;align-items:start}
+    .overview-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}
+    .admissions-card{margin-top:16px}
+    .admission-list{display:grid;margin-top:12px}
+    .admission-row{display:flex;min-width:0;align-items:center;gap:11px;padding:11px 0;border-bottom:1px solid #eaecf0}
+    .admission-row:last-child{border-bottom:0}
+    .admission-avatar{display:grid;width:34px;height:34px;flex:none;place-items:center;border-radius:50%;background:#eaf7f2;color:#08785b;font-size:11px;font-weight:800}
+    .admission-status{padding:5px 8px;border-radius:20px;background:#fffaeb;color:#b54708;font-size:9px;font-weight:750;white-space:nowrap}
+    .admission-status.confirmed{background:#ecfdf3;color:#027a48}
+    .admission-status.rejected{background:#fef3f2;color:#b42318}
+    .overview-list{display:grid;margin-top:14px}
+    .overview-list-item{display:flex;min-width:0;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #eaecf0}
+    .overview-list-item:last-child{border-bottom:0}
+    .overview-date{display:flex;width:42px;height:46px;flex:none;align-items:center;justify-content:center;flex-direction:column;border:1px solid #e4e7ec;border-radius:9px;background:#f8fafc}
+    .overview-date strong{color:#172033;font-size:17px;line-height:1.1}
+    .overview-date small{margin-top:3px;color:#667085;font-size:9px;font-weight:750;text-transform:uppercase}
+    .overview-copy{display:block;min-width:0;flex:1}
+    .overview-copy strong,.overview-copy small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .overview-copy strong{color:#344054;font-size:12px;font-weight:700}
+    .overview-copy small{margin-top:4px;color:#667085;font-size:10px}
+    .overview-arrow,.overview-exam-icon{display:grid;width:34px;height:34px;flex:none;place-items:center;border-radius:9px;background:#eef2ff;color:#4338ca}
+    .overview-exam-icon{background:#f4f3ff;color:#6938ef}
+    .publish-state{padding:5px 8px;border-radius:20px;background:#ecfdf3;color:#027a48;font-size:9px;font-weight:750;white-space:nowrap}
+    .publish-state.unpublished{background:#fffaeb;color:#b54708}
+    .compact-empty{min-height:145px}
+    .primary-column,.secondary-column{display:grid;min-width:0;gap:16px}
+    .surface-card{min-width:0;padding:20px;border:1px solid #e4e7ec;border-radius:11px;background:#fff;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+    .card-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
+    .card-heading h3{margin:5px 0 0;color:#172033;font-size:16px;font-weight:750;letter-spacing:-.02em}
+    .card-heading p,.card-description{margin:6px 0 0;color:#667085;font-size:11px;line-height:1.55}
+    .text-link{display:inline-flex;flex:none;align-items:center;gap:6px;color:#4338ca;font-size:11px;font-weight:700;text-decoration:none}
+    .text-link:hover{text-decoration:underline}
+    .attendance-status{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:20px 0 12px;padding:13px 14px;border:1px solid #eaecf0;border-radius:9px;background:#f9fafb}
+    .attendance-total strong{display:block;color:#101828;font-size:24px;font-weight:780;letter-spacing:-.035em}
+    .attendance-total span{display:block;margin-top:3px;color:#667085;font-size:10px}
+    .status-pill{display:inline-flex;align-items:center;gap:6px;padding:6px 9px;border-radius:20px;background:#ecfdf3;color:#027a48;font-size:10px;font-weight:700}
+    .status-pill.pending{background:#fffaeb;color:#b54708}
+    .chart-area{display:grid;grid-template-columns:35px minmax(0,1fr);gap:9px;min-height:210px;margin-top:12px}
+    .chart-y-axis{display:flex;flex-direction:column;justify-content:space-between;padding:0 0 44px;color:#98a2b3;font-size:9px;text-align:right}
+    .chart-columns{display:grid;gap:9px;min-width:0}
+    .chart-day{display:flex;min-width:0;align-items:center;flex-direction:column;gap:5px}
+    .bar-track{display:flex;width:100%;height:145px;align-items:flex-end;overflow:hidden;border-bottom:1px solid #d0d5dd;border-radius:5px 5px 0 0;background:repeating-linear-gradient(to bottom,#fff 0,#fff 35px,#f2f4f7 36px,#fff 37px)}
+    .bar-track span{display:block;width:100%;min-height:2px;border-radius:5px 5px 0 0;background:#6366f1}
+    .chart-day.latest .bar-track span{background:#4338ca}
+    .chart-day strong{color:#344054;font-size:10px;font-weight:700}
+    .chart-day small{color:#667085;font-size:9px}
+    .chart-day .chart-date{color:#98a2b3}
+    .card-footer{display:flex;justify-content:space-between;gap:12px;margin-top:16px;padding-top:13px;border-top:1px solid #eaecf0;color:#667085;font-size:10px}
+    .card-footer a{color:#4338ca;font-weight:650;text-decoration:none}
+    .empty-state{display:flex;min-height:160px;align-items:center;justify-content:center;flex-direction:column;text-align:center}
+    .empty-state strong{margin-top:10px;color:#344054;font-size:12px}
+    .empty-state p{max-width:270px;margin:5px 0 0;color:#667085;font-size:10px;line-height:1.5}
+    .empty-icon{display:grid;width:38px;height:38px;place-items:center;border-radius:10px;background:#f2f4f7;color:#667085}
+    .chart-skeleton{display:grid;height:170px;grid-template-columns:repeat(7,1fr);align-items:end;gap:10px;padding:10px 0}
+    .chart-skeleton span{height:45%;border-radius:5px 5px 0 0;background:#f2f4f7}
+    .chart-skeleton span:nth-child(2n){height:70%}
+    .availability-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:17px}
+    .availability-item{min-width:0;padding:12px;border:1px solid #eaecf0;border-radius:9px;background:#fff}
+    .period-label,.teacher-names{display:block;color:#667085;font-size:10px}
+    .availability-item strong{display:block;margin:8px 0;color:#101828;font-size:20px}
+    .availability-item strong small{color:#667085;font-size:10px;font-weight:500}
+    .teacher-names{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .attention-heading{align-items:center}
+    .attention-count{display:grid;min-width:28px;height:28px;place-items:center;padding:0 7px;border-radius:8px;background:#fff4ed;color:#c4320a;font-size:12px;font-weight:750}
+    .queue-list{margin-top:13px}
+    .queue-item{display:flex;min-width:0;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid #eaecf0;color:inherit;text-decoration:none}
+    .queue-item:last-child{border-bottom:0}
+    .queue-icon{display:grid;width:34px;height:34px;flex:none;place-items:center;border-radius:9px;background:#eef2ff;color:#4338ca}
+    .queue-icon.finance{background:#fffaeb;color:#b54708}
+    .queue-icon.staffing{background:#eff8ff;color:#1570ef}
+    .queue-icon.diary{background:#f4f3ff;color:#6938ef}
+    .queue-copy{display:block;min-width:0;flex:1}
+    .queue-copy strong,.queue-copy small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .queue-copy strong{color:#344054;font-size:11px;font-weight:700}
+    .queue-copy small{margin-top:3px;color:#667085;font-size:10px}
+    .queue-item>b{color:#101828;font-size:11px;font-weight:750}
+    .queue-item>b.money-value{font-size:10px}
+    .queue-item>.pi-chevron-right{color:#98a2b3;font-size:9px}
+    .role-note{display:flex;align-items:center;gap:7px;margin-top:12px;padding-top:12px;border-top:1px solid #eaecf0;color:#667085;font-size:10px}
+    .shortcuts-card .quick-links{display:grid;gap:3px;margin-top:12px}
+    .quick-links a{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #f2f4f7;color:#344054;font-size:11px;font-weight:650;text-decoration:none}
+    .quick-links a:last-child{border-bottom:0}
+    .quick-links a>span:nth-child(2){flex:1}
+    .quick-links a>.pi-arrow-up-right{color:#98a2b3;font-size:10px}
+    .quick-icon{display:grid;width:29px;height:29px;place-items:center;border-radius:8px;background:#f2f4f7;color:#475467}
+    .inline-error{margin-top:10px;color:#b42318;font-size:10px}
+    .queue-skeleton{display:grid;gap:15px;margin-top:20px}
+    .queue-skeleton span{height:34px;border-radius:7px;background:#f2f4f7}
+    @media(max-width:1100px){.metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.workspace-grid{grid-template-columns:minmax(0,1fr)}.secondary-column{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:700px){.overview-grid{grid-template-columns:1fr}.page-intro{flex-direction:column;gap:16px}.intro-actions{width:100%;align-items:stretch;flex-direction:row;justify-content:space-between;flex-wrap:wrap}.school-context{flex:1}.section-heading{align-items:flex-start;flex-direction:column}.updated-caption{font-size:10px}.secondary-column{grid-template-columns:1fr}.surface-card{padding:16px}.card-footer{align-items:flex-start;flex-direction:column}}
+    @media(max-width:430px){.metric-grid{grid-template-columns:1fr 1fr;gap:9px}.metric-card{min-height:142px;padding:13px}.metric-value{font-size:22px}.metric-sub{white-space:normal}.chart-area{grid-template-columns:27px minmax(0,1fr);gap:5px}.chart-columns{gap:5px}.chart-day small{font-size:8px}.attendance-status{align-items:flex-start;flex-direction:column}.availability-grid{grid-template-columns:1fr 1fr}}
+    @media(max-width:340px){.metric-grid{grid-template-columns:1fr}.intro-copy h1{font-size:25px}}
+    @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;scroll-behavior:auto!important}}
   `]
 })
+
 export class DashboardComponent implements OnInit {
   user = this.auth.user;
   greeting = this.getGreeting();
@@ -230,6 +358,12 @@ export class DashboardComponent implements OnInit {
   ops = signal<any>(null);
   diaryPending = signal(0);
   diarySubmitted = signal(0);
+  admissionsLoading = signal(true);
+  admissionsError = signal<string | null>(null);
+  recentAdmissions = signal<any[]>([]);
+  examLoading = signal(true);
+  examError = signal<string | null>(null);
+  examinations = signal<any[]>([]);
   canSeeAcademicOps = false;
   canSeeDiaryCompliance = false;
   canCreateAdmission = false;
@@ -239,10 +373,10 @@ export class DashboardComponent implements OnInit {
   canSeeAnalytics = false;
 
   stats = signal<Stat[]>([
-    { label: 'Active students', value: '—', sub: 'Enrolled this academic year', icon: 'pi pi-users', tone: 'blue' },
-    { label: 'Staff strength', value: '—', sub: 'Active employees', icon: 'pi pi-id-card', tone: 'teal' },
-    { label: 'Attendance today', value: '—', sub: 'Present or late', icon: 'pi pi-check-square', tone: 'amber' },
-    { label: 'Fees this month', value: '—', sub: 'Successful payments', icon: 'pi pi-wallet', tone: 'violet' },
+    { label: 'Active students', value: '—', sub: 'Enrolled this academic year', icon: 'pi pi-users', link: null },
+    { label: 'Staff strength', value: '—', sub: 'Active employees', icon: 'pi pi-id-card', link: null },
+    { label: 'Attendance today', value: '—', sub: 'Present or late', icon: 'pi pi-check-square', link: '/attendance' },
+    { label: 'Fees this month', value: '—', sub: 'Successful payments', icon: 'pi pi-wallet', link: '/fees' },
   ]);
 
   constructor(
@@ -255,8 +389,7 @@ export class DashboardComponent implements OnInit {
     this.canSeeDiaryCompliance = auth.hasRole('SchoolAdmin');
     this.canCreateAdmission = auth.hasRole('SchoolAdmin') || auth.hasRole('PlatformSuperAdmin') ||
       auth.hasRole('AdmissionOfficer') || auth.hasRole('FrontOffice');
-    this.canSeeStudents = auth.hasRole('SchoolAdmin') || auth.hasRole('PlatformSuperAdmin') ||
-      auth.hasRole('AdmissionOfficer') || auth.hasRole('Teacher') || auth.hasRole('AttendanceOfficer');
+    this.canSeeStudents = auth.hasRole('SchoolAdmin') || auth.hasRole('PlatformSuperAdmin') || auth.hasRole('AdmissionOfficer') || auth.hasRole('Teacher') || auth.hasRole('AttendanceOfficer');
     this.canSeeStaff = auth.hasRole('SchoolAdmin') || auth.hasRole('PlatformSuperAdmin') || auth.hasRole('HRManager');
     this.canSeeTimetable = auth.hasRole('SchoolAdmin') || auth.hasRole('PlatformSuperAdmin') ||
       auth.hasRole('Teacher') || auth.hasRole('AttendanceOfficer') || auth.hasRole('Parent') || auth.hasRole('Student');
@@ -283,10 +416,10 @@ export class DashboardComponent implements OnInit {
         this.attendanceMarked.set(data.attendanceMarked ?? false);
         this.attendanceTrend.set(data.attendanceTrend ?? []);
         this.stats.set([
-          { label: 'Active students', value: Number(data.studentCount ?? 0).toLocaleString(this.ctx.locale), sub: 'Enrolled this academic year', icon: 'pi pi-users', tone: 'blue' },
-          { label: 'Staff strength', value: Number(data.staffCount ?? 0).toLocaleString(this.ctx.locale), sub: 'Active employees', icon: 'pi pi-id-card', tone: 'teal' },
-          { label: 'Attendance today', value: data.attendanceMarked ? `${data.attendancePct}%` : 'Not marked', sub: data.attendanceMarked ? 'Present or late' : 'Awaiting attendance entry', icon: 'pi pi-check-square', tone: 'amber' },
-          { label: 'Fees this month', value: this.locale.formatMoney(data.feeCollectedThisMonth ?? 0), sub: 'Successful payments', icon: 'pi pi-wallet', tone: 'violet' },
+          { label: 'Active students', value: Number(data.studentCount ?? 0).toLocaleString(this.ctx.locale), sub: 'Enrolled this academic year', icon: 'pi pi-users', link: this.canSeeStudents ? '/students' : null },
+          { label: 'Staff strength', value: Number(data.staffCount ?? 0).toLocaleString(this.ctx.locale), sub: 'Active employees', icon: 'pi pi-id-card', link: this.canSeeStaff ? '/staff' : null },
+          { label: 'Attendance today', value: data.attendanceMarked ? `${data.attendancePct}%` : 'Not marked', sub: data.attendanceMarked ? 'Present or late' : 'Awaiting attendance entry', icon: 'pi pi-check-square', link: '/attendance' },
+          { label: 'Fees this month', value: this.locale.formatMoney(data.feeCollectedThisMonth ?? 0), sub: 'Successful payments', icon: 'pi pi-wallet', link: '/fees' },
         ]);
         this.loading.set(false);
       },
@@ -295,6 +428,28 @@ export class DashboardComponent implements OnInit {
         this.loading.set(false);
       }
     });
+    if (this.canCreateAdmission) {
+      this.api.getRegistrations(this.ctx.schoolId).subscribe({
+        next: rows => { this.recentAdmissions.set((rows ?? []).slice(0, 5)); this.admissionsLoading.set(false); },
+        error: () => { this.admissionsError.set("Could not load recent registrations."); this.admissionsLoading.set(false); }
+      });
+    } else {
+      this.admissionsLoading.set(false);
+    }
+    this.api.getExaminations(this.ctx.schoolId, this.ctx.academicYearId).subscribe({
+      next: exams => { this.examinations.set(exams ?? []); this.examLoading.set(false); },
+      error: () => { this.examError.set('Could not load examinations.'); this.examLoading.set(false); }
+    });
+    if (this.canSeeAnalytics) {
+      this.api.getClasses(this.ctx.schoolId).subscribe({
+        next: classes => {
+          const sectionCount = (classes ?? []).reduce((total: number, item: any) => total + (item.sections?.length ?? 0), 0);
+          const current = this.stats().filter(item => item.label !== 'Classes & sections');
+          current.push({ label: 'Classes & sections', value: String(classes?.length ?? 0), sub: `${sectionCount} configured sections`, icon: 'pi pi-sitemap', link: '/academics' });
+          this.stats.set(current);
+        }
+      });
+    }
     if (this.canSeeAcademicOps) {
       this.api.getOpsToday(this.ctx.schoolId, this.ctx.academicYearId).subscribe({
         next: data => { this.ops.set(data); this.opsLoading.set(false); },
@@ -317,9 +472,21 @@ export class DashboardComponent implements OnInit {
     }
   }
 
+  admissionInitials(row: any): string {
+    const first = (row.firstName || "").trim().charAt(0);
+    const last = (row.lastName || "").trim().charAt(0);
+    return `${first}${last}`.toUpperCase() || "—";
+  }
+
   private getGreeting(): string {
     const hour = new Date().getHours();
     return hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening';
+  }
+
+  peakDay(): { date: string; pct: number } | null {
+    const rows = this.attendanceTrend();
+    if (!rows.length) return null;
+    return rows.reduce((best, row) => row.pct > best.pct ? row : best);
   }
 
   teacherNames(period: any): string {
