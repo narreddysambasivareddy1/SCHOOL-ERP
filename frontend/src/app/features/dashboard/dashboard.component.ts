@@ -179,6 +179,37 @@ interface Stat {
       }
 
       <div class="overview-grid">
+        @if (canSeeAnnouncements) {
+          <section class="surface-card overview-card">
+            <div class="card-heading"><div><span class="section-label">SCHOOL COMMUNICATION</span><h3>Latest announcements</h3><p>Recently published school updates.</p></div><a routerLink="/communications" class="text-link">Open communications <i class="pi pi-arrow-up-right"></i></a></div>
+            @if (announcementsLoading()) { <div class="queue-skeleton"><span></span><span></span></div> }
+            @else if (announcements().length) {
+              <div class="overview-list">
+                @for (item of announcements().slice(0, 4); track item.id) {
+                  <article class="overview-list-item"><span class="overview-exam-icon"><i class="pi pi-megaphone"></i></span><span class="overview-copy"><strong>{{ item.title }}</strong><small>{{ item.publishedAt | date:'d MMM yyyy, h:mm a' }} · {{ item.audience }}</small></span></article>
+                }
+              </div>
+            } @else { <div class="empty-state compact-empty"><strong>No announcements published</strong><p>Published school announcements will appear here.</p></div> }
+            @if (announcementsError()) { <div class="inline-error" role="alert">{{ announcementsError() }}</div> }
+          </section>
+        }
+        @if (canSeeAudit) {
+          <section class="surface-card overview-card">
+            <div class="card-heading"><div><span class="section-label">SCHOOL RECORD</span><h3>Recent activity</h3><p>Latest recorded actions in this tenant.</p></div></div>
+            @if (activityLoading()) { <div class="queue-skeleton"><span></span><span></span></div> }
+            @else if (recentActivity().length) {
+              <div class="overview-list">
+                @for (item of recentActivity().slice(0, 5); track item.id) {
+                  <article class="overview-list-item"><span class="overview-exam-icon"><i class="pi pi-history"></i></span><span class="overview-copy"><strong>{{ item.action }} · {{ item.entityType }}</strong><small>{{ item.actor }} · {{ item.occurredAt | date:'d MMM, h:mm a' }}</small></span></article>
+                }
+              </div>
+            } @else { <div class="empty-state compact-empty"><strong>No recent activity recorded</strong><p>New audited actions will appear here.</p></div> }
+            @if (activityError()) { <div class="inline-error" role="alert">{{ activityError() }}</div> }
+          </section>
+        }
+      </div>
+
+      <div class="overview-grid">
         <section class="surface-card overview-card">
           <div class="card-heading">
             <div><span class="section-label">ACADEMIC PLANNING</span><h3>Examinations</h3><p>Latest examinations created for this academic year.</p></div>
@@ -364,6 +395,14 @@ export class DashboardComponent implements OnInit {
   examLoading = signal(true);
   examError = signal<string | null>(null);
   examinations = signal<any[]>([]);
+  canSeeAnnouncements = false;
+  canSeeAudit = false;
+  announcementsLoading = signal(true);
+  announcementsError = signal<string | null>(null);
+  announcements = signal<any[]>([]);
+  activityLoading = signal(true);
+  activityError = signal<string | null>(null);
+  recentActivity = signal<any[]>([]);
   canSeeAcademicOps = false;
   canSeeDiaryCompliance = false;
   canCreateAdmission = false;
@@ -394,6 +433,8 @@ export class DashboardComponent implements OnInit {
     this.canSeeTimetable = auth.hasRole('SchoolAdmin') || auth.hasRole('PlatformSuperAdmin') ||
       auth.hasRole('Teacher') || auth.hasRole('AttendanceOfficer') || auth.hasRole('Parent') || auth.hasRole('Student');
     this.canSeeAnalytics = auth.hasRole('SchoolAdmin') || auth.hasRole('PlatformSuperAdmin');
+    this.canSeeAnnouncements = auth.hasRole('SchoolAdmin') || auth.hasRole('Teacher');
+    this.canSeeAudit = auth.hasRole('SchoolAdmin');
   }
 
   get todayLabel(): string {
@@ -436,6 +477,18 @@ export class DashboardComponent implements OnInit {
     } else {
       this.admissionsLoading.set(false);
     }
+    if (this.canSeeAnnouncements) {
+      this.api.getAnnouncements(this.ctx.schoolId).subscribe({
+        next: rows => { this.announcements.set((rows ?? []).slice(0, 5)); this.announcementsLoading.set(false); },
+        error: () => { this.announcementsError.set('Could not load school announcements.'); this.announcementsLoading.set(false); }
+      });
+    } else { this.announcementsLoading.set(false); }
+    if (this.canSeeAudit) {
+      this.api.getAuditLog(1, 5).subscribe({
+        next: result => { this.recentActivity.set(result?.items ?? []); this.activityLoading.set(false); },
+        error: () => { this.activityError.set('Could not load recent activity.'); this.activityLoading.set(false); }
+      });
+    } else { this.activityLoading.set(false); }
     this.api.getExaminations(this.ctx.schoolId, this.ctx.academicYearId).subscribe({
       next: exams => { this.examinations.set(exams ?? []); this.examLoading.set(false); },
       error: () => { this.examError.set('Could not load examinations.'); this.examLoading.set(false); }
