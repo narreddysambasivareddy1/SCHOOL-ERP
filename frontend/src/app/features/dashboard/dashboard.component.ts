@@ -153,6 +153,54 @@ interface Stat {
           </section>
         </aside>
       </div>
+
+      <div class="overview-grid">
+        <section class="surface-card overview-card">
+          <div class="card-heading">
+            <div><span class="section-label">SCHOOL CALENDAR</span><h3>Upcoming events</h3><p>Scheduled activities and important school dates.</p></div>
+            <a routerLink="/calendar" class="text-link">Open calendar <i class="pi pi-arrow-up-right"></i></a>
+          </div>
+          @if (calendarLoading()) {
+            <div class="queue-skeleton"><span></span><span></span><span></span></div>
+          } @else if (upcomingEvents().length) {
+            <div class="overview-list">
+              @for (event of upcomingEvents(); track event.id) {
+                <article class="overview-list-item">
+                  <span class="overview-date"><strong>{{ event.eventDate | date:'d' }}</strong><small>{{ event.eventDate | date:'MMM' }}</small></span>
+                  <span class="overview-copy"><strong>{{ event.title }}</strong><small>{{ event.kind || 'School event' }}</small></span>
+                  <span class="overview-arrow"><i class="pi pi-calendar"></i></span>
+                </article>
+              }
+            </div>
+          } @else {
+            <div class="empty-state compact-empty"><span class="empty-icon"><i class="pi pi-calendar"></i></span><strong>No upcoming events</strong><p>New school calendar events will appear here when scheduled.</p></div>
+          }
+          @if (calendarError()) { <div class="inline-error" role="alert">{{ calendarError() }}</div> }
+        </section>
+
+        <section class="surface-card overview-card">
+          <div class="card-heading">
+            <div><span class="section-label">ACADEMIC PLANNING</span><h3>Examinations</h3><p>Latest examinations created for this academic year.</p></div>
+            <a routerLink="/examinations" class="text-link">View exams <i class="pi pi-arrow-up-right"></i></a>
+          </div>
+          @if (examLoading()) {
+            <div class="queue-skeleton"><span></span><span></span><span></span></div>
+          } @else if (examinations().length) {
+            <div class="overview-list">
+              @for (exam of examinations().slice(0, 4); track exam.id) {
+                <article class="overview-list-item">
+                  <span class="overview-exam-icon"><i class="pi pi-file-edit"></i></span>
+                  <span class="overview-copy"><strong>{{ exam.name }}</strong><small>{{ exam.term || 'Academic assessment' }}</small></span>
+                  <span class="publish-state" [class.unpublished]="!exam.isPublished">{{ exam.isPublished ? 'Published' : 'Draft' }}</span>
+                </article>
+              }
+            </div>
+          } @else {
+            <div class="empty-state compact-empty"><span class="empty-icon"><i class="pi pi-file-edit"></i></span><strong>No examinations yet</strong><p>Examinations created for this academic year will appear here.</p></div>
+          }
+          @if (examError()) { <div class="inline-error" role="alert">{{ examError() }}</div> }
+        </section>
+      </div>
     </div>
   `,
   styles: [`
@@ -181,7 +229,7 @@ interface Stat {
     .section-heading h2{margin:4px 0 0;color:#172033;font-size:19px;font-weight:750;letter-spacing:-.025em}
     .live-caption,.updated-caption{display:flex;align-items:center;gap:8px;color:#667085;font-size:11px}
     .live-caption .live-dot{width:6px;height:6px}
-    .metric-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+    .metric-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}
     .metric-card{display:flex;min-width:0;min-height:158px;flex-direction:column;padding:18px;border:1px solid #e4e7ec;border-radius:11px;background:#fff;color:inherit;text-decoration:none;box-shadow:0 1px 2px rgba(16,24,40,.04);transition:border-color .15s ease,box-shadow .15s ease,transform .15s ease}
     a.metric-card:hover{border-color:#a5b4fc;box-shadow:0 5px 16px rgba(16,24,40,.08);transform:translateY(-1px)}
     .metric-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:13px}
@@ -196,6 +244,22 @@ interface Stat {
     .metric-sub{overflow:hidden;color:#667085;font-size:10px;text-overflow:ellipsis;white-space:nowrap}
     .work-heading{margin-bottom:14px}
     .workspace-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(300px,.9fr);gap:16px;align-items:start}
+    .overview-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}
+    .overview-list{display:grid;margin-top:14px}
+    .overview-list-item{display:flex;min-width:0;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #eaecf0}
+    .overview-list-item:last-child{border-bottom:0}
+    .overview-date{display:flex;width:42px;height:46px;flex:none;align-items:center;justify-content:center;flex-direction:column;border:1px solid #e4e7ec;border-radius:9px;background:#f8fafc}
+    .overview-date strong{color:#172033;font-size:17px;line-height:1.1}
+    .overview-date small{margin-top:3px;color:#667085;font-size:9px;font-weight:750;text-transform:uppercase}
+    .overview-copy{display:block;min-width:0;flex:1}
+    .overview-copy strong,.overview-copy small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .overview-copy strong{color:#344054;font-size:12px;font-weight:700}
+    .overview-copy small{margin-top:4px;color:#667085;font-size:10px}
+    .overview-arrow,.overview-exam-icon{display:grid;width:34px;height:34px;flex:none;place-items:center;border-radius:9px;background:#eef2ff;color:#4338ca}
+    .overview-exam-icon{background:#f4f3ff;color:#6938ef}
+    .publish-state{padding:5px 8px;border-radius:20px;background:#ecfdf3;color:#027a48;font-size:9px;font-weight:750;white-space:nowrap}
+    .publish-state.unpublished{background:#fffaeb;color:#b54708}
+    .compact-empty{min-height:145px}
     .primary-column,.secondary-column{display:grid;min-width:0;gap:16px}
     .surface-card{min-width:0;padding:20px;border:1px solid #e4e7ec;border-radius:11px;background:#fff;box-shadow:0 1px 2px rgba(16,24,40,.04)}
     .card-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
@@ -260,7 +324,7 @@ interface Stat {
     .queue-skeleton{display:grid;gap:15px;margin-top:20px}
     .queue-skeleton span{height:34px;border-radius:7px;background:#f2f4f7}
     @media(max-width:1100px){.metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.workspace-grid{grid-template-columns:minmax(0,1fr)}.secondary-column{grid-template-columns:repeat(2,minmax(0,1fr))}}
-    @media(max-width:700px){.page-intro{flex-direction:column;gap:16px}.intro-actions{width:100%;align-items:stretch;flex-direction:row;justify-content:space-between;flex-wrap:wrap}.school-context{flex:1}.section-heading{align-items:flex-start;flex-direction:column}.updated-caption{font-size:10px}.secondary-column{grid-template-columns:1fr}.surface-card{padding:16px}.card-footer{align-items:flex-start;flex-direction:column}}
+    @media(max-width:700px){.overview-grid{grid-template-columns:1fr}.page-intro{flex-direction:column;gap:16px}.intro-actions{width:100%;align-items:stretch;flex-direction:row;justify-content:space-between;flex-wrap:wrap}.school-context{flex:1}.section-heading{align-items:flex-start;flex-direction:column}.updated-caption{font-size:10px}.secondary-column{grid-template-columns:1fr}.surface-card{padding:16px}.card-footer{align-items:flex-start;flex-direction:column}}
     @media(max-width:430px){.metric-grid{grid-template-columns:1fr 1fr;gap:9px}.metric-card{min-height:142px;padding:13px}.metric-value{font-size:22px}.metric-sub{white-space:normal}.chart-area{grid-template-columns:27px minmax(0,1fr);gap:5px}.chart-columns{gap:5px}.chart-day small{font-size:8px}.attendance-status{align-items:flex-start;flex-direction:column}.availability-grid{grid-template-columns:1fr 1fr}}
     @media(max-width:340px){.metric-grid{grid-template-columns:1fr}.intro-copy h1{font-size:25px}}
     @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;scroll-behavior:auto!important}}
@@ -285,6 +349,12 @@ export class DashboardComponent implements OnInit {
   ops = signal<any>(null);
   diaryPending = signal(0);
   diarySubmitted = signal(0);
+  calendarLoading = signal(true);
+  calendarError = signal<string | null>(null);
+  calendarEvents = signal<any[]>([]);
+  examLoading = signal(true);
+  examError = signal<string | null>(null);
+  examinations = signal<any[]>([]);
   canSeeAcademicOps = false;
   canSeeDiaryCompliance = false;
   canCreateAdmission = false;
@@ -349,6 +419,24 @@ export class DashboardComponent implements OnInit {
         this.loading.set(false);
       }
     });
+    this.api.getCalendar(this.ctx.schoolId).subscribe({
+      next: events => { this.calendarEvents.set(events ?? []); this.calendarLoading.set(false); },
+      error: () => { this.calendarError.set('Could not load school calendar events.'); this.calendarLoading.set(false); }
+    });
+    this.api.getExaminations(this.ctx.schoolId, this.ctx.academicYearId).subscribe({
+      next: exams => { this.examinations.set(exams ?? []); this.examLoading.set(false); },
+      error: () => { this.examError.set('Could not load examinations.'); this.examLoading.set(false); }
+    });
+    if (this.canSeeAnalytics) {
+      this.api.getClasses(this.ctx.schoolId).subscribe({
+        next: classes => {
+          const sectionCount = (classes ?? []).reduce((total: number, item: any) => total + (item.sections?.length ?? 0), 0);
+          const current = this.stats().filter(item => item.label !== 'Classes & sections');
+          current.push({ label: 'Classes & sections', value: String(classes?.length ?? 0), sub: `${sectionCount} configured sections`, icon: 'pi pi-sitemap', link: '/academics' });
+          this.stats.set(current);
+        }
+      });
+    }
     if (this.canSeeAcademicOps) {
       this.api.getOpsToday(this.ctx.schoolId, this.ctx.academicYearId).subscribe({
         next: data => { this.ops.set(data); this.opsLoading.set(false); },
@@ -369,6 +457,15 @@ export class DashboardComponent implements OnInit {
     } else {
       this.diaryLoading.set(false);
     }
+  }
+
+  upcomingEvents(): any[] {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return this.calendarEvents()
+      .filter(event => event.eventDate && new Date(`${event.eventDate}T00:00:00`).getTime() >= today.getTime())
+      .sort((a, b) => new Date(`${a.eventDate}T00:00:00`).getTime() - new Date(`${b.eventDate}T00:00:00`).getTime())
+      .slice(0, 4);
   }
 
   private getGreeting(): string {
