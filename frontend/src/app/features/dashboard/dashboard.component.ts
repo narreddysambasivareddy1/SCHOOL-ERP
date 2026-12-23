@@ -210,6 +210,20 @@ interface Stat {
       </div>
 
       <div class="overview-grid">
+        @if (canSeeAnalytics) {
+          <section class="surface-card overview-card">
+            <div class="card-heading"><div><span class="section-label">STUDENT DISTRIBUTION</span><h3>Students by class</h3><p>Current academic-year enrollments, grouped by class.</p></div><a routerLink="/students" class="text-link">Student directory <i class="pi pi-arrow-up-right"></i></a></div>
+            @if (distributionLoading()) { <div class="queue-skeleton"><span></span><span></span><span></span></div> }
+            @else if (classDistribution().length) {
+              <div class="distribution-list">
+                @for (item of classDistribution(); track item.className) {
+                  <div class="distribution-row"><span class="distribution-name">{{ item.className }}</span><span class="distribution-track"><span [style.width.%]="distributionWidth(item.studentCount)"></span></span><strong>{{ item.studentCount }}</strong></div>
+                }
+              </div>
+            } @else { <div class="empty-state compact-empty"><strong>No active class enrollments</strong><p>Current-year class distribution will appear after students are enrolled.</p></div> }
+            @if (distributionError()) { <div class="inline-error" role="alert">{{ distributionError() }}</div> }
+          </section>
+        }
         <section class="surface-card overview-card">
           <div class="card-heading">
             <div><span class="section-label">ACADEMIC PLANNING</span><h3>Examinations</h3><p>Latest examinations created for this academic year.</p></div>
@@ -286,6 +300,12 @@ interface Stat {
     .admission-status.confirmed{background:#ecfdf3;color:#027a48}
     .admission-status.rejected{background:#fef3f2;color:#b42318}
     .overview-list{display:grid;margin-top:14px}
+    .distribution-list{display:grid;gap:13px;margin-top:20px}
+    .distribution-row{display:grid;grid-template-columns:minmax(65px,.55fr) minmax(80px,1fr) 32px;align-items:center;gap:10px}
+    .distribution-name{overflow:hidden;color:#475467;font-size:11px;text-overflow:ellipsis;white-space:nowrap}
+    .distribution-track{height:9px;overflow:hidden;border-radius:20px;background:#f2f4f7}
+    .distribution-track span{display:block;height:100%;min-width:2px;border-radius:20px;background:linear-gradient(90deg,#0f9f82,#36b79c)}
+    .distribution-row strong{color:#344054;font-size:11px;text-align:right;font-variant-numeric:tabular-nums}
     .overview-list-item{display:flex;min-width:0;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #eaecf0}
     .overview-list-item:last-child{border-bottom:0}
     .overview-date{display:flex;width:42px;height:46px;flex:none;align-items:center;justify-content:center;flex-direction:column;border:1px solid #e4e7ec;border-radius:9px;background:#f8fafc}
@@ -403,6 +423,9 @@ export class DashboardComponent implements OnInit {
   activityLoading = signal(true);
   activityError = signal<string | null>(null);
   recentActivity = signal<any[]>([]);
+  distributionLoading = signal(true);
+  distributionError = signal<string | null>(null);
+  classDistribution = signal<any[]>([]);
   canSeeAcademicOps = false;
   canSeeDiaryCompliance = false;
   canCreateAdmission = false;
@@ -494,6 +517,10 @@ export class DashboardComponent implements OnInit {
       error: () => { this.examError.set('Could not load examinations.'); this.examLoading.set(false); }
     });
     if (this.canSeeAnalytics) {
+      this.api.getClassDistribution(this.ctx.schoolId, this.ctx.academicYearId).subscribe({
+        next: rows => { this.classDistribution.set(rows ?? []); this.distributionLoading.set(false); },
+        error: () => { this.distributionError.set('Could not load student distribution.'); this.distributionLoading.set(false); }
+      });
       this.api.getClasses(this.ctx.schoolId).subscribe({
         next: classes => {
           const sectionCount = (classes ?? []).reduce((total: number, item: any) => total + (item.sections?.length ?? 0), 0);
@@ -523,6 +550,11 @@ export class DashboardComponent implements OnInit {
     } else {
       this.diaryLoading.set(false);
     }
+  }
+
+  distributionWidth(count: number): number {
+    const maximum = Math.max(1, ...this.classDistribution().map(row => Number(row.studentCount) || 0));
+    return Math.max(2, (Number(count) / maximum) * 100);
   }
 
   admissionInitials(row: any): string {

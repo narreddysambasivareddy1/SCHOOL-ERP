@@ -12,6 +12,20 @@ namespace SchoolERP.API.Controllers;
 [Authorize]
 public class DashboardController(AppDbContext db) : ControllerBase
 {
+    [HttpGet("class-distribution")]
+    public async Task<IActionResult> GetClassDistribution(Guid schoolId, [FromQuery] Guid academicYearId, CancellationToken ct)
+    {
+        var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
+        var distribution = await db.StudentEnrollments
+            .Where(e => e.TenantId == tenantId && e.AcademicYearId == academicYearId && e.EffectiveTo == null
+                && e.Student!.SchoolId == schoolId)
+            .GroupBy(e => e.Class!.Name)
+            .Select(g => new { className = g.Key, studentCount = g.Count() })
+            .OrderBy(x => x.className)
+            .ToListAsync(ct);
+        return Ok(distribution);
+    }
+
     [HttpGet]
     public async Task<IActionResult> Get(Guid schoolId, [FromQuery] Guid academicYearId, CancellationToken ct)
     {
