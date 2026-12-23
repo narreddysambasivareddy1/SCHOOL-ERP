@@ -410,3 +410,151 @@ html body .app-shell .main-content .empty {
 }
 .platform-kicker, .platform-login-card h2 { color: #20243a; }
 .platform-kicker { color: #665ce7 !important; }
+
+
+/* FINAL OVERRIDE — loaded after styles.scss, premium-education.scss and this file's base theme. */
+html body .app-shell,
+html body .app-shell .layout,
+html body .app-shell .main-content {
+  background: #f3f5f9 !important;
+  background-image: none !important;
+}
+html body .app-shell .sidebar,
+html body .app-shell .sidebar.open {
+  background: #101b33 !important;
+  background-image: none !important;
+  color: #f8fafc !important;
+  border-right: 1px solid #263653 !important;
+  box-shadow: none !important;
+}
+html body .app-shell .sidebar .sidebar-brand {
+  background: #101b33 !important;
+  border-bottom: 1px solid #263653 !important;
+}
+html body .app-shell .sidebar .sidebar-brand-copy strong { color: #fff !important; }
+html body .app-shell .sidebar .sidebar-brand-copy small { color: #9eacc3 !important; }
+html body .app-shell .sidebar nav .nav-label {
+  color: #8fa0bb !important;
+  letter-spacing: .13em !important;
+}
+html body .app-shell .sidebar nav .nav-item {
+  color: #c8d2e2 !important;
+  background: transparent !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
+}
+html body .app-shell .sidebar nav .nav-item .nav-icon { color: #94a6c2 !important; }
+html body .app-shell .sidebar nav .nav-item:hover {
+  color: #fff !important;
+  background: #1c2b49 !important;
+}
+html body .app-shell .sidebar nav .nav-item.active {
+  color: #fff !important;
+  background: #293b61 !important;
+  box-shadow: inset 3px 0 #818cf8 !important;
+}
+html body .app-shell .sidebar nav .nav-item.active .nav-icon { color: #a5b4fc !important; }
+html body .app-shell .sidebar .sidebar-footer {
+  background: #172541 !important;
+  border: 1px solid #2b3c59 !important;
+  color: #e5eaf3 !important;
+  box-shadow: none !important;
+}
+html body .app-shell .sidebar .sidebar-footer strong { color: #fff !important; }
+html body .app-shell .sidebar .sidebar-footer p { color: #aebbd0 !important; }
+html body .app-shell .sidebar .collapse-btn {
+  background: #1b2a47 !important;
+  border: 1px solid #3b4b67 !important;
+  color: #e5eaf3 !important;
+}
+html body .app-shell .topbar {
+  background: #fff !important;
+  background-image: none !important;
+  border-bottom: 1px solid #e4e7ec !important;
+  box-shadow: 0 1px 2px rgba(16,24,40,.04) !important;
+  backdrop-filter: none !important;
+}
+html body .app-shell .main-content {
+  background: #f3f5f9 !important;
+  background-image: none !important;
+}
+html body .main-content .dashboard .metric-card,
+html body .main-content .dashboard .surface-card {
+  background: #fff !important;
+  background-image: none !important;
+  border: 1px solid #e4e7ec !important;
+  border-radius: 11px !important;
+  box-shadow: 0 1px 3px rgba(16,24,40,.05) !important;
+  backdrop-filter: none !important;
+}
+html body .main-content .dashboard .metric-card:hover {
+  box-shadow: 0 8px 20px rgba(16,24,40,.08) !important;
+}
+html body .main-content .dashboard .primary-action {
+  background: #4338ca !important;
+  background-image: none !important;
+  border-color: #4338ca !important;
+  box-shadow: none !important;
+}
+@media (max-width: 768px) {
+  html body .app-shell .sidebar,
+  html body .app-shell .sidebar.open {
+    background: #101b33 !important;
+    background-image: none !important;
+  }
+}
+
+
+/* Definitive EdPulse neutral/navy theme.
+   Keep selector specificity equal to the legacy !important rules above. */
+html body .app-shell {
+  background: #f3f5f9 !important;
+  background-image: none !important;
+}
+html body .app-shell .layout {
+  background: #f3f5f9 !important;
+  background-image: none !important;
+}
+html body .app-shell .sidebar {
+  background: #101b33 !important;
+  background-image: none !important;
+  color: #f8fafc !important;
+  border-right: 1px solid #263653 !important;
+}
+html body .app-shell .sidebar-brand {
+  background: #101b33 !important;
+  border-bottom: 1px solid #263653 !important;
+}
+html body .app-shell .sidebar-brand .logo,
+html body .app-shell .sidebar-brand .logo-img {
+  background: #087f8c !important;
+  box-shadow: none !important;
+}
+html body .app-shell .sidebar-brand-copy strong { color: #fff !important; }
+html body .app-shell .sidebar-brand-copy small { color: #a8b6cc !important; }
+html body .app-shell .nav-label { color: #8fa0bb !important; }
+html body .app-shell .sidebar .nav-item {
+  color: #c8d2e2 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+html body .app-shell .sidebar .nav-item .nav-icon { color: #94a6c2 !important; }
+html body .app-shell .sidebar .nav-item:hover {
+  color: #fff !important;
+  background: #1c2b49 !important;
+}
+html body .app-shell .sidebar .nav-item.active {
+  color: #fff !important;
+  background: #293b61 !important;
+  box-shadow: inset 3px 0 #818cf8 !important;
+}
+html body .app-shell .sidebar-footer {
+  background: #172541 !important;
+  border: 1px solid #2b3c59 !important;
+  color: #e5eaf3 !important;
+}
+html body .app-shell .sidebar-footer p { color: #aebbd0 !important; }
+html body .app-shell .main-content {
+  background: #f3f5f9 !important;
+  background-image: none !important;
+}

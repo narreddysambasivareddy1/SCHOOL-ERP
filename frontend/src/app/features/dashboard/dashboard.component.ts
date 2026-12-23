@@ -153,117 +153,213 @@ interface Stat {
           </section>
         </aside>
       </div>
+
+      @if (canCreateAdmission) {
+        <section class="surface-card admissions-card">
+          <div class="card-heading">
+            <div><span class="section-label">ADMISSIONS</span><h3>Recent registrations</h3><p>Latest student applications recorded by the admissions team.</p></div>
+            <a routerLink="/registrations" class="text-link">Open admissions <i class="pi pi-arrow-up-right"></i></a>
+          </div>
+          @if (admissionsLoading()) {
+            <div class="queue-skeleton"><span></span><span></span><span></span></div>
+          } @else if (recentAdmissions().length) {
+            <div class="admission-list">
+              @for (row of recentAdmissions(); track row.id) {
+                <article class="admission-row">
+                  <span class="admission-avatar">{{ admissionInitials(row) }}</span>
+                  <span class="overview-copy"><strong>{{ row.firstName }} {{ row.lastName }}</strong><small>{{ row.registrationNumber }} · {{ row.className || "Class pending" }} · {{ row.sectionName || "Section pending" }}</small></span>
+                  <span class="admission-status" [class.confirmed]="row.status === 'Confirmed'" [class.rejected]="row.status === 'Rejected'">{{ row.status || "Registered" }}</span>
+                </article>
+              }
+            </div>
+          } @else {
+            <div class="empty-state compact-empty"><span class="empty-icon"><i class="pi pi-user-plus"></i></span><strong>No registrations yet</strong><p>New admissions will appear here when recorded.</p></div>
+          }
+          @if (admissionsError()) { <div class="inline-error" role="alert">{{ admissionsError() }}</div> }
+        </section>
+      }
+
+      <div class="overview-grid">
+        <section class="surface-card overview-card">
+          <div class="card-heading">
+            <div><span class="section-label">SCHOOL CALENDAR</span><h3>Upcoming events</h3><p>Scheduled activities and important school dates.</p></div>
+            <a routerLink="/calendar" class="text-link">Open calendar <i class="pi pi-arrow-up-right"></i></a>
+          </div>
+          @if (calendarLoading()) {
+            <div class="queue-skeleton"><span></span><span></span><span></span></div>
+          } @else if (upcomingEvents().length) {
+            <div class="overview-list">
+              @for (event of upcomingEvents(); track event.id) {
+                <article class="overview-list-item">
+                  <span class="overview-date"><strong>{{ event.eventDate | date:'d' }}</strong><small>{{ event.eventDate | date:'MMM' }}</small></span>
+                  <span class="overview-copy"><strong>{{ event.title }}</strong><small>{{ event.kind || 'School event' }}</small></span>
+                  <span class="overview-arrow"><i class="pi pi-calendar"></i></span>
+                </article>
+              }
+            </div>
+          } @else {
+            <div class="empty-state compact-empty"><span class="empty-icon"><i class="pi pi-calendar"></i></span><strong>No upcoming events</strong><p>New school calendar events will appear here when scheduled.</p></div>
+          }
+          @if (calendarError()) { <div class="inline-error" role="alert">{{ calendarError() }}</div> }
+        </section>
+
+        <section class="surface-card overview-card">
+          <div class="card-heading">
+            <div><span class="section-label">ACADEMIC PLANNING</span><h3>Examinations</h3><p>Latest examinations created for this academic year.</p></div>
+            <a routerLink="/examinations" class="text-link">View exams <i class="pi pi-arrow-up-right"></i></a>
+          </div>
+          @if (examLoading()) {
+            <div class="queue-skeleton"><span></span><span></span><span></span></div>
+          } @else if (examinations().length) {
+            <div class="overview-list">
+              @for (exam of examinations().slice(0, 4); track exam.id) {
+                <article class="overview-list-item">
+                  <span class="overview-exam-icon"><i class="pi pi-file-edit"></i></span>
+                  <span class="overview-copy"><strong>{{ exam.name }}</strong><small>{{ exam.term || 'Academic assessment' }}</small></span>
+                  <span class="publish-state" [class.unpublished]="!exam.isPublished">{{ exam.isPublished ? 'Published' : 'Draft' }}</span>
+                </article>
+              }
+            </div>
+          } @else {
+            <div class="empty-state compact-empty"><span class="empty-icon"><i class="pi pi-file-edit"></i></span><strong>No examinations yet</strong><p>Examinations created for this academic year will appear here.</p></div>
+          }
+          @if (examError()) { <div class="inline-error" role="alert">{{ examError() }}</div> }
+        </section>
+      </div>
     </div>
   `,
   styles: [`
-    :host{display:block;color:#17233f}
+    :host{display:block;color:#172033}
     .dashboard{width:100%;max-width:1600px;margin:0 auto}
-    .page-intro{display:flex;justify-content:space-between;align-items:flex-start;gap:28px;margin:0 0 30px;padding:0 0 24px;border-bottom:1px solid #e5eaf3}
+    .page-intro{display:flex;justify-content:space-between;align-items:flex-start;gap:28px;margin:0 0 28px;padding:0 0 24px;border-bottom:1px solid #e4e8ef}
     .intro-copy{min-width:0}
-    .eyebrow,.section-label{display:block;color:#777f9a;font-size:10px;font-weight:800;letter-spacing:.14em}
+    .eyebrow,.section-label{display:block;color:#667085;font-size:10px;font-weight:800;letter-spacing:.12em}
     .eyebrow{display:flex;align-items:center;gap:9px;margin:2px 0 12px}
-    .eyebrow-separator{color:#c0c7d5}
-    .live-dot{width:7px;height:7px;flex:none;border-radius:50%;background:#16a078;box-shadow:0 0 0 3px #e2f5ee}
-    .intro-copy h1{margin:0;color:#192844;font-size:clamp(27px,3vw,36px);font-weight:800;letter-spacing:-.045em;line-height:1.15}
-    .intro-subtitle{margin:8px 0 12px;color:#71809a;font-size:14px}
-    .intro-date{display:flex;align-items:center;gap:7px;color:#8792a7;font-size:12px}
+    .eyebrow-separator{color:#c0c7d2}
+    .live-dot{width:7px;height:7px;flex:none;border-radius:50%;background:#15966c}
+    .intro-copy h1{margin:0;color:#172033;font-size:clamp(27px,3vw,36px);font-weight:750;letter-spacing:-.04em;line-height:1.15}
+    .intro-subtitle{margin:8px 0 12px;color:#667085;font-size:14px}
+    .intro-date{display:flex;align-items:center;gap:7px;color:#667085;font-size:12px}
     .intro-actions{display:flex;align-items:flex-end;flex-direction:column;gap:12px}
-    .school-context{display:flex;align-items:center;gap:10px;padding:9px 12px;border:1px solid #e7ebf3;border-radius:12px;background:#fff}
-    .school-icon{display:grid;width:34px;height:34px;place-items:center;border-radius:10px;background:#e0f2fe;color:#0369a1}
+    .school-context{display:flex;align-items:center;gap:10px;padding:9px 12px;border:1px solid #e4e7ec;border-radius:10px;background:#fff}
+    .school-icon{display:grid;width:34px;height:34px;place-items:center;border-radius:9px;background:#eef2ff;color:#4338ca}
     .school-context strong,.school-context small{display:block}
-    .school-context strong{color:#283653;font-size:12px;font-weight:750}
-    .school-context small{margin-top:2px;color:#8a95a9;font-size:10px}
-    .primary-action{display:inline-flex;min-height:40px;align-items:center;gap:8px;padding:0 14px;border:1px solid #0369a1;border-radius:10px;background:linear-gradient(135deg,#0284c7,#059669);color:#fff;font-size:12px;font-weight:750;text-decoration:none;box-shadow:0 4px 12px rgba(2,132,199,.22);transition:filter .15s ease,transform .15s ease}
-    .primary-action:hover{filter:brightness(.95);transform:translateY(-1px)}
-    .error-banner{display:flex;align-items:center;gap:10px;margin:0 0 20px;padding:12px 14px;border:1px solid #f2d4d7;border-radius:11px;background:#fff5f5;color:#a23d4b;font-size:13px}
-    .section-block{margin-bottom:30px}
+    .school-context strong{color:#172033;font-size:12px;font-weight:750}
+    .school-context small{margin-top:2px;color:#667085;font-size:10px}
+    .primary-action{display:inline-flex;min-height:40px;align-items:center;gap:8px;padding:0 15px;border:1px solid #4338ca;border-radius:9px;background:#4338ca;color:#fff;font-size:12px;font-weight:700;text-decoration:none;transition:background .15s ease}
+    .primary-action:hover{background:#3730a3}
+    .error-banner{display:flex;align-items:center;gap:10px;margin:0 0 20px;padding:12px 14px;border:1px solid #fecdca;border-radius:9px;background:#fff5f4;color:#b42318;font-size:13px}
+    .section-block{margin-bottom:28px}
     .section-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin:0 0 14px}
-    .section-heading h2{margin:4px 0 0;color:#243451;font-size:19px;font-weight:800;letter-spacing:-.025em}
-    .live-caption,.updated-caption{display:flex;align-items:center;gap:8px;color:#8792a7;font-size:11px}
+    .section-heading h2{margin:4px 0 0;color:#172033;font-size:19px;font-weight:750;letter-spacing:-.025em}
+    .live-caption,.updated-caption{display:flex;align-items:center;gap:8px;color:#667085;font-size:11px}
     .live-caption .live-dot{width:6px;height:6px}
-    .metric-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
-    .metric-card{display:flex;min-width:0;min-height:158px;flex-direction:column;padding:17px 18px 16px;border:1px solid #e6ebf3;border-radius:15px;background:#fff;color:inherit;text-decoration:none;box-shadow:0 2px 8px rgba(25,42,78,.035);transition:border-color .16s ease,box-shadow .16s ease,transform .16s ease}
-    a.metric-card:hover{border-color:#7dd3fc;box-shadow:0 10px 24px rgba(2,132,199,.12);transform:translateY(-2px)}
+    .metric-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}
+    .metric-card{display:flex;min-width:0;min-height:158px;flex-direction:column;padding:18px;border:1px solid #e4e7ec;border-radius:11px;background:#fff;color:inherit;text-decoration:none;box-shadow:0 1px 2px rgba(16,24,40,.04);transition:border-color .15s ease,box-shadow .15s ease,transform .15s ease}
+    a.metric-card:hover{border-color:#a5b4fc;box-shadow:0 5px 16px rgba(16,24,40,.08);transform:translateY(-1px)}
     .metric-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:13px}
-    .metric-icon{display:grid;width:37px;height:37px;place-items:center;border-radius:11px;font-size:15px}
-    .metric-icon.students{background:#e0f2fe;color:#0369a1}
-    .metric-icon.staff{background:#eaf4ff;color:#3478c8}
-    .metric-icon.attendance{background:#e8f7f1;color:#16866b}
-    .metric-icon.fees{background:#fff4e5;color:#a66d1f}
-    .metric-link{color:#a3acc0;font-size:11px}
-    .metric-label{color:#77849b;font-size:11px;font-weight:700}
-    .metric-value{display:block;overflow:hidden;margin:5px 0 4px;color:#1d2b49;font-size:clamp(21px,2vw,27px);font-weight:820;letter-spacing:-.04em;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}
-    .metric-sub{overflow:hidden;color:#9aa4b5;font-size:10px;text-overflow:ellipsis;white-space:nowrap}
+    .metric-icon{display:grid;width:36px;height:36px;place-items:center;border-radius:9px;font-size:15px}
+    .metric-icon.students{background:#eef2ff;color:#4338ca}
+    .metric-icon.staff{background:#eff6ff;color:#2563eb}
+    .metric-icon.attendance{background:#ecfdf3;color:#039855}
+    .metric-icon.fees{background:#fffaeb;color:#b54708}
+    .metric-link{color:#98a2b3;font-size:11px}
+    .metric-label{color:#475467;font-size:11px;font-weight:650}
+    .metric-value{display:block;overflow:hidden;margin:6px 0 4px;color:#101828;font-size:clamp(21px,2vw,28px);font-weight:780;letter-spacing:-.035em;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}
+    .metric-sub{overflow:hidden;color:#667085;font-size:10px;text-overflow:ellipsis;white-space:nowrap}
     .work-heading{margin-bottom:14px}
-    .workspace-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(310px,.9fr);gap:16px;align-items:start}
+    .workspace-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(300px,.9fr);gap:16px;align-items:start}
+    .overview-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}
+    .admissions-card{margin-top:16px}
+    .admission-list{display:grid;margin-top:12px}
+    .admission-row{display:flex;min-width:0;align-items:center;gap:11px;padding:11px 0;border-bottom:1px solid #eaecf0}
+    .admission-row:last-child{border-bottom:0}
+    .admission-avatar{display:grid;width:34px;height:34px;flex:none;place-items:center;border-radius:50%;background:#eaf7f2;color:#08785b;font-size:11px;font-weight:800}
+    .admission-status{padding:5px 8px;border-radius:20px;background:#fffaeb;color:#b54708;font-size:9px;font-weight:750;white-space:nowrap}
+    .admission-status.confirmed{background:#ecfdf3;color:#027a48}
+    .admission-status.rejected{background:#fef3f2;color:#b42318}
+    .overview-list{display:grid;margin-top:14px}
+    .overview-list-item{display:flex;min-width:0;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #eaecf0}
+    .overview-list-item:last-child{border-bottom:0}
+    .overview-date{display:flex;width:42px;height:46px;flex:none;align-items:center;justify-content:center;flex-direction:column;border:1px solid #e4e7ec;border-radius:9px;background:#f8fafc}
+    .overview-date strong{color:#172033;font-size:17px;line-height:1.1}
+    .overview-date small{margin-top:3px;color:#667085;font-size:9px;font-weight:750;text-transform:uppercase}
+    .overview-copy{display:block;min-width:0;flex:1}
+    .overview-copy strong,.overview-copy small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .overview-copy strong{color:#344054;font-size:12px;font-weight:700}
+    .overview-copy small{margin-top:4px;color:#667085;font-size:10px}
+    .overview-arrow,.overview-exam-icon{display:grid;width:34px;height:34px;flex:none;place-items:center;border-radius:9px;background:#eef2ff;color:#4338ca}
+    .overview-exam-icon{background:#f4f3ff;color:#6938ef}
+    .publish-state{padding:5px 8px;border-radius:20px;background:#ecfdf3;color:#027a48;font-size:9px;font-weight:750;white-space:nowrap}
+    .publish-state.unpublished{background:#fffaeb;color:#b54708}
+    .compact-empty{min-height:145px}
     .primary-column,.secondary-column{display:grid;min-width:0;gap:16px}
-    .surface-card{min-width:0;padding:20px;border:1px solid #e6ebf3;border-radius:16px;background:#fff;box-shadow:0 2px 8px rgba(25,42,78,.035)}
+    .surface-card{min-width:0;padding:20px;border:1px solid #e4e7ec;border-radius:11px;background:#fff;box-shadow:0 1px 2px rgba(16,24,40,.04)}
     .card-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
-    .card-heading h3{margin:5px 0 0;color:#243451;font-size:16px;font-weight:800;letter-spacing:-.02em}
-    .card-heading p,.card-description{margin:6px 0 0;color:#8994a8;font-size:11px;line-height:1.55}
-    .text-link{display:inline-flex;flex:none;align-items:center;gap:7px;padding-top:4px;color:#0284c7;font-size:11px;font-weight:750;text-decoration:none}
+    .card-heading h3{margin:5px 0 0;color:#172033;font-size:16px;font-weight:750;letter-spacing:-.02em}
+    .card-heading p,.card-description{margin:6px 0 0;color:#667085;font-size:11px;line-height:1.55}
+    .text-link{display:inline-flex;flex:none;align-items:center;gap:6px;color:#4338ca;font-size:11px;font-weight:700;text-decoration:none}
     .text-link:hover{text-decoration:underline}
-    .attendance-status{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:18px 0 10px;padding:13px 15px;border-radius:12px;background:#f6f7fc}
-    .attendance-total{display:flex;align-items:baseline;gap:10px;min-width:0}
-    .attendance-total strong{color:#1e2e4d;font-size:29px;font-weight:820;letter-spacing:-.045em;font-variant-numeric:tabular-nums}
-    .attendance-total span{color:#74819a;font-size:11px}
-    .status-pill{display:inline-flex;align-items:center;gap:6px;flex:none;padding:6px 9px;border:1px solid #cfeadd;border-radius:999px;background:#eef9f3;color:#177c60;font-size:10px;font-weight:750}
-    .status-pill.pending{border-color:#f1dfbf;background:#fff8eb;color:#98661e}
-    .chart-area{display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;height:218px;margin-top:15px}
-    .chart-y-axis{display:flex;flex-direction:column;justify-content:space-between;padding-bottom:35px;color:#a0aabc;font-size:9px}
-    .chart-columns{display:grid;gap:10px;align-items:end;border-bottom:1px solid #e8edf4;background:repeating-linear-gradient(to top,transparent 0,transparent calc(25% - 1px),#f0f2f7 calc(25% - 1px),#f0f2f7 25%)}
-    .chart-day{display:flex;min-width:0;height:100%;flex-direction:column;align-items:center;justify-content:flex-end;gap:5px}
-    .bar-track{display:flex;width:100%;height:145px;align-items:flex-end;justify-content:center}
-    .bar-track span{width:min(28px,68%);min-height:3px;border-radius:6px 6px 2px 2px;background:#38bdf8;transition:height .25s ease}
-    .chart-day.latest .bar-track span{background:linear-gradient(180deg,#0284c7,#059669)}
-    .chart-day strong{color:#53617b;font-size:10px;font-weight:750;font-variant-numeric:tabular-nums}
-    .chart-day small{color:#8792a7;font-size:9px}
-    .chart-day .chart-date{margin-top:-4px;color:#a4adbc}
-    .chart-skeleton{display:grid;grid-template-columns:repeat(7,1fr);gap:12px;height:170px;align-items:end;padding:12px 5px}
-    .chart-skeleton span{height:48%;border-radius:7px 7px 2px 2px;background:linear-gradient(180deg,#eff0fb,#f6f7fc)}
-    .chart-skeleton span:nth-child(2n){height:78%}
-    .chart-skeleton span:nth-child(3n){height:60%}
-    .empty-state{display:grid;min-height:170px;place-content:center;justify-items:center;text-align:center}
-    .empty-icon{display:grid;width:40px;height:40px;place-items:center;border-radius:12px;background:#e0f2fe;color:#0369a1}
-    .empty-state strong{margin-top:9px;color:#34425f;font-size:12px}
-    .empty-state p{margin:5px 0 0;color:#8994a8;font-size:10px}
-    .card-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:13px;padding-top:12px;border-top:1px solid #edf0f5;color:#929db0;font-size:10px}
-    .card-footer span,.card-footer a{display:flex;align-items:center;gap:6px}
-    .card-footer a{color:#0284c7;font-weight:750;text-decoration:none}
+    .attendance-status{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:20px 0 12px;padding:13px 14px;border:1px solid #eaecf0;border-radius:9px;background:#f9fafb}
+    .attendance-total strong{display:block;color:#101828;font-size:24px;font-weight:780;letter-spacing:-.035em}
+    .attendance-total span{display:block;margin-top:3px;color:#667085;font-size:10px}
+    .status-pill{display:inline-flex;align-items:center;gap:6px;padding:6px 9px;border-radius:20px;background:#ecfdf3;color:#027a48;font-size:10px;font-weight:700}
+    .status-pill.pending{background:#fffaeb;color:#b54708}
+    .chart-area{display:grid;grid-template-columns:35px minmax(0,1fr);gap:9px;min-height:210px;margin-top:12px}
+    .chart-y-axis{display:flex;flex-direction:column;justify-content:space-between;padding:0 0 44px;color:#98a2b3;font-size:9px;text-align:right}
+    .chart-columns{display:grid;gap:9px;min-width:0}
+    .chart-day{display:flex;min-width:0;align-items:center;flex-direction:column;gap:5px}
+    .bar-track{display:flex;width:100%;height:145px;align-items:flex-end;overflow:hidden;border-bottom:1px solid #d0d5dd;border-radius:5px 5px 0 0;background:repeating-linear-gradient(to bottom,#fff 0,#fff 35px,#f2f4f7 36px,#fff 37px)}
+    .bar-track span{display:block;width:100%;min-height:2px;border-radius:5px 5px 0 0;background:#6366f1}
+    .chart-day.latest .bar-track span{background:#4338ca}
+    .chart-day strong{color:#344054;font-size:10px;font-weight:700}
+    .chart-day small{color:#667085;font-size:9px}
+    .chart-day .chart-date{color:#98a2b3}
+    .card-footer{display:flex;justify-content:space-between;gap:12px;margin-top:16px;padding-top:13px;border-top:1px solid #eaecf0;color:#667085;font-size:10px}
+    .card-footer a{color:#4338ca;font-weight:650;text-decoration:none}
+    .empty-state{display:flex;min-height:160px;align-items:center;justify-content:center;flex-direction:column;text-align:center}
+    .empty-state strong{margin-top:10px;color:#344054;font-size:12px}
+    .empty-state p{max-width:270px;margin:5px 0 0;color:#667085;font-size:10px;line-height:1.5}
+    .empty-icon{display:grid;width:38px;height:38px;place-items:center;border-radius:10px;background:#f2f4f7;color:#667085}
+    .chart-skeleton{display:grid;height:170px;grid-template-columns:repeat(7,1fr);align-items:end;gap:10px;padding:10px 0}
+    .chart-skeleton span{height:45%;border-radius:5px 5px 0 0;background:#f2f4f7}
+    .chart-skeleton span:nth-child(2n){height:70%}
+    .availability-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:17px}
+    .availability-item{min-width:0;padding:12px;border:1px solid #eaecf0;border-radius:9px;background:#fff}
+    .period-label,.teacher-names{display:block;color:#667085;font-size:10px}
+    .availability-item strong{display:block;margin:8px 0;color:#101828;font-size:20px}
+    .availability-item strong small{color:#667085;font-size:10px;font-weight:500}
+    .teacher-names{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     .attention-heading{align-items:center}
-    .attention-count{display:grid;min-width:31px;height:31px;place-items:center;border-radius:10px;background:#d1fae5;color:#047857;font-size:13px;font-weight:800}
-    .card-description{margin:7px 0 11px}
-    .queue-list{display:grid}
-    .queue-item{display:flex;min-width:0;min-height:62px;align-items:center;gap:10px;border-top:1px solid #edf0f5;color:inherit;text-decoration:none}
-    .queue-item:hover .queue-copy strong{color:#0284c7}
-    .queue-icon{display:grid;width:34px;height:34px;flex:none;place-items:center;border-radius:10px;font-size:13px}
-    .queue-icon.enquiries{background:#e0f2fe;color:#0369a1}
-    .queue-icon.finance{background:#eaf7f2;color:#16866b}
-    .queue-icon.staffing{background:#edf5ff;color:#3979bf}
-    .queue-icon.diary{background:#fff5e8;color:#a66d1f}
-    .queue-copy{display:grid;min-width:0;gap:3px}
-    .queue-copy strong{overflow:hidden;color:#34425e;font-size:11px;font-weight:750;text-overflow:ellipsis;white-space:nowrap}
-    .queue-copy small{overflow:hidden;color:#929db0;font-size:9px;text-overflow:ellipsis;white-space:nowrap}
-    .queue-item>b{margin-left:auto;color:#34425e;font-size:11px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+    .attention-count{display:grid;min-width:28px;height:28px;place-items:center;padding:0 7px;border-radius:8px;background:#fff4ed;color:#c4320a;font-size:12px;font-weight:750}
+    .queue-list{margin-top:13px}
+    .queue-item{display:flex;min-width:0;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid #eaecf0;color:inherit;text-decoration:none}
+    .queue-item:last-child{border-bottom:0}
+    .queue-icon{display:grid;width:34px;height:34px;flex:none;place-items:center;border-radius:9px;background:#eef2ff;color:#4338ca}
+    .queue-icon.finance{background:#fffaeb;color:#b54708}
+    .queue-icon.staffing{background:#eff8ff;color:#1570ef}
+    .queue-icon.diary{background:#f4f3ff;color:#6938ef}
+    .queue-copy{display:block;min-width:0;flex:1}
+    .queue-copy strong,.queue-copy small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .queue-copy strong{color:#344054;font-size:11px;font-weight:700}
+    .queue-copy small{margin-top:3px;color:#667085;font-size:10px}
+    .queue-item>b{color:#101828;font-size:11px;font-weight:750}
     .queue-item>b.money-value{font-size:10px}
-    .queue-item>i{color:#b0b8c7;font-size:9px}
-    .role-note{display:flex;align-items:center;gap:7px;margin-top:8px;padding-top:12px;border-top:1px solid #edf0f5;color:#9aa4b5;font-size:9px}
-    .quick-links{display:grid;margin-top:10px}
-    .quick-links a{display:flex;min-height:48px;align-items:center;gap:10px;border-top:1px solid #edf0f5;color:#44516b;font-size:11px;font-weight:700;text-decoration:none}
-    .quick-links a:hover{color:#0284c7}
-    .quick-icon{display:grid;width:29px;height:29px;place-items:center;border-radius:9px;background:#e0f2fe;color:#0369a1}
-    .quick-links a>i:last-child{margin-left:auto;color:#a8b1c0;font-size:10px}
-    .availability-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-top:15px}
-    .availability-item{display:grid;gap:6px;padding:12px;border:1px solid #edf0f5;border-radius:11px;background:#fafbfe}
-    .period-label{color:#78849a;font-size:9px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
-    .availability-item>strong{color:#263653;font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
-    .availability-item>strong small{color:#8994a8;font-size:10px;font-weight:500}
-    .teacher-names{overflow:hidden;color:#8a95a9;font-size:9px;text-overflow:ellipsis;white-space:nowrap}
-    .inline-error{margin-top:9px;color:#a23d4b;font-size:10px}
-    @media(max-width:1120px){.workspace-grid{grid-template-columns:minmax(0,1.2fr) minmax(285px,.9fr)}.metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-    @media(max-width:900px){.workspace-grid{grid-template-columns:1fr}.secondary-column{grid-template-columns:repeat(2,minmax(0,1fr))}}
-    @media(max-width:680px){.page-intro{flex-direction:column;gap:16px}.intro-actions{width:100%;align-items:stretch;flex-direction:row;justify-content:space-between;flex-wrap:wrap}.metric-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.metric-card{min-height:145px;padding:14px}.secondary-column{grid-template-columns:1fr}.section-heading{align-items:flex-start;flex-direction:column}.attendance-status,.attendance-total{align-items:flex-start;flex-direction:column}.card-footer{align-items:flex-start;flex-direction:column}.surface-card{padding:15px}.text-link{font-size:10px}}
-    @media(max-width:390px){.metric-grid{grid-template-columns:1fr}.intro-copy h1{font-size:26px}}
+    .queue-item>.pi-chevron-right{color:#98a2b3;font-size:9px}
+    .role-note{display:flex;align-items:center;gap:7px;margin-top:12px;padding-top:12px;border-top:1px solid #eaecf0;color:#667085;font-size:10px}
+    .shortcuts-card .quick-links{display:grid;gap:3px;margin-top:12px}
+    .quick-links a{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #f2f4f7;color:#344054;font-size:11px;font-weight:650;text-decoration:none}
+    .quick-links a:last-child{border-bottom:0}
+    .quick-links a>span:nth-child(2){flex:1}
+    .quick-links a>.pi-arrow-up-right{color:#98a2b3;font-size:10px}
+    .quick-icon{display:grid;width:29px;height:29px;place-items:center;border-radius:8px;background:#f2f4f7;color:#475467}
+    .inline-error{margin-top:10px;color:#b42318;font-size:10px}
+    .queue-skeleton{display:grid;gap:15px;margin-top:20px}
+    .queue-skeleton span{height:34px;border-radius:7px;background:#f2f4f7}
+    @media(max-width:1100px){.metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.workspace-grid{grid-template-columns:minmax(0,1fr)}.secondary-column{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:700px){.overview-grid{grid-template-columns:1fr}.page-intro{flex-direction:column;gap:16px}.intro-actions{width:100%;align-items:stretch;flex-direction:row;justify-content:space-between;flex-wrap:wrap}.school-context{flex:1}.section-heading{align-items:flex-start;flex-direction:column}.updated-caption{font-size:10px}.secondary-column{grid-template-columns:1fr}.surface-card{padding:16px}.card-footer{align-items:flex-start;flex-direction:column}}
+    @media(max-width:430px){.metric-grid{grid-template-columns:1fr 1fr;gap:9px}.metric-card{min-height:142px;padding:13px}.metric-value{font-size:22px}.metric-sub{white-space:normal}.chart-area{grid-template-columns:27px minmax(0,1fr);gap:5px}.chart-columns{gap:5px}.chart-day small{font-size:8px}.attendance-status{align-items:flex-start;flex-direction:column}.availability-grid{grid-template-columns:1fr 1fr}}
+    @media(max-width:340px){.metric-grid{grid-template-columns:1fr}.intro-copy h1{font-size:25px}}
     @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;scroll-behavior:auto!important}}
   `]
 })
@@ -286,6 +382,15 @@ export class DashboardComponent implements OnInit {
   ops = signal<any>(null);
   diaryPending = signal(0);
   diarySubmitted = signal(0);
+  admissionsLoading = signal(true);
+  admissionsError = signal<string | null>(null);
+  recentAdmissions = signal<any[]>([]);
+  calendarLoading = signal(true);
+  calendarError = signal<string | null>(null);
+  calendarEvents = signal<any[]>([]);
+  examLoading = signal(true);
+  examError = signal<string | null>(null);
+  examinations = signal<any[]>([]);
   canSeeAcademicOps = false;
   canSeeDiaryCompliance = false;
   canCreateAdmission = false;
@@ -350,6 +455,32 @@ export class DashboardComponent implements OnInit {
         this.loading.set(false);
       }
     });
+    if (this.canCreateAdmission) {
+      this.api.getRegistrations(this.ctx.schoolId, { page: 1, pageSize: 5, academicYearId: this.ctx.academicYearId }).subscribe({
+        next: page => { this.recentAdmissions.set(page?.items ?? []); this.admissionsLoading.set(false); },
+        error: () => { this.admissionsError.set("Could not load recent registrations."); this.admissionsLoading.set(false); }
+      });
+    } else {
+      this.admissionsLoading.set(false);
+    }
+    this.api.getCalendar(this.ctx.schoolId).subscribe({
+      next: events => { this.calendarEvents.set(events ?? []); this.calendarLoading.set(false); },
+      error: () => { this.calendarError.set('Could not load school calendar events.'); this.calendarLoading.set(false); }
+    });
+    this.api.getExaminations(this.ctx.schoolId, this.ctx.academicYearId).subscribe({
+      next: exams => { this.examinations.set(exams ?? []); this.examLoading.set(false); },
+      error: () => { this.examError.set('Could not load examinations.'); this.examLoading.set(false); }
+    });
+    if (this.canSeeAnalytics) {
+      this.api.getClasses(this.ctx.schoolId).subscribe({
+        next: classes => {
+          const sectionCount = (classes ?? []).reduce((total: number, item: any) => total + (item.sections?.length ?? 0), 0);
+          const current = this.stats().filter(item => item.label !== 'Classes & sections');
+          current.push({ label: 'Classes & sections', value: String(classes?.length ?? 0), sub: `${sectionCount} configured sections`, icon: 'pi pi-sitemap', link: '/academics' });
+          this.stats.set(current);
+        }
+      });
+    }
     if (this.canSeeAcademicOps) {
       this.api.getOpsToday(this.ctx.schoolId, this.ctx.academicYearId).subscribe({
         next: data => { this.ops.set(data); this.opsLoading.set(false); },
@@ -370,6 +501,21 @@ export class DashboardComponent implements OnInit {
     } else {
       this.diaryLoading.set(false);
     }
+  }
+
+  admissionInitials(row: any): string {
+    const first = (row.firstName || "").trim().charAt(0);
+    const last = (row.lastName || "").trim().charAt(0);
+    return `${first}${last}`.toUpperCase() || "—";
+  }
+
+  upcomingEvents(): any[] {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return this.calendarEvents()
+      .filter(event => event.eventDate && new Date(`${event.eventDate}T00:00:00`).getTime() >= today.getTime())
+      .sort((a, b) => new Date(`${a.eventDate}T00:00:00`).getTime() - new Date(`${b.eventDate}T00:00:00`).getTime())
+      .slice(0, 4);
   }
 
   private getGreeting(): string {

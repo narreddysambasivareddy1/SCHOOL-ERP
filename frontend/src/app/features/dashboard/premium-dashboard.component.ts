@@ -36,1105 +36,147 @@ interface Admission {
   standalone: true,
   imports: [CommonModule, RouterLink],
   template: `
-    <div class="premium-dashboard">
-      <main class="main-content">
-        <!-- Header Section -->
-        <section class="heading">
-          <div>
-            <h1>Good {{ greeting }}, {{ user()?.firstName || 'there' }} 👋</h1>
-            <p>{{ ctx.context()?.schoolName || 'Your school' }} · {{ todayLabel }}</p>
-            <span class="academic-year">Academic year {{ ctx.context()?.academicYearName || ctx.academicYearId || '—' }}</span>
-          </div>
-          <div class="header-actions">
-            <button class="date-btn" type="button" (click)="loadDashboard()" [disabled]="loading()" title="Refresh dashboard">
-              <span class="icon">↻</span>
-              Refresh
-            </button>
-            <button class="primary-btn" (click)="exportReport()">
-              <span class="icon">↓</span>
-              Export report
-            </button>
-          </div>
-        </section>
+    <div class="ep-dashboard">
+      <section class="ep-welcome">
+        <div class="ep-welcome-copy">
+          <span class="ep-eyebrow"><i class="pi pi-sparkles"></i> SCHOOL WORKSPACE · {{ ctx.context()?.academicYearName || 'ACADEMIC YEAR' }}</span>
+          <h1>Good {{ greeting }}, {{ user()?.firstName || 'there' }} <span>👋</span></h1>
+          <p>{{ ctx.context()?.schoolName || 'Your school' }} <span class="ep-dot">·</span> {{ todayLabel }}</p>
+        </div>
+        <div class="ep-welcome-actions">
+          <button class="ep-button ep-button-light" type="button" (click)="loadDashboard()" [disabled]="loading()"><i class="pi pi-refresh"></i> Refresh</button>
+          <button class="ep-button ep-button-primary" type="button" (click)="exportReport()"><i class="pi pi-download"></i> Export summary</button>
+        </div>
+      </section>
 
-        @if (error()) {
-          <div class="dashboard-error" role="alert">
-            <span>{{ error() }}</span>
-            <button type="button" (click)="loadDashboard()">Try again</button>
-          </div>
+      @if (error()) {
+        <div class="ep-error" role="alert"><i class="pi pi-exclamation-circle"></i><span>{{ error() }}</span><button type="button" (click)="loadDashboard()">Try again</button></div>
+      }
+
+      <section class="ep-kpis" aria-label="School performance" [attr.aria-busy]="loading()">
+        @for (stat of stats(); track stat.label; let i = $index) {
+          <a class="ep-kpi" [routerLink]="stat.link || '/dashboard'">
+            <div class="ep-kpi-top"><span>{{ stat.label }}</span><i [class]="i===0?'pi pi-users':i===1?'pi pi-graduation-cap':i===2?'pi pi-calendar-check':'pi pi-wallet'" [class.kpi-teal]="i===0" [class.kpi-blue]="i===1" [class.kpi-gold]="i===2" [class.kpi-violet]="i===3"></i></div>
+            <strong>{{ loading() ? '—' : stat.value }}</strong>
+            <small>{{ stat.sub }}</small>
+          </a>
         }
+      </section>
 
-        <!-- Stats Section -->
-        <section class="stats">
-          <article class="card stat" *ngFor="let stat of stats()" [attr.aria-busy]="loading()">
-            <div class="stat-top">
-              <span class="stat-label">{{ stat.label }}</span>
-              <span class="stat-icon" [class]="stat.color">
-                <span [innerHTML]="stat.icon"></span>
-              </span>
-            </div>
-            <div class="stat-value">{{ loading() ? '—' : stat.value }}</div>
-            <div class="trend">{{ stat.sub }}</div>
-          </article>
-        </section>
+      <div class="ep-section-title"><div><span class="ep-overline">SCHOOL PULSE</span><h2>Today at a glance</h2></div><span class="ep-live"><i></i> Live school data</span></div>
 
-        <!-- Performance & Attendance -->
-        <section class="content-grid">
-          <!-- Performance Chart -->
-          <article class="card panel">
-            <div class="panel-head">
-              <div>
-                <h2>Attendance trend</h2>
-                <p>Daily attendance percentage for the last seven days</p>
-              </div>
-            </div>
-            @if (attendanceTrend().length) {
-              <div class="chart-placeholder" role="img" [attr.aria-label]="'Daily attendance trend for ' + attendanceTrend().length + ' days'">
-                <div class="chart-y-axis" aria-hidden="true">
-                  <span>100%</span>
-                  <span>75%</span>
-                  <span>50%</span>
-                  <span>25%</span>
-                  <span>0%</span>
-                </div>
-                <div class="chart-plot">
-                  <div class="chart-grid" aria-hidden="true"></div>
-                  <div class="chart-mock">
-                    @for (point of attendanceTrend(); track point.date) {
-                      <div class="chart-day"
-                        [attr.aria-label]="(point.date | date:'EEE, d MMM') + ': ' + point.pct + '%'"
-                        [attr.title]="(point.date | date:'EEE, d MMM') + ': ' + point.pct + '%'">
-                        <span class="chart-value">{{ point.pct }}%</span>
-                        <div class="chart-line" [style.height.%]="point.pct"></div>
-                        <span class="chart-label">{{ point.date | date:'EEE' }}</span>
-                      </div>
-                    }
-                  </div>
+      <section class="ep-main-grid">
+        <article class="ep-panel ep-attendance-panel">
+          <div class="ep-panel-heading"><div><span class="ep-overline">ATTENDANCE</span><h3>Weekly attendance trend</h3><p>Daily attendance from the latest available school sessions.</p></div><a routerLink="/attendance">View register <i class="pi pi-arrow-up-right"></i></a></div>
+          @if (loading()) {
+            <div class="ep-loading"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+          } @else if (attendanceTrend().length) {
+            <div class="ep-chart">
+              <div class="ep-ylabels"><span>100%</span><span>75%</span><span>50%</span><span>25%</span><span>0%</span></div>
+              <div class="ep-chart-area">
+                <div class="ep-gridlines"><i></i><i></i><i></i><i></i><i></i></div>
+                <div class="ep-bars" [style.grid-template-columns]="'repeat('+attendanceTrend().length+',minmax(0,1fr))'">
+                  @for (point of attendanceTrend(); track point.date) {
+                    <div class="ep-bar-column" [attr.title]="(point.date | date:'EEE, d MMM') + ': ' + point.pct + '%'">
+                      <strong>{{ point.pct }}%</strong><div class="ep-bar-track"><i [style.height.%]="point.pct"></i></div><small>{{ point.date | date:'EEE' }}</small>
+                    </div>
+                  }
                 </div>
               </div>
-            } @else {
-              <div class="chart-empty">No attendance trend is available for this period.</div>
-            }
-            <div class="legend">
-              <span><i class="key purple"></i> Daily attendance percentage</span>
             </div>
-          </article>
+          } @else {
+            <div class="ep-empty"><i class="pi pi-chart-bar"></i><strong>No attendance trend yet</strong><span>Attendance data will appear after registers are submitted.</span></div>
+          }
+          <div class="ep-panel-foot"><span><i class="pi pi-info-circle"></i> Based on recorded attendance sessions</span><span class="ep-register-status" [class.pending]="!attendanceMarked()"><i [class]="attendanceMarked()?'pi pi-check-circle':'pi pi-clock'"></i>{{ attendanceMarked()?'Today’s register recorded':'Today’s register pending' }}</span></div>
+        </article>
 
-          <!-- Attendance Ring -->
-          <article class="card panel">
-            <div class="panel-head">
-              <div>
-                <h2>Attendance overview</h2>
-                <p>Today's student attendance</p>
-              </div>
-              <button class="select" routerLink="/attendance">View details ↗</button>
+        <article class="ep-panel ep-ring-panel">
+          <div class="ep-panel-heading"><div><span class="ep-overline">TODAY’S REGISTER</span><h3>Attendance overview</h3><p>Student attendance breakdown.</p></div><a routerLink="/attendance">Details <i class="pi pi-arrow-up-right"></i></a></div>
+          <div class="ep-ring-content">
+            <div class="ep-ring" [style.background]="attendanceRingBackground()"><div><strong>{{ loading()?'—':(attendanceMarked()?attendancePct()+'%':'—') }}</strong><small>Present today</small></div></div>
+            <div class="ep-legend">
+              <div><i class="present"></i><span>Present</span><b>{{ presentCount() }}</b></div>
+              <div><i class="late"></i><span>Late</span><b>{{ lateCount() }}</b></div>
+              <div><i class="absent"></i><span>Absent</span><b>{{ absentCount() }}</b></div>
+              <div><i class="unmarked"></i><span>Not marked</span><b>{{ notMarkedCount() }}</b></div>
             </div>
-            <div class="attendance-ring">
-              <div class="ring" [style.background]="attendanceRingBackground()">
-                <div class="ring-center">
-                  <strong>{{ loading() ? '—' : (attendanceMarked() ? attendancePct() + '%' : '—') }}</strong>
-                  <small>Present today</small>
-                </div>
-              </div>
-              <div class="ring-legend">
-                <div><i class="key green"></i><span>Present</span><strong>{{ presentCount() }}</strong></div>
-                <div><i class="key orange"></i><span>Late</span><strong>{{ lateCount() }}</strong></div>
-                <div><i class="key blue"></i><span>Absent</span><strong>{{ absentCount() }}</strong></div>
-                <div><i class="key neutral"></i><span>Not marked</span><strong>{{ notMarkedCount() }}</strong></div>
-              </div>
-            </div>
-          </article>
-        </section>
-
-        <!-- Quick Actions -->
-        <div class="panel-head">
-          <div>
-            <h2>Quick actions</h2>
-            <p>Frequently used school operations</p>
           </div>
+          <div class="ep-attendance-note"><i class="pi pi-shield"></i> Figures reflect submitted school records.</div>
+        </article>
+      </section>
+
+      <section class="ep-lower-grid">
+        <article class="ep-panel ep-admissions">
+          <div class="ep-panel-heading"><div><span class="ep-overline">ADMISSIONS OFFICE</span><h3>Recent registrations</h3><p>Latest applications received by your school.</p></div><a routerLink="/admissions">View all <i class="pi pi-arrow-up-right"></i></a></div>
+          @if (recentAdmissions().length) {
+            <div class="ep-admission-list">
+              @for (item of recentAdmissions(); track item.code) {
+                <div class="ep-admission-row"><span class="ep-person-avatar">{{ getInitials(item.name) }}</span><span class="ep-person"><b>{{ item.name }}</b><small>{{ item.code }} · {{ item.grade }}</small></span><span class="ep-date">{{ item.date }}</span><span class="ep-status" [class.approved]="item.status==='approved'" [class.review]="item.status==='review'">{{ item.status==='approved'?'Approved':item.status==='review'?'Review':'New' }}</span></div>
+              }
+            </div>
+          } @else {
+            <div class="ep-empty ep-empty-compact"><i class="pi pi-inbox"></i><strong>No recent registrations</strong><span>New applications will appear here.</span></div>
+          }
+        </article>
+
+        <article class="ep-panel ep-followup">
+          <div class="ep-panel-heading"><div><span class="ep-overline">ADMISSIONS PIPELINE</span><h3>Enquiry follow-up</h3><p>Keep prospective families moving forward.</p></div><a routerLink="/enquiries">Open desk <i class="pi pi-arrow-up-right"></i></a></div>
+          <div class="ep-enquiry-stats">
+            <a routerLink="/enquiries"><span class="ep-enquiry-icon teal"><i class="pi pi-inbox"></i></span><span><small>New enquiries</small><b>{{ loading()?'—':enquiryNew() }}</b></span><i class="pi pi-arrow-up-right"></i></a>
+            <a routerLink="/enquiries"><span class="ep-enquiry-icon gold"><i class="pi pi-clock"></i></span><span><small>Open enquiries</small><b>{{ loading()?'—':enquiryOpen() }}</b></span><i class="pi pi-arrow-up-right"></i></a>
+          </div>
+          <a class="ep-followup-cta" routerLink="/enquiries">Manage admissions enquiries <i class="pi pi-arrow-right"></i></a>
+        </article>
+      </section>
+
+      <section class="ep-quick-section">
+        <div class="ep-section-title"><div><span class="ep-overline">SHORTCUTS</span><h2>Everyday actions</h2></div></div>
+        <div class="ep-quick-grid">
+          <a routerLink="/students"><i class="pi pi-users"></i><span><b>Students</b><small>Open student directory</small></span><i class="pi pi-arrow-up-right"></i></a>
+          <a routerLink="/staff"><i class="pi pi-id-card"></i><span><b>Staff & HR</b><small>Manage school staff</small></span><i class="pi pi-arrow-up-right"></i></a>
+          <a routerLink="/attendance"><i class="pi pi-calendar-check"></i><span><b>Attendance</b><small>Open attendance register</small></span><i class="pi pi-arrow-up-right"></i></a>
+          <a routerLink="/fees"><i class="pi pi-wallet"></i><span><b>Fees & finance</b><small>Review fee collection</small></span><i class="pi pi-arrow-up-right"></i></a>
         </div>
-        <section class="quick-grid">
-          <button class="quick" routerLink="/students">
-            <span class="qico purple">＋</span>
-            <span>
-              <strong>Add student</strong>
-              <small>Register a learner</small>
-            </span>
-          </button>
-          <button class="quick" routerLink="/attendance">
-            <span class="qico green">◷</span>
-            <span>
-              <strong>Take attendance</strong>
-              <small>Mark class presence</small>
-            </span>
-          </button>
-          <button class="quick" routerLink="/fees">
-            <span class="qico orange">₹</span>
-            <span>
-              <strong>Collect fee</strong>
-              <small>Record a payment</small>
-            </span>
-          </button>
-          <button class="quick" routerLink="/announcements">
-            <span class="qico blue">✉</span>
-            <span>
-              <strong>Announcement</strong>
-              <small>Share an update</small>
-            </span>
-          </button>
-        </section>
-
-        <!-- Recent Admissions & Activity -->
-        <section class="bottom-grid">
-          <!-- Recent Admissions -->
-          <article class="card panel">
-            <div class="panel-head">
-              <div>
-                <h2>Recent admissions</h2>
-                <p>Latest student registrations</p>
-              </div>
-              <button class="select" routerLink="/admissions">View all ↗</button>
-            </div>
-            <div class="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Student</th>
-                    <th>Class</th>
-                    <th>Applied on</th>
-                    <th>Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr *ngFor="let admission of recentAdmissions()">
-                    <td>
-                      <div class="person">
-                        <span class="mini-avatar">{{ getInitials(admission.name) }}</span>
-                        <span>
-                          <strong>{{ admission.name }}</strong>
-                          <small>{{ admission.code }}</small>
-                        </span>
-                      </div>
-                    </td>
-                    <td>{{ admission.grade }}</td>
-                    <td>{{ admission.date }}</td>
-                    <td>
-                      <span class="pill" [class]="admission.status">
-                        {{ admission.status === 'new' ? 'New' : admission.status === 'approved' ? 'Approved' : 'Review' }}
-                      </span>
-                    </td>
-                  </tr>
-                  <tr *ngIf="recentAdmissions().length === 0">
-                    <td colspan="4" class="empty-state">No recent admissions are available.</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </article>
-
-          <!-- Real follow-up queue -->
-          <article class="card panel">
-            <div class="panel-head">
-              <div>
-                <h2>Needs attention</h2>
-                <p>Admissions enquiries requiring follow-up</p>
-              </div>
-              <button class="select" routerLink="/enquiries">View enquiries ↗</button>
-            </div>
-            <div class="attention-grid">
-              <a routerLink="/enquiries" class="attention-item">
-                <span>New enquiries</span>
-                <strong>{{ loading() ? '—' : enquiryNew() }}</strong>
-              </a>
-              <a routerLink="/enquiries" class="attention-item">
-                <span>Open enquiries</span>
-                <strong>{{ loading() ? '—' : enquiryOpen() }}</strong>
-              </a>
-            </div>
-          </article>
-        </section>
-
-        <!-- Footer -->
-        <div class="footer">
-          © {{ currentYear }} EduCampus · School Management Platform
-        </div>
-      </main>
+      </section>
+      <footer class="ep-footer">EdPulse School Management <span>·</span> {{ ctx.context()?.schoolName || 'School workspace' }}</footer>
     </div>
-  `,
+    `,
   styles: [`
-    .premium-dashboard {
-      min-height: 100vh;
-      background: var(--bg);
-      color: var(--ink);
-      font-family: var(--font-ui);
-    }
-
-    /* Topbar */
-    .topbar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 0 34px;
-      height: var(--topbar-h);
-      background: var(--surface);
-      border-bottom: 1px solid var(--line);
-      box-shadow: var(--shadow-sm);
-    }
-
-    .breadcrumb {
-      font-size: 12px;
-      color: var(--muted);
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .breadcrumb .separator {
-      opacity: 0.5;
-    }
-
-    .breadcrumb strong {
-      color: var(--ink);
-    }
-
-    .top-actions {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-
-    .search {
-      position: relative;
-    }
-
-    .search input {
-      width: 230px;
-      border: 1px solid var(--line);
-      background: var(--surface);
-      border-radius: 11px;
-      padding: 11px 14px 11px 36px;
-      outline: none;
-      font-size: 12px;
-      box-shadow: var(--shadow);
-      color: var(--ink);
-    }
-
-    .search input::placeholder {
-      color: var(--muted);
-    }
-
-    .search-icon {
-      position: absolute;
-      left: 13px;
-      top: 9px;
-      color: var(--muted);
-    }
-
-    .icon-btn {
-      width: 39px;
-      height: 39px;
-      border: 1px solid var(--line);
-      border-radius: 11px;
-      background: var(--surface);
-      cursor: pointer;
-      position: relative;
-      display: grid;
-      place-items: center;
-      color: var(--ink);
-    }
-
-    .icon-btn .dot {
-      width: 7px;
-      height: 7px;
-      background: var(--error);
-      border-radius: 50%;
-      position: absolute;
-      right: 8px;
-      top: 7px;
-      border: 1px solid var(--surface);
-    }
-
-    .profile {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      padding-left: 4px;
-    }
-
-    .avatar {
-      width: 38px;
-      height: 38px;
-      border-radius: 12px;
-      background: linear-gradient(135deg, #f2c8ac, #a47de7);
-      display: grid;
-      place-items: center;
-      color: white;
-      font-weight: 800;
-      font-size: 12px;
-    }
-
-    .profile strong {
-      display: block;
-      font-size: 12px;
-      color: var(--ink);
-    }
-
-    .profile small {
-      font-size: 10px;
-      color: var(--muted);
-    }
-
-    /* Main Content */
-    .main-content {
-      padding: 26px 34px 38px;
-      max-width: 1800px;
-      margin: 0 auto;
-    }
-
-    /* Heading */
-    .heading {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-end;
-      margin-bottom: 23px;
-      gap: 16px;
-    }
-
-    .heading h1 {
-      font-size: 27px;
-      letter-spacing: -1px;
-      margin: 0 0 7px;
-      color: var(--ink);
-    }
-
-    .heading p {
-      margin: 0;
-      color: var(--muted);
-      font-size: 12px;
-    }
-
-    .academic-year {
-      display: inline-block;
-      margin-top: 7px;
-      color: var(--primary);
-      font-size: 10px;
-      font-weight: 750;
-    }
-
-    .dashboard-error {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 16px;
-      padding: 11px 13px;
-      border: 1px solid #f2cfcd;
-      border-radius: 10px;
-      background: #fff7f6;
-      color: #9f3434;
-      font-size: 12px;
-    }
-
-    .dashboard-error button {
-      border: 0;
-      background: transparent;
-      color: inherit;
-      cursor: pointer;
-      font-weight: 750;
-    }
-
-    .header-actions {
-      display: flex;
-      gap: 9px;
-    }
-
-    .date-btn, .primary-btn {
-      border: 0;
-      border-radius: 10px;
-      padding: 11px 15px;
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .date-btn {
-      background: var(--surface);
-      border: 1px solid var(--line);
-      color: var(--ink);
-    }
-
-    .primary-btn {
-      background: linear-gradient(110deg, var(--primary), var(--violet));
-      color: white;
-      box-shadow: 0 8px 18px rgba(106, 96, 230, 0.2);
-    }
-
-    /* Stats */
-    .stats {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 16px;
-      margin-bottom: 19px;
-    }
-
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--line);
-      border-radius: 17px;
-      box-shadow: var(--shadow);
-    }
-
-    .stat {
-      padding: 18px 19px;
-      position: relative;
-      overflow: hidden;
-    }
-
-    .stat-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-
-    .stat-label {
-      font-size: 11px;
-      color: var(--muted);
-      font-weight: 650;
-    }
-
-    .stat-icon {
-      width: 35px;
-      height: 35px;
-      border-radius: 11px;
-      display: grid;
-      place-items: center;
-      font-size: 16px;
-    }
-
-    .stat-icon.purple {
-      background: var(--primary-soft);
-      color: var(--primary);
-    }
-
-    .stat-icon.blue {
-      background: var(--info-soft);
-      color: var(--info);
-    }
-
-    .stat-icon.green {
-      background: var(--success-soft);
-      color: var(--success);
-    }
-
-    .stat-icon.orange {
-      background: var(--warning-soft);
-      color: var(--warning);
-    }
-
-    .stat-value {
-      font-size: 27px;
-      font-weight: 800;
-      letter-spacing: -1px;
-      margin: 14px 0 7px;
-      color: var(--ink);
-    }
-
-    .trend {
-      font-size: 10px;
-      color: var(--success);
-      font-weight: 700;
-    }
-
-    .trend span {
-      color: var(--muted);
-      font-weight: 500;
-      margin-left: 4px;
-    }
-
-    /* Content Grid */
-    .content-grid {
-      display: grid;
-      grid-template-columns: minmax(0, 1.65fr) minmax(280px, 1fr);
-      gap: 18px;
-      margin-bottom: 18px;
-    }
-
-    .panel {
-      padding: 20px;
-    }
-
-    .panel-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 18px;
-    }
-
-    .panel-head h2 {
-      font-size: 14px;
-      margin: 0;
-      letter-spacing: -0.2px;
-      color: var(--ink);
-    }
-
-    .panel-head p {
-      font-size: 10px;
-      color: var(--muted);
-      margin: 5px 0 0;
-    }
-
-    .select {
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      background: var(--surface);
-      padding: 7px 9px;
-      color: var(--muted);
-      font-size: 10px;
-      outline: none;
-      cursor: pointer;
-    }
-
-    /* Chart Placeholder */
-    .chart-placeholder {
-      height: 224px;
-      position: relative;
-      display: grid;
-      grid-template-columns: 38px minmax(0, 1fr);
-      gap: 10px;
-    }
-
-    .chart-y-axis {
-      height: 184px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      padding: 2px 0 18px;
-      color: var(--muted);
-      font-size: 9px;
-      text-align: right;
-    }
-
-    .chart-plot {
-      height: 184px;
-      position: relative;
-    }
-
-    .chart-grid {
-      position: absolute;
-      inset: 0 0 18px;
-      background: repeating-linear-gradient(
-        to bottom,
-        transparent 0,
-        transparent calc(25% - 1px),
-        var(--line) calc(25% - 1px),
-        var(--line) 25%
-      );
-      pointer-events: none;
-    }
-
-    .chart-mock {
-      display: flex;
-      align-items: flex-end;
-      gap: 10px;
-      height: 184px;
-      position: relative;
-      z-index: 1;
-    }
-
-    .chart-day {
-      flex: 1;
-      min-width: 0;
-      height: 184px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: flex-end;
-      position: relative;
-    }
-
-    .chart-value {
-      height: 18px;
-      margin-bottom: 3px;
-      color: var(--ink);
-      font-size: 9px;
-      font-weight: 750;
-      opacity: 0;
-      transition: opacity 0.15s ease;
-    }
-
-    .chart-day:hover .chart-value {
-      opacity: 1;
-    }
-
-    .chart-line {
-      width: min(34px, 68%);
-      background: linear-gradient(180deg, rgba(127, 111, 226, 0.92), rgba(75, 105, 202, 0.72));
-      border-radius: 6px 6px 2px 2px;
-      min-height: 4px;
-      margin-bottom: 18px;
-      box-shadow: 0 8px 18px rgba(106, 96, 230, 0.12);
-    }
-
-    .chart-label {
-      position: absolute;
-      bottom: 0;
-      color: var(--muted);
-      font-size: 9px;
-    }
-
-    .legend {
-      display: flex;
-      gap: 17px;
-      margin-top: 10px;
-    }
-
-    .legend span {
-      font-size: 10px;
-      color: var(--muted);
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .key {
-      width: 7px;
-      height: 7px;
-      border-radius: 3px;
-      display: inline-block;
-    }
-
-    .key.purple {
-      background: var(--primary);
-    }
-
-    .key.green {
-      background: var(--success);
-    }
-
-    .key.orange {
-      background: var(--warning);
-    }
-
-    .key.blue {
-      background: var(--info);
-    }
-
-    .key.neutral {
-      background: var(--line);
-    }
-
-    /* Attendance Ring */
-    .attendance-ring {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 24px;
-      padding: 12px 0 17px;
-    }
-
-    .ring {
-      width: 142px;
-      height: 142px;
-      border-radius: 50%;
-      background: conic-gradient(var(--primary) 0 78%, var(--success) 78% 94%, var(--warning) 94% 100%);
-      display: grid;
-      place-items: center;
-      position: relative;
-    }
-
-    .ring:after {
-      content: "";
-      position: absolute;
-      width: 105px;
-      height: 105px;
-      border-radius: 50%;
-      background: var(--surface);
-    }
-
-    .ring-center {
-      z-index: 1;
-      text-align: center;
-    }
-
-    .ring-center strong {
-      font-size: 25px;
-      display: block;
-      color: var(--ink);
-    }
-
-    .ring-center small {
-      font-size: 10px;
-      color: var(--muted);
-    }
-
-    .ring-legend {
-      display: grid;
-      gap: 13px;
-    }
-
-    .ring-legend div {
-      font-size: 11px;
-      color: var(--muted);
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .ring-legend strong {
-      margin-left: auto;
-      color: var(--ink);
-      font-size: 12px;
-    }
-
-    /* Quick Actions */
-    .quick-grid {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 12px;
-      margin-bottom: 18px;
-    }
-
-    .quick {
-      padding: 14px;
-      display: flex;
-      align-items: center;
-      gap: 11px;
-      cursor: pointer;
-      transition: all 0.2s ease;
-      border: 1px solid var(--line);
-      background: var(--surface);
-      border-radius: 14px;
-      text-align: left;
-      color: var(--ink);
-    }
-
-    .quick:hover {
-      transform: translateY(-2px);
-      box-shadow: var(--shadow);
-      border-color: var(--primary-soft);
-    }
-
-    .qico {
-      width: 36px;
-      height: 36px;
-      border-radius: 11px;
-      display: grid;
-      place-items: center;
-      font-size: 16px;
-    }
-
-    .qico.purple {
-      background: var(--primary-soft);
-      color: var(--primary);
-    }
-
-    .qico.green {
-      background: var(--success-soft);
-      color: var(--success);
-    }
-
-    .qico.orange {
-      background: var(--warning-soft);
-      color: var(--warning);
-    }
-
-    .qico.blue {
-      background: var(--info-soft);
-      color: var(--info);
-    }
-
-    .quick strong {
-      display: block;
-      font-size: 11px;
-    }
-
-    .quick small {
-      font-size: 9px;
-      color: var(--muted);
-    }
-
-    /* Bottom Grid */
-    .bottom-grid {
-      display: grid;
-      grid-template-columns: minmax(0, 1.5fr) minmax(260px, 1fr);
-      gap: 18px;
-    }
-
-    .bottom-grid > * {
-      min-width: 0;
-    }
-
-    /* Table */
-    .table-wrap {
-      overflow: auto;
-      max-width: 100%;
-    }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      white-space: nowrap;
-    }
-
-    th {
-      text-align: left;
-      color: var(--muted);
-      font-size: 9px;
-      letter-spacing: 0.8px;
-      text-transform: uppercase;
-      font-weight: 800;
-      padding: 10px 9px;
-      border-bottom: 1px solid var(--line);
-    }
-
-    td {
-      padding: 13px 9px;
-      border-bottom: 1px solid var(--line);
-      font-size: 11px;
-      color: var(--ink);
-    }
-
-    tbody tr:last-child td {
-      border-bottom: 0;
-    }
-
-    .person {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-    }
-
-    .mini-avatar {
-      width: 29px;
-      height: 29px;
-      border-radius: 9px;
-      background: var(--primary-soft);
-      color: var(--primary);
-      display: grid;
-      place-items: center;
-      font-weight: 800;
-      font-size: 9px;
-    }
-
-    .person strong {
-      display: block;
-      color: var(--ink);
-      font-size: 11px;
-    }
-
-    .person small {
-      display: block;
-      color: var(--muted);
-      font-size: 9px;
-      margin-top: 3px;
-    }
-
-    .pill {
-      display: inline-block;
-      border-radius: 20px;
-      padding: 5px 8px;
-      font-size: 9px;
-      font-weight: 750;
-    }
-
-    .pill.new {
-      background: var(--primary-soft);
-      color: var(--primary);
-    }
-
-    .pill.approved {
-      background: var(--success-soft);
-      color: var(--success);
-    }
-
-    .pill.review {
-      background: var(--warning-soft);
-      color: var(--warning);
-    }
-
-    /* Activity */
-    .attention-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 10px;
-    }
-
-    .attention-item {
-      min-height: 82px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      padding: 14px;
-      border: 1px solid var(--line);
-      border-radius: 12px;
-      background: var(--surface);
-      color: var(--ink);
-      text-decoration: none;
-    }
-
-    .attention-item:hover {
-      border-color: var(--primary);
-      box-shadow: 0 8px 18px rgba(106, 96, 230, 0.10);
-    }
-
-    .attention-item span {
-      color: var(--muted);
-      font-size: 10px;
-      font-weight: 700;
-    }
-
-    .attention-item strong {
-      font-size: 24px;
-      letter-spacing: -0.5px;
-      font-variant-numeric: tabular-nums;
-    }
-
-    .activity {
-      display: grid;
-      gap: 16px;
-    }
-
-    .activity-item {
-      display: flex;
-      gap: 11px;
-      align-items: flex-start;
-    }
-
-    .activity-icon {
-      width: 31px;
-      height: 31px;
-      border-radius: 10px;
-      display: grid;
-      place-items: center;
-      font-size: 13px;
-      flex-shrink: 0;
-    }
-
-    .activity-icon.purple {
-      background: var(--primary-soft);
-      color: var(--primary);
-    }
-
-    .activity-icon.green {
-      background: var(--success-soft);
-      color: var(--success);
-    }
-
-    .activity-icon.orange {
-      background: var(--warning-soft);
-      color: var(--warning);
-    }
-
-    .activity-icon.blue {
-      background: var(--info-soft);
-      color: var(--info);
-    }
-
-    .activity-item p {
-      margin: 0;
-      font-size: 10px;
-      color: var(--muted);
-      line-height: 1.5;
-    }
-
-    .activity-item strong {
-      color: var(--ink);
-    }
-
-    .activity-item small {
-      display: block;
-      color: var(--muted);
-      font-size: 9px;
-      margin-top: 4px;
-    }
-
-    /* Footer */
-    .footer {
-      font-size: 10px;
-      color: var(--muted);
-      text-align: center;
-      padding: 24px 0 0;
-    }
-
-    /* Responsive */
-    @media (max-width: 1100px) {
-      .stats, .quick-grid {
-        grid-template-columns: repeat(2, 1fr);
-      }
-      .main-content {
-        padding: 23px;
-      }
-    }
-
-    @media (max-width: 800px) {
-      .main-content {
-        padding: 18px;
-      }
-      .topbar {
-        padding: 0 18px;
-      }
-      .search input {
-        width: 160px;
-      }
-      .content-grid, .bottom-grid {
-        grid-template-columns: 1fr;
-      }
-      .heading h1 {
-        font-size: 23px;
-      }
-    }
-
-    @media (max-width: 520px) {
-      .stats {
-        grid-template-columns: 1fr 1fr;
-        gap: 9px;
-      }
-      .stat {
-        padding: 13px;
-      }
-      .stat-value {
-        font-size: 22px;
-      }
-      .search {
-        display: none;
-      }
-      .heading {
-        align-items: flex-start;
-        flex-direction: column;
-      }
-      .quick-grid {
-        grid-template-columns: 1fr 1fr;
-      }
-      .attendance-ring {
-        gap: 12px;
-      }
-      .ring {
-        width: 120px;
-        height: 120px;
-      }
-      .ring:after {
-        width: 88px;
-        height: 88px;
-      }
-      .ring-center strong {
-        font-size: 21px;
-      }
-      .bottom-grid {
-        grid-template-columns: minmax(0, 1fr);
-      }
-      table th:nth-child(2),
-      table td:nth-child(2),
-      table th:nth-child(3),
-      table td:nth-child(3) {
-        display: none;
-      }
-      .attention-grid {
-        grid-template-columns: 1fr 1fr;
-      }
-    }
+    :host{display:block;min-width:0;color:#182536}
+    .ep-dashboard{--ep-navy:#14263f;--ep-teal:#139b88;--ep-muted:#758196;--ep-line:#e8edf2;--ep-bg:#f5f7f9;width:100%;max-width:1680px;margin:0 auto;padding:2px 0 24px}
+    .ep-welcome{display:flex;justify-content:space-between;align-items:center;gap:24px;margin:0 0 22px;padding:24px 26px;border:1px solid #e8edf0;border-radius:16px;background:linear-gradient(115deg,#fff 0%,#fbfdfc 68%,#eef8f5 100%);box-shadow:0 5px 20px rgba(20,38,63,.035)}
+    .ep-eyebrow,.ep-overline{display:block;color:#8490a0;font-size:9px;font-weight:800;letter-spacing:.13em}
+    .ep-eyebrow{display:flex;align-items:center;gap:8px;color:#168e80}
+    .ep-welcome h1{margin:9px 0 5px;color:#17263a;font-size:clamp(25px,2.4vw,33px);font-weight:760;letter-spacing:-.045em}
+    .ep-welcome h1 span{font-size:.82em}
+    .ep-welcome p{margin:0;color:#7c8796;font-size:12px}.ep-dot{padding:0 5px;color:#c0c8d1}
+    .ep-welcome-actions{display:flex;gap:9px;flex-wrap:wrap}
+    .ep-button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:39px;padding:0 14px;border:1px solid #e2e8ed;border-radius:9px;background:white;color:#34445a;font-size:11px;font-weight:700;cursor:pointer}
+    .ep-button:disabled{opacity:.55;cursor:wait}.ep-button-primary{border-color:#118e80;background:#118e80;color:white;box-shadow:0 5px 12px rgba(17,142,128,.16)}.ep-button-primary:hover{background:#0d786e}
+    .ep-error{display:flex;align-items:center;gap:10px;margin-bottom:16px;padding:12px 14px;border:1px solid #f2d1cd;border-radius:10px;background:#fff7f5;color:#a13e35;font-size:12px}.ep-error button{margin-left:auto;border:0;background:transparent;color:inherit;font-weight:750;cursor:pointer}
+    .ep-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin-bottom:26px}
+    .ep-kpi{display:block;min-width:0;padding:17px 18px 16px;border:1px solid var(--ep-line);border-radius:13px;background:#fff;color:inherit;text-decoration:none;box-shadow:0 3px 12px rgba(20,38,63,.035);transition:transform .16s ease,box-shadow .16s ease}
+    .ep-kpi:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(20,38,63,.08)}
+    .ep-kpi-top{display:flex;justify-content:space-between;align-items:center;gap:8px;color:#687589;font-size:10px;font-weight:700}.ep-kpi-top>i{display:grid;width:34px;height:34px;place-items:center;border-radius:10px;background:#eaf7f4;color:#139b88;font-size:14px}.ep-kpi-top>i.kpi-blue{background:#eef3fb;color:#5375ae}.ep-kpi-top>i.kpi-gold{background:#fbf4e7;color:#b88b38}.ep-kpi-top>i.kpi-violet{background:#f3effa;color:#8a70b6}
+    .ep-kpi>strong{display:block;margin:8px 0 3px;color:#17263a;font-size:26px;font-weight:780;letter-spacing:-.04em;font-variant-numeric:tabular-nums}.ep-kpi>small{display:block;overflow:hidden;color:#8b96a4;font-size:10px;text-overflow:ellipsis;white-space:nowrap}
+    .ep-section-title{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin:0 0 13px}.ep-section-title h2{margin:4px 0 0;color:#1c2c40;font-size:17px;font-weight:760;letter-spacing:-.025em}
+    .ep-live{display:flex;align-items:center;gap:7px;color:#738195;font-size:10px}.ep-live i{width:7px;height:7px;border-radius:50%;background:#16a085;box-shadow:0 0 0 3px #e3f5ef}
+    .ep-main-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(310px,.9fr);gap:14px;align-items:stretch}
+    .ep-lower-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(290px,.9fr);gap:14px;margin-top:14px}
+    .ep-panel{min-width:0;padding:19px;border:1px solid var(--ep-line);border-radius:13px;background:#fff;box-shadow:0 3px 12px rgba(20,38,63,.035)}
+    .ep-panel-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.ep-panel-heading h3{margin:5px 0 0;color:#1d2c40;font-size:14px;font-weight:760;letter-spacing:-.02em}.ep-panel-heading p{margin:5px 0 0;color:#8792a0;font-size:10px;line-height:1.5}.ep-panel-heading>a{flex:none;color:#168e80;font-size:10px;font-weight:750;text-decoration:none}.ep-panel-heading>a i{margin-left:4px;font-size:9px}
+    .ep-chart{display:grid;grid-template-columns:36px minmax(0,1fr);gap:10px;height:220px;margin-top:22px}.ep-ylabels{display:flex;flex-direction:column;justify-content:space-between;padding-bottom:23px;color:#9aa4b0;font-size:9px;text-align:right}.ep-chart-area{position:relative;min-width:0}.ep-gridlines{position:absolute;inset:0 0 22px;display:flex;flex-direction:column;justify-content:space-between}.ep-gridlines i{border-top:1px dashed #edf0f3}.ep-bars{position:relative;z-index:1;display:grid;gap:8px;height:100%}.ep-bar-column{display:flex;min-width:0;align-items:center;flex-direction:column;justify-content:flex-end;gap:5px}.ep-bar-column>strong{color:#788597;font-size:9px;font-weight:700}.ep-bar-track{display:flex;width:min(34px,70%);height:calc(100% - 48px);align-items:flex-end;overflow:hidden;border-radius:6px 6px 2px 2px;background:#f0f5f4}.ep-bar-track i{display:block;width:100%;min-height:2px;border-radius:6px 6px 2px 2px;background:linear-gradient(180deg,#20ad98,#118778);transition:height .3s ease}.ep-bar-column small{color:#8490a0;font-size:9px}
+    .ep-loading{display:flex;align-items:flex-end;gap:14px;height:210px;padding:20px 6%}.ep-loading span{flex:1;height:65%;border-radius:6px 6px 0 0;background:linear-gradient(90deg,#f0f3f5,#e7ecef,#f0f3f5);background-size:200% 100%;animation:ep-shimmer 1.2s infinite}.ep-loading span:nth-child(2n){height:82%}.ep-loading span:nth-child(3n){height:55%}@keyframes ep-shimmer{to{background-position:-200% 0}}
+    .ep-panel-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;padding-top:12px;border-top:1px solid #f0f2f4;color:#929ba7;font-size:9px}.ep-panel-foot>span{display:flex;align-items:center;gap:6px}.ep-register-status{color:#138b72!important}.ep-register-status.pending{color:#ad8135!important}
+    .ep-ring-content{display:flex;align-items:center;justify-content:space-around;gap:14px;padding:23px 3px 16px}.ep-ring{display:grid;width:158px;height:158px;flex:none;place-items:center;border-radius:50%;position:relative}.ep-ring:before{content:"";position:absolute;inset:13px;border-radius:50%;background:#fff}.ep-ring>div{position:relative;z-index:1;text-align:center}.ep-ring strong{display:block;color:#1b2c40;font-size:25px;font-weight:780;letter-spacing:-.04em}.ep-ring small{display:block;margin-top:3px;color:#8792a0;font-size:10px}.ep-legend{display:grid;gap:12px;min-width:110px}.ep-legend>div{display:grid;grid-template-columns:9px 1fr auto;align-items:center;gap:7px;color:#7b8796;font-size:10px}.ep-legend i{width:8px;height:8px;border-radius:50%}.ep-legend i.present{background:#18a184}.ep-legend i.late{background:#e0ad4d}.ep-legend i.absent{background:#294768}.ep-legend i.unmarked{background:#e8edf1}.ep-legend b{color:#26364a;font-size:11px}.ep-attendance-note{padding-top:11px;border-top:1px solid #f0f2f4;color:#929ba7;font-size:9px}.ep-attendance-note i{margin-right:6px;color:#159b87}
+    .ep-admission-list{margin-top:13px}.ep-admission-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #f0f2f4}.ep-admission-row:last-child{border-bottom:0}.ep-person-avatar{display:grid;width:32px;height:32px;flex:none;place-items:center;border-radius:10px;background:#edf6f4;color:#168e80;font-size:10px;font-weight:800}.ep-person{display:block;min-width:0;flex:1}.ep-person b,.ep-person small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ep-person b{color:#2b394c;font-size:10px}.ep-person small{margin-top:3px;color:#929ba7;font-size:9px}.ep-date{flex:none;color:#8c97a4;font-size:9px}.ep-status{padding:4px 7px;border-radius:20px;background:#eef5fb;color:#52749a;font-size:9px;font-weight:700}.ep-status.approved{background:#e9f7f0;color:#168466}.ep-status.review{background:#fff5e6;color:#a77728}
+    .ep-enquiry-stats{display:grid;gap:10px;margin-top:17px}.ep-enquiry-stats>a{display:flex;align-items:center;gap:11px;padding:12px;border:1px solid #edf0f2;border-radius:10px;color:inherit;text-decoration:none}.ep-enquiry-stats>a:hover{border-color:#c8e7df;background:#fbfefd}.ep-enquiry-icon{display:grid;width:36px;height:36px;flex:none;place-items:center;border-radius:10px}.ep-enquiry-icon.teal{background:#e8f6f2;color:#159780}.ep-enquiry-icon.gold{background:#fbf3e5;color:#b98b3e}.ep-enquiry-stats>a>span:nth-child(2){display:grid;flex:1;gap:3px}.ep-enquiry-stats small{color:#8994a1;font-size:9px}.ep-enquiry-stats b{color:#24364a;font-size:20px}.ep-enquiry-stats>a>i{color:#9aa5b1;font-size:10px}.ep-followup-cta{display:flex;justify-content:space-between;align-items:center;margin-top:13px;padding:11px 12px;border-radius:9px;background:#f0f8f6;color:#147f70;font-size:10px;font-weight:750;text-decoration:none}
+    .ep-empty{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:7px;min-height:170px;color:#8b96a3;text-align:center}.ep-empty>i{color:#9abeb5;font-size:22px}.ep-empty strong{color:#526174;font-size:11px}.ep-empty span{font-size:9px}.ep-empty-compact{min-height:125px}
+    .ep-quick-section{margin-top:21px}.ep-quick-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px}.ep-quick-grid>a{display:flex;align-items:center;gap:10px;min-width:0;padding:13px;border:1px solid var(--ep-line);border-radius:11px;background:#fff;color:inherit;text-decoration:none}.ep-quick-grid>a>i:first-child{display:grid;width:34px;height:34px;flex:none;place-items:center;border-radius:9px;background:#eaf6f3;color:#168e80}.ep-quick-grid>a>span{display:grid;min-width:0;flex:1;gap:3px}.ep-quick-grid b{color:#344256;font-size:10px}.ep-quick-grid small{overflow:hidden;color:#929ba7;font-size:9px;text-overflow:ellipsis;white-space:nowrap}.ep-quick-grid>a>i:last-child{color:#a4adb7;font-size:9px}
+    .ep-footer{padding:19px 0 0;color:#9aa3ad;font-size:9px;text-align:center}.ep-footer span{padding:0 5px}
+    @media(max-width:1100px){.ep-main-grid,.ep-lower-grid{grid-template-columns:minmax(0,1fr)}.ep-ring-content{justify-content:flex-start;gap:40px}}
+    @media(max-width:760px){.ep-dashboard{padding-top:0}.ep-welcome{align-items:flex-start;flex-direction:column;padding:19px}.ep-welcome-actions{width:100%}.ep-button{flex:1}.ep-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.ep-kpi{padding:13px}.ep-kpi>strong{font-size:22px}.ep-panel{padding:15px}.ep-quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:430px){.ep-kpi-top{font-size:9px}.ep-kpi-top>i{width:29px;height:29px}.ep-kpi>strong{font-size:19px}.ep-ring-content{gap:14px}.ep-ring{width:126px;height:126px}.ep-ring:before{inset:10px}.ep-ring strong{font-size:21px}.ep-legend{gap:9px;min-width:96px}.ep-panel-foot{align-items:flex-start;flex-direction:column}.ep-admission-row{gap:7px}.ep-date{display:none}.ep-status{font-size:8px}.ep-quick-grid>a{padding:10px}.ep-quick-grid small{font-size:8px}}
   `]
 })
 export class PremiumDashboardComponent implements OnInit {

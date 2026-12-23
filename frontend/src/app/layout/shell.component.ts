@@ -259,6 +259,74 @@ const ALL_NAV: NavItem[] = [
       .user-meta { display:none; }
     }
     @media(prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto!important; transition-duration:.01ms!important; animation-duration:.01ms!important; } }
+
+    /* EdPulse light school workspace — clean, high-contrast navigation */
+    .app-shell,.layout,.main-content { background:#f5f7f8!important; }
+    .sidebar,.sidebar.open {
+      background:#ffffff!important;
+      background-image:none!important;
+      color:#253449!important;
+      border-right:1px solid #e7ecef!important;
+      box-shadow:2px 0 14px rgba(20,38,63,.035)!important;
+    }
+    .sidebar-brand {
+      background:#ffffff!important;
+      border-bottom:1px solid #edf1f3!important;
+    }
+    .sidebar-brand-copy strong { color:#172b3d!important; }
+    .sidebar-brand-copy small { color:#7d8b98!important; }
+    .sidebar nav .nav-label {
+      color:#87939e!important;
+      font-size:10px!important;
+      font-weight:800!important;
+      letter-spacing:.12em!important;
+    }
+    .sidebar nav .nav-item {
+      color:#536273!important;
+      background:transparent!important;
+      border:1px solid transparent!important;
+      border-radius:9px!important;
+      transition:background .18s ease,color .18s ease,border-color .18s ease!important;
+    }
+    .sidebar nav .nav-item .nav-icon { color:#8997a5!important; }
+    .sidebar nav .nav-item:hover {
+      color:#126f68!important;
+      background:#f0f8f6!important;
+      border-color:#e4f1ed!important;
+    }
+    .sidebar nav .nav-item:hover .nav-icon { color:#159b87!important; }
+    .sidebar nav .nav-item.active {
+      color:#116f67!important;
+      background:#eaf6f2!important;
+      border-color:#d8eee7!important;
+      box-shadow:inset 3px 0 #159b87!important;
+      font-weight:700!important;
+    }
+    .sidebar nav .nav-item.active .nav-icon { color:#159b87!important; }
+    .sidebar .sidebar-footer {
+      background:#f8fbfa!important;
+      border:1px solid #e8efec!important;
+      color:#536273!important;
+      border-radius:12px!important;
+    }
+    .sidebar .sidebar-footer strong { color:#203449!important; }
+    .sidebar .sidebar-footer p { color:#7d8b98!important; }
+    .sidebar .collapse-btn {
+      background:#ffffff!important;
+      border:1px solid #e4eaed!important;
+      color:#526273!important;
+      box-shadow:0 1px 3px rgba(20,38,63,.05)!important;
+    }
+    .topbar {
+      background:#ffffff!important;
+      background-image:none!important;
+      border-bottom:1px solid #e7ecef!important;
+      box-shadow:0 1px 3px rgba(20,38,63,.035)!important;
+      backdrop-filter:none!important;
+    }
+    @media(max-width:768px) {
+      .sidebar,.sidebar.open { background:#ffffff!important;background-image:none!important; }
+    }
   `]
 })
 export class ShellComponent implements OnInit {
