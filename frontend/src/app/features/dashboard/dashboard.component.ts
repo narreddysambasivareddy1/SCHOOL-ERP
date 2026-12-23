@@ -154,6 +154,31 @@ interface Stat {
         </aside>
       </div>
 
+      @if (canCreateAdmission) {
+        <section class="surface-card admissions-card">
+          <div class="card-heading">
+            <div><span class="section-label">ADMISSIONS</span><h3>Recent registrations</h3><p>Latest student applications recorded by the admissions team.</p></div>
+            <a routerLink="/registrations" class="text-link">Open admissions <i class="pi pi-arrow-up-right"></i></a>
+          </div>
+          @if (admissionsLoading()) {
+            <div class="queue-skeleton"><span></span><span></span><span></span></div>
+          } @else if (recentAdmissions().length) {
+            <div class="admission-list">
+              @for (row of recentAdmissions(); track row.id) {
+                <article class="admission-row">
+                  <span class="admission-avatar">{{ admissionInitials(row) }}</span>
+                  <span class="overview-copy"><strong>{{ row.firstName }} {{ row.lastName }}</strong><small>{{ row.registrationNumber }} · {{ row.className || "Class pending" }} · {{ row.sectionName || "Section pending" }}</small></span>
+                  <span class="admission-status" [class.confirmed]="row.status === "Confirmed"" [class.rejected]="row.status === "Rejected"">{{ row.status || "Registered" }}</span>
+                </article>
+              }
+            </div>
+          } @else {
+            <div class="empty-state compact-empty"><span class="empty-icon"><i class="pi pi-user-plus"></i></span><strong>No registrations yet</strong><p>New admissions will appear here when recorded.</p></div>
+          }
+          @if (admissionsError()) { <div class="inline-error" role="alert">{{ admissionsError() }}</div> }
+        </section>
+      }
+
       <div class="overview-grid">
         <section class="surface-card overview-card">
           <div class="card-heading">
@@ -245,6 +270,14 @@ interface Stat {
     .work-heading{margin-bottom:14px}
     .workspace-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(300px,.9fr);gap:16px;align-items:start}
     .overview-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}
+    .admissions-card{margin-top:16px}
+    .admission-list{display:grid;margin-top:12px}
+    .admission-row{display:flex;min-width:0;align-items:center;gap:11px;padding:11px 0;border-bottom:1px solid #eaecf0}
+    .admission-row:last-child{border-bottom:0}
+    .admission-avatar{display:grid;width:34px;height:34px;flex:none;place-items:center;border-radius:50%;background:#eaf7f2;color:#08785b;font-size:11px;font-weight:800}
+    .admission-status{padding:5px 8px;border-radius:20px;background:#fffaeb;color:#b54708;font-size:9px;font-weight:750;white-space:nowrap}
+    .admission-status.confirmed{background:#ecfdf3;color:#027a48}
+    .admission-status.rejected{background:#fef3f2;color:#b42318}
     .overview-list{display:grid;margin-top:14px}
     .overview-list-item{display:flex;min-width:0;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #eaecf0}
     .overview-list-item:last-child{border-bottom:0}
@@ -349,6 +382,9 @@ export class DashboardComponent implements OnInit {
   ops = signal<any>(null);
   diaryPending = signal(0);
   diarySubmitted = signal(0);
+  admissionsLoading = signal(true);
+  admissionsError = signal<string | null>(null);
+  recentAdmissions = signal<any[]>([]);
   calendarLoading = signal(true);
   calendarError = signal<string | null>(null);
   calendarEvents = signal<any[]>([]);
@@ -419,6 +455,14 @@ export class DashboardComponent implements OnInit {
         this.loading.set(false);
       }
     });
+    if (this.canCreateAdmission) {
+      this.api.getRegistrations(this.ctx.schoolId, { page: 1, pageSize: 5, academicYearId: this.ctx.academicYearId }).subscribe({
+        next: page => { this.recentAdmissions.set(page?.items ?? []); this.admissionsLoading.set(false); },
+        error: () => { this.admissionsError.set("Could not load recent registrations."); this.admissionsLoading.set(false); }
+      });
+    } else {
+      this.admissionsLoading.set(false);
+    }
     this.api.getCalendar(this.ctx.schoolId).subscribe({
       next: events => { this.calendarEvents.set(events ?? []); this.calendarLoading.set(false); },
       error: () => { this.calendarError.set('Could not load school calendar events.'); this.calendarLoading.set(false); }
@@ -457,6 +501,12 @@ export class DashboardComponent implements OnInit {
     } else {
       this.diaryLoading.set(false);
     }
+  }
+
+  admissionInitials(row: any): string {
+    const first = (row.firstName || "").trim().charAt(0);
+    const last = (row.lastName || "").trim().charAt(0);
+    return `${first}${last}`.toUpperCase() || "—";
   }
 
   upcomingEvents(): any[] {
