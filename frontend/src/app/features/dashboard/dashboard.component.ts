@@ -168,7 +168,7 @@ interface Stat {
                 <article class="admission-row">
                   <span class="admission-avatar">{{ admissionInitials(row) }}</span>
                   <span class="overview-copy"><strong>{{ row.firstName }} {{ row.lastName }}</strong><small>{{ row.registrationNumber }} · {{ row.className || "Class pending" }} · {{ row.sectionName || "Section pending" }}</small></span>
-                  <span class="admission-status" [class.confirmed]="row.status === "Confirmed"" [class.rejected]="row.status === "Rejected"">{{ row.status || "Registered" }}</span>
+                  <span class="admission-status" [class.confirmed]="row.status === 'Confirmed'" [class.rejected]="row.status === 'Rejected'">{{ row.status || "Registered" }}</span>
                 </article>
               }
             </div>
