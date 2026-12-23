@@ -36,7 +36,6 @@ import { PremiumSidebarComponent } from './premium-sidebar.component';
 
           <!-- Route Context -->
           <nav class="route-context" aria-label="Breadcrumb">
-            <span>{{ currentGroup() }}</span>
             <strong>{{ currentPage() }}</strong>
           </nav>
 
@@ -197,9 +196,7 @@ import { PremiumSidebarComponent } from './premium-sidebar.component';
     }
 
     .route-context {
-      margin-left: 30px;
-      padding-left: 20px;
-      border-left: 1px solid var(--line);
+      margin-left: 8px;
       font-size: 12px;
     }
 

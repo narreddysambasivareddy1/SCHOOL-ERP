@@ -1,4 +1,4 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, signal, effect } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
@@ -37,39 +37,18 @@ interface Admission {
   imports: [CommonModule, RouterLink],
   template: `
     <div class="premium-dashboard">
-      <!-- Topbar -->
-      <header class="topbar">
-        <div class="breadcrumb">
-          <span>Workspace</span>
-          <span class="separator">/</span>
-          <strong>Overview</strong>
-        </div>
-        <div class="top-actions">
-          <button class="icon-btn notifications" title="Notifications" routerLink="/announcements">
-            <span class="bell">♧</span>
-          </button>
-          <div class="profile">
-            <div class="avatar">AD</div>
-            <div>
-              <strong>{{ user()?.firstName || 'Alex' }} {{ user()?.lastName || 'Morgan' }}</strong>
-              <small>School Administrator</small>
-            </div>
-          </div>
-        </div>
-      </header>
-
-      <!-- Main Content -->
       <main class="main-content">
         <!-- Header Section -->
         <section class="heading">
           <div>
-            <h1>Good {{ greeting }}, {{ user()?.firstName || 'Alex' }} 👋</h1>
-            <p>Here's what's happening across your school today.</p>
+            <h1>Good {{ greeting }}, {{ user()?.firstName || 'there' }} 👋</h1>
+            <p>{{ ctx.context()?.schoolName || 'Your school' }} · {{ todayLabel }}</p>
+            <span class="academic-year">Academic year {{ ctx.context()?.academicYearName || ctx.academicYearId || '—' }}</span>
           </div>
           <div class="header-actions">
-            <button class="date-btn">
-              <span class="icon">▦</span>
-              {{ todayLabel }}
+            <button class="date-btn" type="button" (click)="loadDashboard()" [disabled]="loading()" title="Refresh dashboard">
+              <span class="icon">↻</span>
+              Refresh
             </button>
             <button class="primary-btn" (click)="exportReport()">
               <span class="icon">↓</span>
@@ -78,9 +57,16 @@ interface Admission {
           </div>
         </section>
 
+        @if (error()) {
+          <div class="dashboard-error" role="alert">
+            <span>{{ error() }}</span>
+            <button type="button" (click)="loadDashboard()">Try again</button>
+          </div>
+        }
+
         <!-- Stats Section -->
         <section class="stats">
-          <article class="card stat" *ngFor="let stat of stats()">
+          <article class="card stat" *ngFor="let stat of stats()" [attr.aria-busy]="loading()">
             <div class="stat-top">
               <span class="stat-label">{{ stat.label }}</span>
               <span class="stat-icon" [class]="stat.color">
@@ -103,16 +89,27 @@ interface Admission {
               </div>
             </div>
             @if (attendanceTrend().length) {
-              <div class="chart-placeholder">
-                <div class="chart-mock">
-                  @for (point of attendanceTrend(); track point.date) {
-                    <div class="chart-line" [style.height.%]="point.pct"></div>
-                  }
+              <div class="chart-placeholder" role="img" [attr.aria-label]="'Daily attendance trend for ' + attendanceTrend().length + ' days'">
+                <div class="chart-y-axis" aria-hidden="true">
+                  <span>100%</span>
+                  <span>75%</span>
+                  <span>50%</span>
+                  <span>25%</span>
+                  <span>0%</span>
                 </div>
-                <div class="chart-labels">
-                  @for (point of attendanceTrend(); track point.date) {
-                    <span>{{ point.date | date:'EEE' }}</span>
-                  }
+                <div class="chart-plot">
+                  <div class="chart-grid" aria-hidden="true"></div>
+                  <div class="chart-mock">
+                    @for (point of attendanceTrend(); track point.date) {
+                      <div class="chart-day"
+                        [attr.aria-label]="(point.date | date:'EEE, d MMM') + ': ' + point.pct + '%'"
+                        [attr.title]="(point.date | date:'EEE, d MMM') + ': ' + point.pct + '%'">
+                        <span class="chart-value">{{ point.pct }}%</span>
+                        <div class="chart-line" [style.height.%]="point.pct"></div>
+                        <span class="chart-label">{{ point.date | date:'EEE' }}</span>
+                      </div>
+                    }
+                  </div>
                 </div>
               </div>
             } @else {
@@ -133,14 +130,17 @@ interface Admission {
               <button class="select" routerLink="/attendance">View details ↗</button>
             </div>
             <div class="attendance-ring">
-              <div class="ring">
+              <div class="ring" [style.background]="attendanceRingBackground()">
                 <div class="ring-center">
                   <strong>{{ loading() ? '—' : (attendanceMarked() ? attendancePct() + '%' : '—') }}</strong>
                   <small>Present today</small>
                 </div>
               </div>
               <div class="ring-legend">
-                <div><i class="key purple"></i>Status <strong>{{ attendanceMarked() ? 'Marked' : 'Not marked' }}</strong></div>
+                <div><i class="key green"></i><span>Present</span><strong>{{ presentCount() }}</strong></div>
+                <div><i class="key orange"></i><span>Late</span><strong>{{ lateCount() }}</strong></div>
+                <div><i class="key blue"></i><span>Absent</span><strong>{{ absentCount() }}</strong></div>
+                <div><i class="key neutral"></i><span>Not marked</span><strong>{{ notMarkedCount() }}</strong></div>
               </div>
             </div>
           </article>
@@ -232,26 +232,24 @@ interface Admission {
             </div>
           </article>
 
-          <!-- Recent Activity -->
+          <!-- Real follow-up queue -->
           <article class="card panel">
             <div class="panel-head">
               <div>
-                <h2>Recent activity</h2>
-                <p>What's happening in your school</p>
+                <h2>Needs attention</h2>
+                <p>Admissions enquiries requiring follow-up</p>
               </div>
-              <button class="select" routerLink="/audit">See all ↗</button>
+              <button class="select" routerLink="/enquiries">View enquiries ↗</button>
             </div>
-            <div class="activity">
-              <div class="activity-item" *ngFor="let activity of recentActivities()">
-                <span class="activity-icon" [class]="activity.color">
-                  <span [innerHTML]="activity.icon"></span>
-                </span>
-                <div>
-                  <p><strong>{{ activity.title }}</strong><br>{{ activity.description }}</p>
-                  <small>{{ activity.time }}</small>
-                </div>
-              </div>
-              <div class="empty-state" *ngIf="recentActivities().length === 0">No recent school activity is available.</div>
+            <div class="attention-grid">
+              <a routerLink="/enquiries" class="attention-item">
+                <span>New enquiries</span>
+                <strong>{{ loading() ? '—' : enquiryNew() }}</strong>
+              </a>
+              <a routerLink="/enquiries" class="attention-item">
+                <span>Open enquiries</span>
+                <strong>{{ loading() ? '—' : enquiryOpen() }}</strong>
+              </a>
             </div>
           </article>
         </section>
@@ -415,6 +413,36 @@ interface Admission {
       font-size: 12px;
     }
 
+    .academic-year {
+      display: inline-block;
+      margin-top: 7px;
+      color: var(--primary);
+      font-size: 10px;
+      font-weight: 750;
+    }
+
+    .dashboard-error {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+      padding: 11px 13px;
+      border: 1px solid #f2cfcd;
+      border-radius: 10px;
+      background: #fff7f6;
+      color: #9f3434;
+      font-size: 12px;
+    }
+
+    .dashboard-error button {
+      border: 0;
+      background: transparent;
+      color: inherit;
+      cursor: pointer;
+      font-weight: 750;
+    }
+
     .header-actions {
       display: flex;
       gap: 9px;
@@ -571,31 +599,90 @@ interface Admission {
 
     /* Chart Placeholder */
     .chart-placeholder {
-      height: 220px;
+      height: 224px;
       position: relative;
+      display: grid;
+      grid-template-columns: 38px minmax(0, 1fr);
+      gap: 10px;
+    }
+
+    .chart-y-axis {
+      height: 184px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 2px 0 18px;
+      color: var(--muted);
+      font-size: 9px;
+      text-align: right;
+    }
+
+    .chart-plot {
+      height: 184px;
+      position: relative;
+    }
+
+    .chart-grid {
+      position: absolute;
+      inset: 0 0 18px;
+      background: repeating-linear-gradient(
+        to bottom,
+        transparent 0,
+        transparent calc(25% - 1px),
+        var(--line) calc(25% - 1px),
+        var(--line) 25%
+      );
+      pointer-events: none;
     }
 
     .chart-mock {
       display: flex;
       align-items: flex-end;
-      gap: 12px;
-      height: 160px;
-      padding: 20px 0;
+      gap: 10px;
+      height: 184px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .chart-day {
+      flex: 1;
+      min-width: 0;
+      height: 184px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      position: relative;
+    }
+
+    .chart-value {
+      height: 18px;
+      margin-bottom: 3px;
+      color: var(--ink);
+      font-size: 9px;
+      font-weight: 750;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+    }
+
+    .chart-day:hover .chart-value {
+      opacity: 1;
     }
 
     .chart-line {
-      flex: 1;
-      background: linear-gradient(to top, var(--primary), var(--violet));
-      border-radius: 4px 4px 0 0;
-      min-height: 20px;
+      width: min(34px, 68%);
+      background: linear-gradient(180deg, rgba(127, 111, 226, 0.92), rgba(75, 105, 202, 0.72));
+      border-radius: 6px 6px 2px 2px;
+      min-height: 4px;
+      margin-bottom: 18px;
+      box-shadow: 0 8px 18px rgba(106, 96, 230, 0.12);
     }
 
-    .chart-labels {
-      display: flex;
-      justify-content: space-between;
-      padding: 10px 0;
+    .chart-label {
+      position: absolute;
+      bottom: 0;
       color: var(--muted);
-      font-size: 10px;
+      font-size: 9px;
     }
 
     .legend {
@@ -633,6 +720,10 @@ interface Admission {
 
     .key.blue {
       background: var(--info);
+    }
+
+    .key.neutral {
+      background: var(--line);
     }
 
     /* Attendance Ring */
@@ -772,9 +863,14 @@ interface Admission {
       gap: 18px;
     }
 
+    .bottom-grid > * {
+      min-width: 0;
+    }
+
     /* Table */
     .table-wrap {
       overflow: auto;
+      max-width: 100%;
     }
 
     table {
@@ -860,6 +956,42 @@ interface Admission {
     }
 
     /* Activity */
+    .attention-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .attention-item {
+      min-height: 82px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--surface);
+      color: var(--ink);
+      text-decoration: none;
+    }
+
+    .attention-item:hover {
+      border-color: var(--primary);
+      box-shadow: 0 8px 18px rgba(106, 96, 230, 0.10);
+    }
+
+    .attention-item span {
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 700;
+    }
+
+    .attention-item strong {
+      font-size: 24px;
+      letter-spacing: -0.5px;
+      font-variant-numeric: tabular-nums;
+    }
+
     .activity {
       display: grid;
       gap: 16px;
@@ -990,6 +1122,18 @@ interface Admission {
       .ring-center strong {
         font-size: 21px;
       }
+      .bottom-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      table th:nth-child(2),
+      table td:nth-child(2),
+      table th:nth-child(3),
+      table td:nth-child(3) {
+        display: none;
+      }
+      .attention-grid {
+        grid-template-columns: 1fr 1fr;
+      }
     }
   `]
 })
@@ -1001,6 +1145,10 @@ export class PremiumDashboardComponent implements OnInit {
   attendancePct = signal(0);
   attendanceMarked = signal(false);
   attendanceTrend = signal<Array<{ date: string; pct: number }>>([]);
+  presentCount = signal(0);
+  lateCount = signal(0);
+  absentCount = signal(0);
+  notMarkedCount = signal(0);
   
   currentYear = new Date().getFullYear();
 
@@ -1013,24 +1161,46 @@ export class PremiumDashboardComponent implements OnInit {
 
   recentAdmissions = signal<Admission[]>([]);
   recentActivities = signal<Activity[]>([]);
+  enquiryNew = signal(0);
+  enquiryOpen = signal(0);
 
   constructor(
     public auth: AuthService,
     public ctx: SchoolContextService,
     private api: ApiService,
     public locale: LocaleService
-  ) {}
+  ) {
+    effect(() => {
+      const context = this.ctx.context();
+      if (context?.schoolId && context.academicYearId) {
+        queueMicrotask(() => this.loadDashboard());
+      }
+    });
+  }
 
   ngOnInit() {
+    // The context effect loads the dashboard and reloads it when the selected year changes.
+  }
+
+  loadDashboard() {
     if (!this.ctx.schoolId || !this.ctx.academicYearId) {
       this.loading.set(false);
+      this.error.set('School context is unavailable.');
       return;
     }
 
+    this.loading.set(true);
+    this.error.set(null);
     this.api.getDashboardStats(this.ctx.schoolId, this.ctx.academicYearId).subscribe({
       next: data => {
         this.attendancePct.set(data.attendancePct ?? 0);
         this.attendanceMarked.set(data.attendanceMarked ?? false);
+        this.presentCount.set(Number(data.presentCount ?? 0));
+        this.lateCount.set(Number(data.lateCount ?? 0));
+        this.absentCount.set(Number(data.absentCount ?? 0));
+        this.notMarkedCount.set(Number(data.notMarkedCount ?? 0));
+        this.enquiryNew.set(Number(data.enquiryNew ?? 0));
+        this.enquiryOpen.set(Number(data.enquiryOpen ?? 0));
         this.attendanceTrend.set((data.attendanceTrend ?? []).map((point: any) => ({
           date: point.date,
           pct: Number(point.pct ?? 0)
@@ -1044,6 +1214,7 @@ export class PremiumDashboardComponent implements OnInit {
         ]);
         
         this.loading.set(false);
+        this.loadRecentAdmissions();
       },
       error: error => {
         this.error.set(error?.error?.message ?? 'API unavailable');
@@ -1054,6 +1225,26 @@ export class PremiumDashboardComponent implements OnInit {
 
   get todayLabel(): string {
     return new Date().toLocaleDateString(this.ctx.locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  }
+
+  loadRecentAdmissions() {
+    if (!this.ctx.schoolId) return;
+    this.api.getRegistrations(this.ctx.schoolId, {
+      academicYearId: this.ctx.academicYearId,
+      page: 1,
+      pageSize: 5
+    }).subscribe({
+      next: result => {
+        this.recentAdmissions.set((result.items ?? []).slice(0, 5).map((row: any) => ({
+          name: `${row.firstName ?? ''} ${row.lastName ?? ''}`.trim() || row.guardianName || 'Registered student',
+          code: row.registrationNumber ?? '—',
+          grade: row.preferredClassName || row.preferredClassId || '—',
+          date: row.createdAt ? new Date(row.createdAt).toLocaleDateString(this.ctx.locale, { day: 'numeric', month: 'short' }) : '—',
+          status: row.status === 'Confirmed' ? 'approved' : row.status === 'Rejected' ? 'review' : 'new'
+        })));
+      },
+      error: () => this.recentAdmissions.set([])
+    });
   }
 
   private getGreeting(): string {
@@ -1077,6 +1268,20 @@ export class PremiumDashboardComponent implements OnInit {
     a.download = 'educampus-dashboard-summary.csv';
     a.click();
     URL.revokeObjectURL(a.href);
+  }
+
+  attendanceRingBackground(): string {
+    if (!this.attendanceMarked() && this.presentCount() + this.lateCount() + this.absentCount() + this.notMarkedCount() === 0) {
+      return 'conic-gradient(var(--line) 0 100%)';
+    }
+
+    const total = this.presentCount() + this.lateCount() + this.absentCount() + this.notMarkedCount();
+    if (total <= 0) return 'conic-gradient(var(--line) 0 100%)';
+
+    const presentEnd = (this.presentCount() / total) * 100;
+    const lateEnd = presentEnd + (this.lateCount() / total) * 100;
+    const absentEnd = lateEnd + (this.absentCount() / total) * 100;
+    return `conic-gradient(var(--success) 0 ${presentEnd}%, var(--warning) ${presentEnd}% ${lateEnd}%, var(--info) ${lateEnd}% ${absentEnd}%, var(--line) ${absentEnd}% 100%)`;
   }
 
   getInitials(name: string): string {

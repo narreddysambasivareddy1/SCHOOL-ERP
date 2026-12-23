@@ -43,6 +43,18 @@ public class DashboardController(AppDbContext db) : ControllerBase
         int presentRecords = todaySessions.SelectMany(s => s.Records)
             .Count(r => r.Code == AttendanceCode.Present || r.Code == AttendanceCode.Late);
         double attendancePct = totalRecords > 0 ? Math.Round((double)presentRecords / totalRecords * 100, 1) : 0;
+        int presentCount = todaySessions.SelectMany(s => s.Records).Count(r => r.Code == AttendanceCode.Present);
+        int lateCount = todaySessions.SelectMany(s => s.Records).Count(r => r.Code == AttendanceCode.Late);
+        int absentCount = todaySessions.SelectMany(s => s.Records).Count(r => r.Code == AttendanceCode.Absent);
+        int excusedCount = todaySessions.SelectMany(s => s.Records).Count(r => r.Code == AttendanceCode.Excused);
+        var markedStudentIds = todaySessions.SelectMany(s => s.Records).Select(r => r.StudentId).Distinct().ToHashSet();
+        var enrolledStudentCount = await db.StudentEnrollments
+            .Where(e => e.TenantId == tenantId && e.AcademicYearId == academicYearId && e.EffectiveTo == null)
+            .Join(db.Students.Where(s => s.SchoolId == schoolId),
+                e => e.StudentId, s => s.Id, (e, s) => e.StudentId)
+            .Distinct()
+            .CountAsync(ct);
+        int notMarkedCount = Math.Max(0, enrolledStudentCount - markedStudentIds.Count);
 
         var feeTotal = await db.Payments
             .Where(p => p.TenantId == tenantId && p.SchoolId == schoolId
@@ -80,6 +92,12 @@ public class DashboardController(AppDbContext db) : ControllerBase
             staffCount,
             attendancePct,
             attendanceMarked = totalRecords > 0,
+            presentCount,
+            lateCount,
+            absentCount,
+            excusedCount,
+            notMarkedCount,
+            enrolledStudentCount,
             feeCollectedThisMonth = feeTotal,
             enquiryNew,
             enquiryOpen,

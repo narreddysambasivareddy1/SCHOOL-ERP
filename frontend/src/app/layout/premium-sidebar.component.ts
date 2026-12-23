@@ -169,16 +169,16 @@ interface NavItem {
     .nav-item {
       border: 0;
       background: transparent;
-      color: #b8bfd9;
+      color: #d4daf0;
       text-align: left;
-      padding: 12px 13px;
+      padding: 10px 13px;
       border-radius: 11px;
       display: flex;
       align-items: center;
       gap: 13px;
       cursor: pointer;
-      font-size: 13px;
-      font-weight: 600;
+      font-size: 12.5px;
+      font-weight: 650;
       transition: all 0.2s ease;
       text-decoration: none;
     }
@@ -193,10 +193,31 @@ interface NavItem {
       color: white;
     }
 
+    .premium-sidebar .nav-item {
+      color: #eef2ff !important;
+      opacity: 1 !important;
+      text-shadow: 0 1px 1px rgba(7, 14, 35, 0.18);
+    }
+
+    .premium-sidebar .nav-item .nav-icon {
+      color: #c7d2e9 !important;
+      opacity: 1 !important;
+    }
+
+    .premium-sidebar .nav-item:hover,
+    .premium-sidebar .nav-item:hover .nav-icon,
+    .premium-sidebar .nav-item.active,
+    .premium-sidebar .nav-item.active .nav-icon {
+      color: #ffffff !important;
+      opacity: 1 !important;
+    }
+
     .nav-item.active {
-      background: linear-gradient(100deg, #6b61e9, #8270ed);
+      background: linear-gradient(100deg, rgba(107, 97, 233, 0.96), rgba(130, 112, 237, 0.78));
       color: white;
-      box-shadow: 0 8px 20px rgba(98, 89, 220, 0.27);
+      box-shadow: 0 8px 20px rgba(98, 89, 220, 0.20);
+      border-left: 3px solid #a9a3ff;
+      padding-left: 10px;
     }
 
     .nav-icon {
