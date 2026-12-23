@@ -259,6 +259,35 @@ const ALL_NAV: NavItem[] = [
       .user-meta { display:none; }
     }
     @media(prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto!important; transition-duration:.01ms!important; animation-duration:.01ms!important; } }
+
+    /* EdPulse solid enterprise shell theme — component-scoped styles */
+    .app-shell { background:#f3f5f9!important; }
+    .layout { background:#f3f5f9!important; }
+    .sidebar,.sidebar.open {
+      background:#101b33!important;
+      background-image:none!important;
+      color:#f8fafc!important;
+      border-right:1px solid #263653!important;
+      box-shadow:none!important;
+    }
+    .sidebar-brand { background:#101b33!important; border-bottom:1px solid #263653!important; }
+    .sidebar-brand-copy strong { color:#fff!important; }
+    .sidebar-brand-copy small { color:#a8b6cc!important; }
+    .sidebar nav .nav-label { color:#8fa0bb!important; }
+    .sidebar nav .nav-item { color:#c8d2e2!important; background:transparent!important; border-radius:8px!important; }
+    .sidebar nav .nav-item .nav-icon { color:#94a6c2!important; }
+    .sidebar nav .nav-item:hover { color:#fff!important; background:#1c2b49!important; }
+    .sidebar nav .nav-item.active { color:#fff!important; background:#293b61!important; box-shadow:inset 3px 0 #818cf8!important; }
+    .sidebar nav .nav-item.active .nav-icon { color:#a5b4fc!important; }
+    .sidebar .sidebar-footer { background:#172541!important; border:1px solid #2b3c59!important; color:#e5eaf3!important; }
+    .sidebar .sidebar-footer strong { color:#fff!important; }
+    .sidebar .sidebar-footer p { color:#aebbd0!important; }
+    .sidebar .collapse-btn { background:#1b2a47!important; border:1px solid #3b4b67!important; color:#e5eaf3!important; }
+    .topbar { background:#fff!important; background-image:none!important; border-bottom:1px solid #e4e7ec!important; box-shadow:0 1px 2px rgba(16,24,40,.04)!important; backdrop-filter:none!important; }
+    .main-content { background:#f3f5f9!important; background-image:none!important; }
+    @media(max-width:768px) {
+      .sidebar,.sidebar.open { background:#101b33!important; background-image:none!important; }
+    }
   `]
 })
 export class ShellComponent implements OnInit {
