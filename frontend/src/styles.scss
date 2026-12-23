@@ -4181,3 +4181,138 @@ html[data-theme="dark"] body .main-content .campus :is(.school-plate,.metric,.at
     background: rgba(248,250,255,.94) !important;
   }
 }
+
+
+/* EdPulse dashboard visual reset: solid enterprise surfaces, no glassmorphism. */
+html, body {
+  background: #f4f6fa !important;
+  background-image: none !important;
+  background-attachment: initial !important;
+}
+html body .app-shell {
+  background: #f4f6fa !important;
+}
+html body .app-shell .topbar {
+  min-height: 72px;
+  background: #ffffff !important;
+  border-bottom: 1px solid #e6eaf0 !important;
+  box-shadow: 0 1px 2px rgba(16,24,40,.035) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+html body .app-shell .sidebar {
+  background: #111c35 !important;
+  border-right: 1px solid #263653 !important;
+  box-shadow: none !important;
+  color: #f8fafc !important;
+}
+html body .app-shell .sidebar-brand {
+  min-height: 86px;
+  padding: 18px 18px 16px;
+  border-bottom: 1px solid rgba(255,255,255,.09);
+}
+html body .app-shell .sidebar-brand-copy strong { color: #ffffff !important; }
+html body .app-shell .sidebar-brand-copy small { color: #9eacc3 !important; }
+html body .app-shell .sidebar .nav-label {
+  padding: 22px 20px 9px !important;
+  color: #8292ad !important;
+  font-size: 10px !important;
+  font-weight: 800 !important;
+  letter-spacing: .12em !important;
+  text-transform: uppercase;
+}
+html body .app-shell .sidebar .nav-item {
+  min-height: 43px;
+  margin: 3px 12px;
+  padding: 0 12px;
+  border-radius: 8px;
+  color: #c3cee0 !important;
+  font-size: 12px;
+  font-weight: 600;
+  transition: background .15s ease, color .15s ease;
+}
+html body .app-shell .sidebar .nav-item .nav-icon { color: #91a2bd !important; }
+html body .app-shell .sidebar .nav-item:hover {
+  background: #1c2b49 !important;
+  color: #ffffff !important;
+}
+html body .app-shell .sidebar .nav-item:hover .nav-icon { color: #ffffff !important; }
+html body .app-shell .sidebar .nav-item.active {
+  background: #293b61 !important;
+  color: #ffffff !important;
+  box-shadow: inset 3px 0 #818cf8 !important;
+}
+html body .app-shell .sidebar .nav-item.active .nav-icon { color: #a5b4fc !important; }
+html body .app-shell .sidebar-footer {
+  margin: 18px 12px 14px;
+  padding: 14px;
+  border: 1px solid rgba(255,255,255,.1);
+  border-radius: 9px;
+  background: #172541;
+  color: #e5eaf3;
+}
+html body .app-shell .sidebar-footer strong { color: #f8fafc; font-size: 11px; }
+html body .app-shell .sidebar-footer p { margin: 6px 0 0; color: #9eacc3; font-size: 10px; line-height: 1.5; }
+html body .app-shell .collapse-btn {
+  width: 28px; height: 28px;
+  border: 1px solid rgba(255,255,255,.14);
+  border-radius: 7px;
+  background: #1b2a47;
+  color: #dce5f4;
+}
+html body .app-shell .topbar .route-context span { color: #667085 !important; }
+html body .app-shell .topbar .route-context strong { color: #172033 !important; }
+html body .app-shell .topbar :is(.search-chip,.year-select,.user-btn,.icon-btn) {
+  background: #ffffff !important;
+  border: 1px solid #e4e7ec !important;
+  color: #344054 !important;
+  box-shadow: none !important;
+}
+html body .app-shell .main-content {
+  background: #f4f6fa !important;
+  background-image: none !important;
+}
+html body .main-content .dashboard {
+  max-width: 1600px;
+}
+html body .main-content .dashboard .metric-card,
+html body .main-content .dashboard .surface-card {
+  background: #ffffff !important;
+  border: 1px solid #e4e7ec !important;
+  border-radius: 11px !important;
+  box-shadow: 0 1px 2px rgba(16,24,40,.04) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+html body .main-content .dashboard .metric-card:hover {
+  box-shadow: 0 7px 18px rgba(16,24,40,.07) !important;
+}
+html body .main-content .dashboard .primary-action {
+  background: #4338ca !important;
+  border-color: #4338ca !important;
+  box-shadow: none !important;
+}
+html body .main-content .dashboard .primary-action:hover { background: #3730a3 !important; }
+html body .main-content .dashboard .bar-track { background-color: #f8fafc !important; }
+@media (max-width: 768px) {
+  html body .app-shell .sidebar {
+    background: #111c35 !important;
+    border-right: 1px solid #263653 !important;
+  }
+  html body .app-shell .sidebar-backdrop:not([hidden]) { background: rgba(15,23,42,.48) !important; }
+}
+html[data-theme="dark"] body,
+html[data-theme="dark"] body .app-shell,
+html[data-theme="dark"] body .app-shell .main-content {
+  background: #101828 !important;
+  background-image: none !important;
+}
+html[data-theme="dark"] body .app-shell .sidebar { background: #0b1426 !important; }
+html[data-theme="dark"] body .app-shell .topbar { background: #172033 !important; border-color: #29364b !important; }
+html[data-theme="dark"] body .app-shell .topbar .route-context strong { color: #f2f4f7 !important; }
+html[data-theme="dark"] body .main-content .dashboard .metric-card,
+html[data-theme="dark"] body .main-content .dashboard .surface-card {
+  background: #172033 !important;
+  border-color: #29364b !important;
+  color: #f2f4f7 !important;
+}
