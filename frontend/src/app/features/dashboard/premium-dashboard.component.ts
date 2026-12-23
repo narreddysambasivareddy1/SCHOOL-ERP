@@ -140,7 +140,7 @@ interface Admission {
       </section>
       <footer class="ep-footer">EdPulse School Management <span>·</span> {{ ctx.context()?.schoolName || 'School workspace' }}</footer>
     </div>
-
+    `,
   styles: [`
     :host{display:block;min-width:0;color:#182536}
     .ep-dashboard{--ep-navy:#14263f;--ep-teal:#139b88;--ep-muted:#758196;--ep-line:#e8edf2;--ep-bg:#f5f7f9;width:100%;max-width:1680px;margin:0 auto;padding:2px 0 24px}
