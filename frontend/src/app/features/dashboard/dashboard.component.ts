@@ -51,7 +51,7 @@ interface Stat {
           @for (stat of stats(); track stat.label) {
             @if (stat.link) {
               <a class="metric-card" [routerLink]="stat.link">
-                <div class="metric-top"><span class="metric-icon" [class.students]="stat.label === 'Active students'" [class.staff]="stat.label === 'Staff strength'" [class.attendance]="stat.label === 'Attendance today'" [class.fees]="stat.label === 'Fees this month'"><i [class]="stat.icon"></i></span><i class="pi pi-arrow-up-right metric-link"></i></div>
+                <div class="metric-top"><span class="metric-icon" [class.students]="stat.label === 'Active students'" [class.staff]="stat.label === 'Staff strength'" [class.attendance]="stat.label === 'Attendance today'" [class.fees]="stat.label === 'Fees this month'" [class.classes]="stat.label === 'Classes & sections'"><i [class]="stat.icon"></i></span><i class="pi pi-arrow-up-right metric-link"></i></div>
                 <span class="metric-label">{{ stat.label }}</span>
                 <strong class="metric-value">{{ loading() ? '—' : stat.value }}</strong>
                 <span class="metric-sub">{{ stat.sub }}</span>
@@ -409,6 +409,17 @@ interface Stat {
     .metric-icon.staff{background:#f8f3e8;color:#a47b37}
     .metric-icon.attendance{background:#edf6f3;color:#167f72}
     .metric-icon.fees{background:#f8f3e8;color:#a47b37}
+    .metric-icon.classes{background:#f1f3f8;color:#64748b}
+    .metric-grid{width:100%;grid-template-columns:repeat(5,minmax(0,1fr));gap:18px}
+    .metric-card{min-height:170px;padding:22px;border-radius:16px}
+    .metrics-section{margin-bottom:34px}
+    .workspace-grid{grid-template-columns:minmax(0,1.7fr) minmax(320px,.9fr);gap:20px}
+    .surface-card{padding:25px;border-radius:17px}
+    .section-heading{margin-bottom:17px}
+    .work-heading{margin-top:4px}
+    @media(max-width:1250px){.metric-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.workspace-grid{grid-template-columns:minmax(0,1.5fr) minmax(290px,.9fr)}}
+    @media(max-width:900px){.metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.workspace-grid{grid-template-columns:1fr}}
+
     .metric-label{color:#697779;font-size:12px}
     .metric-value{color:#1d2c35;font-size:30px;font-weight:760;letter-spacing:-.04em}
     .metric-sub{color:#899393}
@@ -583,11 +594,26 @@ export class DashboardComponent implements OnInit {
         next: rows => { this.classDistribution.set(rows ?? []); this.distributionLoading.set(false); },
         error: () => { this.distributionError.set('Could not load student distribution.'); this.distributionLoading.set(false); }
       });
+    }
+    // Load the fifth KPI for school operations roles as well as analytics roles.
+    // This uses the existing classes API; it does not derive figures from a partial student page.
+    if (this.canSeeAcademicOps || this.canSeeAnalytics) {
       this.api.getClasses(this.ctx.schoolId).subscribe({
         next: classes => {
           const sectionCount = (classes ?? []).reduce((total: number, item: any) => total + (item.sections?.length ?? 0), 0);
           const current = this.stats().filter(item => item.label !== 'Classes & sections');
-          current.push({ label: 'Classes & sections', value: String(classes?.length ?? 0), sub: `${sectionCount} configured sections`, icon: 'pi pi-sitemap', link: '/academics' });
+          current.push({
+            label: 'Classes & sections',
+            value: String(classes?.length ?? 0),
+            sub: `${sectionCount} configured sections`,
+            icon: 'pi pi-sitemap',
+            link: '/academics'
+          });
+          this.stats.set(current);
+        },
+        error: () => {
+          const current = this.stats().filter(item => item.label !== 'Classes & sections');
+          current.push({ label: 'Classes & sections', value: '—', sub: 'Class data unavailable', icon: 'pi pi-sitemap', link: '/academics' });
           this.stats.set(current);
         }
       });
