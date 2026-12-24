@@ -300,6 +300,41 @@ const ALL_NAV: NavItem[] = [
       .sidebar-backdrop:not([hidden]) { display: block; position: fixed; inset: var(--topbar-h) 0 0; z-index: 30; width: 100%; border: 0; background: rgba(15,39,68,.38); }
       .main-content { padding: 16px 12px; }
     }
+
+    /* Premium school workspace shell palette aligned with the approved dashboard references. */
+    .topbar{border-bottom:1px solid #e8e5dc;background:#fff}
+    .logo{background:#167f72;color:#fff}
+    .brand strong,.route-context strong{color:#1d2c35}
+    .search-chip{border-color:#e7e8e1;background:#f8faf8;color:#687775;border-radius:12px}
+    .search-chip:hover{border-color:#b8d7cf;background:#fff}
+    .route-context{border-color:#e8e5dc}
+    .year-select,.user-btn{border-color:#e8e5dc;border-radius:12px}
+    .avatar{background:#edf6f3;color:#167f72}
+    .sidebar{background:#fff;color:#34454a;border-right:1px solid #e9e6df}
+    .sidebar-heading{color:#1d2c35}
+    .collapse-btn{border-color:#e7e8e1;color:#6b7977}
+    .collapse-btn:hover{background:#f1f6f3}
+    .nav-label{color:#899391;font-size:10px;font-weight:750;letter-spacing:.12em;text-transform:uppercase}
+    .nav-item{color:#63716f;border-radius:10px;font-size:13px}
+    .nav-item:hover{background:#f3f7f4;color:#1d5f57}
+    .nav-item.active{background:#edf6f3;color:#146f64;box-shadow:inset 3px 0 0 #c5a15b;font-weight:750}
+    .nav-item.active .nav-icon{color:#167f72}
+    .nav-icon{color:#82908c}
+    .sidebar-footer{color:#98a19e}
+    .main-content{background:#f7f8f6}
+    .menu{border-color:#e9e6df}
+    .mode-switch button.on{background:#167f72;border-color:#167f72}
+    .swatch.on{border-color:#1d2c35}
+    @media(max-width:768px){.sidebar{background:#fff;border-right:1px solid #e9e6df}}
+    :host-context(html[data-theme="dark"]) .topbar{background:var(--topbar);border-bottom-color:var(--line)}
+    :host-context(html[data-theme="dark"]) .sidebar{background:var(--sidebar);color:var(--sidebar-text);border-right:0}
+    :host-context(html[data-theme="dark"]) .sidebar-heading{color:var(--sidebar-text)}
+    :host-context(html[data-theme="dark"]) .nav-label{color:var(--sidebar-muted)}
+    :host-context(html[data-theme="dark"]) .nav-item{color:var(--sidebar-muted)}
+    :host-context(html[data-theme="dark"]) .nav-item:hover{background:rgba(255,255,255,.08);color:#fff}
+    :host-context(html[data-theme="dark"]) .nav-item.active{background:rgba(255,255,255,.14);color:#fff;box-shadow:inset 3px 0 0 var(--gold)}
+    :host-context(html[data-theme="dark"]) .nav-item.active .nav-icon{color:#fff}
+    :host-context(html[data-theme="dark"]) .main-content{background:var(--canvas)}
   `]
 })
 export class ShellComponent implements OnInit {
