@@ -388,6 +388,68 @@ interface Stat {
     @media(max-width:430px){.metric-grid{grid-template-columns:1fr 1fr;gap:9px}.metric-card{min-height:142px;padding:13px}.metric-value{font-size:22px}.metric-sub{white-space:normal}.chart-area{grid-template-columns:27px minmax(0,1fr);gap:5px}.chart-columns{gap:5px}.chart-day small{font-size:8px}.attendance-status{align-items:flex-start;flex-direction:column}.availability-grid{grid-template-columns:1fr 1fr}}
     @media(max-width:340px){.metric-grid{grid-template-columns:1fr}.intro-copy h1{font-size:25px}}
     @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;scroll-behavior:auto!important}}
+
+    /* Approved Soma-inspired visual system: warm white, deep ink, teal and restrained gold. */
+    .dashboard{max-width:1720px;color:#202d38;font-family:Inter,"Segoe UI",sans-serif}
+    .page-intro{padding-bottom:28px;border-bottom:1px solid #e8e5dc}
+    .eyebrow,.section-label{color:#77817f;letter-spacing:.14em}
+    .live-dot{background:#168b7b}
+    .intro-copy h1{color:#1d2c35;font-weight:720;letter-spacing:-.045em}
+    .intro-subtitle{color:#667477}
+    .school-context{border:1px solid #e9e5dc;border-radius:14px;background:#fff;box-shadow:0 5px 18px rgba(31,48,54,.045)}
+    .school-icon{background:#edf6f3;color:#167f72}
+    .primary-action{border-color:#167f72;background:#167f72;border-radius:10px;box-shadow:0 5px 12px rgba(22,127,114,.14)}
+    .primary-action:hover{background:#116c62}
+    .section-heading h2{color:#1d2c35;font-weight:720;letter-spacing:-.035em}
+    .metric-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}
+    .metric-card{min-height:164px;padding:20px;border:1px solid #e9e6df;border-radius:15px;background:#fff;box-shadow:0 5px 18px rgba(31,48,54,.045)}
+    a.metric-card:hover{border-color:#b8d7cf;box-shadow:0 12px 28px rgba(31,48,54,.085);transform:translateY(-2px)}
+    .metric-icon{width:40px;height:40px;border-radius:12px}
+    .metric-icon.students{background:#edf6f3;color:#167f72}
+    .metric-icon.staff{background:#f8f3e8;color:#a47b37}
+    .metric-icon.attendance{background:#edf6f3;color:#167f72}
+    .metric-icon.fees{background:#f8f3e8;color:#a47b37}
+    .metric-label{color:#697779;font-size:12px}
+    .metric-value{color:#1d2c35;font-size:30px;font-weight:760;letter-spacing:-.04em}
+    .metric-sub{color:#899393}
+    .metric-link{color:#a9b3ae}
+    .surface-card{padding:23px;border:1px solid #e9e6df;border-radius:16px;background:#fff;box-shadow:0 5px 18px rgba(31,48,54,.045)}
+    .card-heading h3{color:#1d2c35;font-size:18px;font-weight:720;letter-spacing:-.025em}
+    .card-heading p,.card-description{color:#718080;font-size:13px}
+    .text-link{color:#167f72;font-size:12px}
+    .text-link:hover{color:#105f57}
+    .attendance-status{border-color:#e7ece8;border-radius:12px;background:#f7faf8}
+    .attendance-total strong{color:#1d2c35}
+    .status-pill{background:#eaf5ef;color:#267653}
+    .bar-track{border-radius:8px 8px 0 0;background:repeating-linear-gradient(to bottom,#fff 0,#fff 35px,#eef2ef 36px,#fff 37px)}
+    .bar-track span{border-radius:8px 8px 0 0;background:linear-gradient(180deg,#4ba99a,#167f72)}
+    .chart-day.latest .bar-track span{background:linear-gradient(180deg,#c8a765,#a47b37)}
+    .chart-day strong{color:#34454a}
+    .card-footer{border-color:#e9ece7;color:#84908e}
+    .card-footer a{color:#167f72}
+    .availability-item{padding:15px;border-color:#e9e6df;border-radius:12px;background:#fff}
+    .availability-item strong{color:#1d2c35}
+    .attention-count{background:#fbf3e5;color:#98702f}
+    .queue-item{border-color:#eceee9}
+    .queue-icon{background:#edf6f3;color:#167f72}
+    .queue-icon.finance{background:#f8f3e8;color:#a47b37}
+    .queue-icon.staffing{background:#edf4f5;color:#547b82}
+    .queue-icon.diary{background:#f5f2e9;color:#9a7b48}
+    .queue-copy strong,.quick-links a{color:#34454a}
+    .role-note{border-color:#eceee9}
+    .quick-links a{border-color:#eceee9}
+    .quick-icon{background:#f1f6f3;color:#477c71}
+    .admission-avatar{background:#edf6f3;color:#167f72}
+    .overview-list-item{border-color:#eceee9}
+    .overview-exam-icon{background:#edf6f3;color:#167f72}
+    .publish-state{background:#eaf5ef;color:#267653}
+    .distribution-track{background:#edf1ed}
+    .distribution-track span{background:linear-gradient(90deg,#167f72,#58ad9d)}
+    .distribution-row strong{color:#34454a}
+    .empty-icon{background:#f1f5f2;color:#718780}
+    .error-banner{border-color:#f1d9d3;background:#fff8f5}
+    @media(max-width:1100px){.metric-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+    @media(max-width:700px){.metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.surface-card{padding:17px}}
   `]
 })
 
