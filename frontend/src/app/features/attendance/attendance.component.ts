@@ -191,7 +191,7 @@ interface AttendanceRow { studentId: string; studentName: string; code: string; 
             <span class="muted-sm">{{ presentCount }} present · {{ absentCount }} absent · {{ markRows().length }} total</span>
             <div class="footer-actions">
               <button class="btn-ghost" (click)="markingMode.set(false)">Cancel</button>
-              <button class="btn-primary" (click)="submitAttendance()" [disabled]="saving()">
+              <button class="btn-primary" (click)="submitAttendance()" [disabled]="saving() || markRows().length === 0">
                 {{ saving() ? 'Saving…' : 'Submit attendance' }}
               </button>
             </div>
@@ -420,17 +420,26 @@ export class AttendanceComponent implements OnInit {
 
   startMarking() {
     this.loadingStudents.set(true);
-    this.api.getStudents(this.ctx.schoolId, this.ctx.academicYearId, 1, 100)
+    this.apiError.set(null);
+    this.api.getAttendanceRoster(this.ctx.schoolId, this.ctx.academicYearId, this.selectedClassId, this.selectedSectionId)
       .subscribe({
-        next: (r) => {
-          this.markRows.set(r.items
-            .filter((s: any) => s.sectionId === this.selectedSectionId || !s.sectionId)
-            .map((s: any) => ({ studentId: s.id, studentName: `${s.firstName} ${s.lastName}`, code: 'Present', remarks: '' }))
-          );
+        next: (students) => {
+          this.markRows.set(students.map(s => ({
+            studentId: s.studentId, studentName: `${s.firstName} ${s.lastName}`.trim(), code: 'Present', remarks: ''
+          })));
           this.loadingStudents.set(false);
+          if (students.length === 0) {
+            this.apiError.set('No students are enrolled in this section for the selected academic year.');
+            return;
+          }
           this.markingMode.set(true);
         },
-        error: () => { this.loadingStudents.set(false); this.apiError.set('Failed to load students.'); }
+        error: (e) => {
+          this.loadingStudents.set(false);
+          this.apiError.set(e?.status === 403
+            ? 'You are not assigned to take attendance for this section.'
+            : (e?.error?.error ?? 'Failed to load the students of this section.'));
+        }
       });
   }
 

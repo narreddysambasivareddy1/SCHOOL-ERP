@@ -251,6 +251,46 @@ public class AcademicAccessSecurityTests
     }
 
     [Fact]
+    public async Task AttendanceRoster_ListsOnlyCurrentStudentsOfTheSelectedSection()
+    {
+        await using var db = CreateDb();
+        var g = await SeedSchool(db);
+        // A student who moved out of section A earlier in the year must not appear there.
+        var moved = new Student { TenantId = g.TenantId, SchoolId = g.SchoolId, StudentCode = "S9", FirstName = "Moved", LastName = "Out", DateOfBirth = new DateOnly(2014, 5, 5) };
+        db.Students.Add(moved);
+        db.StudentEnrollments.Add(new StudentEnrollment
+        {
+            TenantId = g.TenantId, StudentId = moved.Id, AcademicYearId = g.YearId, ClassId = g.ClassId,
+            SectionId = g.SectionId, EffectiveFrom = new DateOnly(2026, 6, 1), EffectiveTo = new DateOnly(2026, 8, 1)
+        });
+        await db.SaveChangesAsync();
+        var controller = Attendance(db, g.TenantId, g.TeacherUserId, "Teacher");
+
+        var result = await controller.Roster(g.SchoolId, g.YearId, g.ClassId, g.SectionId, CancellationToken.None);
+
+        var ok = result.Should().BeOfType<OkObjectResult>().Subject;
+        var rows = ok.Value.Should().BeAssignableTo<IEnumerable<RosterStudent>>().Subject.ToList();
+        rows.Select(r => r.StudentId).Should().BeEquivalentTo(new[] { g.StudentId });
+    }
+
+    [Fact]
+    public async Task AttendanceRoster_TeacherCannotReadUnassignedSection_AndBadSectionIsNotFound()
+    {
+        await using var db = CreateDb();
+        var g = await SeedSchool(db);
+        var other = Attendance(db, g.TenantId, g.OtherTeacherUserId, "Teacher");
+        var admin = Attendance(db, g.TenantId, g.AdminUserId, "SchoolAdmin");
+
+        var forbidden = await other.Roster(g.SchoolId, g.YearId, g.ClassId, g.SectionId, CancellationToken.None);
+        var missing = await admin.Roster(g.SchoolId, g.YearId, g.OtherClassId, g.SectionId, CancellationToken.None);
+        var allowed = await admin.Roster(g.SchoolId, g.YearId, g.ClassId, g.OtherSectionId, CancellationToken.None);
+
+        forbidden.Should().BeOfType<ForbidResult>();
+        missing.Should().BeOfType<NotFoundResult>();
+        allowed.Should().BeOfType<OkObjectResult>();
+    }
+
+    [Fact]
     public async Task Attendance_TeacherCannotMarkUnassignedSection()
     {
         await using var db = CreateDb();

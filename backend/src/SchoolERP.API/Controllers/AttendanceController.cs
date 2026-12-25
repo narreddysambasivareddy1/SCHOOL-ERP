@@ -13,6 +13,7 @@ namespace SchoolERP.API.Controllers;
 public record MarkAttendanceRequest(Guid AcademicYearId, Guid ClassId, Guid SectionId, DateOnly Date,
     IEnumerable<StudentAttendanceEntry> Entries);
 public record StudentAttendanceEntry(Guid StudentId, AttendanceCode Code, string? Remarks);
+public record RosterStudent(Guid StudentId, string StudentCode, string FirstName, string LastName);
 public record AttendanceCorrectionRequest(Guid SessionId, Guid StudentId, string RequestedCode, string Reason);
 
 [ApiController]
@@ -94,6 +95,34 @@ public class AttendanceController(AppDbContext db, Application.Interfaces.IAudit
         }
 
         return Ok(new { sessionId = session.Id, recordsMarked = session.Records.Count });
+    }
+
+    /// <summary>
+    /// Students currently enrolled in one section, for taking attendance. Uses the same school,
+    /// section and teacher-assignment checks as marking, so the list always matches what Mark accepts.
+    /// </summary>
+    [HttpGet("roster")]
+    [Authorize(Roles = RoleNames.AttendanceStaff)]
+    public async Task<IActionResult> Roster(Guid schoolId, [FromQuery] Guid academicYearId,
+        [FromQuery] Guid classId, [FromQuery] Guid sectionId, CancellationToken ct)
+    {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
+        var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
+
+        if (!await BelongsToSchool(schoolId, tenantId, academicYearId, classId, sectionId, ct))
+            return NotFound();
+        if (!await CanAccessSection(schoolId, tenantId, academicYearId, classId, sectionId, ct))
+            return Forbid();
+
+        var students = await db.StudentEnrollments
+            .Where(e => e.TenantId == tenantId && e.EffectiveTo == null
+                && e.AcademicYearId == academicYearId && e.ClassId == classId && e.SectionId == sectionId
+                && e.Student!.SchoolId == schoolId && e.Student.TenantId == tenantId && !e.Student.IsDeleted)
+            .OrderBy(e => e.Student!.FirstName).ThenBy(e => e.Student!.LastName)
+            .Select(e => new RosterStudent(e.StudentId, e.Student!.StudentCode, e.Student.FirstName, e.Student.LastName))
+            .ToListAsync(ct);
+        return Ok(students);
     }
 
     [HttpGet]
