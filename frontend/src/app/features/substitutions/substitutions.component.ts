@@ -16,8 +16,10 @@ import { ButtonModule } from 'primeng/button';
       <p class="text-muted">Approved leave flags those periods as unassigned. Assign a teacher who is free in the same slot.</p>
     </div>
     @if (notice()) { <div class="ok">{{ notice() }}</div> }
-    @if (error()) { <div class="alert">{{ error() }}</div> }
+    @if (error()) { <div class="alert" role="alert">{{ error() }}</div> }
+    @if (loading()) { <p class="text-muted" aria-busy="true">Loading substitutions…</p> }
     <label>Date <input type="date" [(ngModel)]="date" (ngModelChange)="load()" /></label>
+    @if (!loading()) {
     @for (n of rows(); track n.id) {
       <div class="card">
         <div>
@@ -37,7 +39,8 @@ import { ButtonModule } from 'primeng/button';
           <span>Covered by {{ n.substitute }}</span>
         }
       </div>
-    } @empty { <p class="text-muted">No impacted periods on this date.</p> }
+    } @empty { @if (!error()) { <p class="text-muted">No impacted periods on this date.</p> } }
+    }
   `,
   styles: [`
     .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin: 10px 0; }
@@ -54,6 +57,7 @@ export class SubstitutionsComponent implements OnInit {
   rows = signal<any[]>([]);
   free = signal<Record<string, any[]>>({});
   pick: Record<string, string> = {};
+  loading = signal(true);
   notice = signal<string | null>(null);
   error = signal<string | null>(null);
 
@@ -62,12 +66,15 @@ export class SubstitutionsComponent implements OnInit {
   ngOnInit() { this.load(); }
 
   load() {
+    this.loading.set(true);
+    this.error.set(null);
     this.api.getSubstitutions(this.ctx.schoolId, this.date).subscribe({
       next: rows => {
+        this.loading.set(false);
         this.rows.set(rows);
         rows.filter((r: any) => r.status === 'Open').forEach((r: any) => this.loadFree(r));
       },
-      error: () => this.error.set('Could not load substitutions.')
+      error: () => { this.loading.set(false); this.error.set('Could not load substitutions.'); }
     });
   }
 

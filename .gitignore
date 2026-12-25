@@ -35,3 +35,6 @@ Thumbs.db
 # User-uploaded documents - never commit
 /backend/src/SchoolERP.API/uploads/
 /backend/src/SchoolERP.API/private-uploads/
+
+# Test logs
+test-results/

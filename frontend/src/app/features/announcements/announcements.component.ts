@@ -15,6 +15,12 @@ import { SchoolContextService } from '../../core/services/school-context.service
       <h1>Announcements</h1>
       <p class="text-muted">School circulars published to parents, students and staff.</p>
     </div>
+    @if (error()) {
+      <div class="alert" role="alert">{{ error() }} <button type="button" (click)="ngOnInit()">Try again</button></div>
+    }
+    @if (loading()) {
+      <p class="text-muted" aria-busy="true">Loading announcements…</p>
+    } @else {
     @for (a of items(); track a.id) {
       <article class="card">
         <h3>{{ a.title }}</h3>
@@ -22,7 +28,8 @@ import { SchoolContextService } from '../../core/services/school-context.service
         <small>{{ a.audience }} · {{ a.channels }} · {{ a.publishedAt | date:'medium' }}</small>
       </article>
     } @empty {
-      <div class="empty">No announcements yet this term.</div>
+      @if (!error()) { <div class="empty">No announcements yet this term.</div> }
+    }
     }
     @if (auth.hasRole('SchoolAdmin') || auth.hasRole('Teacher')) {
       <p><a routerLink="/communications">Compose a message</a></p>
@@ -38,9 +45,16 @@ import { SchoolContextService } from '../../core/services/school-context.service
 })
 export class AnnouncementsComponent implements OnInit {
   items = signal<any[]>([]);
+  loading = signal(true);
+  error = signal<string | null>(null);
   constructor(public auth: AuthService, private api: ApiService, private ctx: SchoolContextService) {}
   ngOnInit() {
-    if (!this.ctx.schoolId) return;
-    this.api.getAnnouncements(this.ctx.schoolId).subscribe({ next: rows => this.items.set(rows) });
+    if (!this.ctx.schoolId) { this.loading.set(false); return; }
+    this.loading.set(true);
+    this.error.set(null);
+    this.api.getAnnouncements(this.ctx.schoolId).subscribe({
+      next: rows => { this.items.set(rows); this.loading.set(false); },
+      error: () => { this.error.set('Could not load announcements.'); this.loading.set(false); }
+    });
   }
 }
