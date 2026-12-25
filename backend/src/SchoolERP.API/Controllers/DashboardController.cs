@@ -52,6 +52,11 @@ public class DashboardController(AppDbContext db) : ControllerBase
         int totalRecords = todaySessions.SelectMany(s => s.Records).Count();
         int presentRecords = todaySessions.SelectMany(s => s.Records)
             .Count(r => r.Code == AttendanceCode.Present || r.Code == AttendanceCode.Late);
+        var todayRecords = todaySessions.SelectMany(s => s.Records).ToList();
+        int lateRecords = todayRecords.Count(r => r.Code == AttendanceCode.Late);
+        int absentRecords = todayRecords.Count(r => r.Code == AttendanceCode.Absent);
+        int leaveRecords = todayRecords.Count(r =>
+            r.Code == AttendanceCode.ApprovedLeave || r.Code == AttendanceCode.Excused);
         double attendancePct = totalRecords > 0 ? Math.Round((double)presentRecords / totalRecords * 100, 1) : 0;
 
         var feeTotal = await db.Payments
@@ -90,6 +95,13 @@ public class DashboardController(AppDbContext db) : ControllerBase
             staffCount,
             attendancePct,
             attendanceMarked = totalRecords > 0,
+            attendanceBreakdown = new
+            {
+                present = todayRecords.Count(r => r.Code == AttendanceCode.Present),
+                late = lateRecords,
+                absent = absentRecords,
+                leave = leaveRecords
+            },
             feeCollectedThisMonth = feeTotal,
             enquiryNew,
             enquiryOpen,

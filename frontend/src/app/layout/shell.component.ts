@@ -28,12 +28,12 @@ const ALL_NAV: NavItem[] = [
   { label: 'My dashboard', icon: 'pi pi-th-large', route: '/student/dashboard', group: 'Workspace', roles: ['Student'] },
   { label: 'Family', icon: 'pi pi-home', route: '/parent/dashboard', group: 'Workspace', roles: ['Parent'] },
 
-  { label: 'Enquiry desk', icon: 'pi pi-inbox', route: '/enquiries', group: 'People', roles: [...ADMIN, ...FO] },
-  { label: 'Registrations', icon: 'pi pi-id-card', route: '/registrations', group: 'People', roles: [...ADMIN, ...FO] },
-  { label: 'Admissions', icon: 'pi pi-user-plus', route: '/admissions', group: 'People', roles: [...ADMIN, ...FO] },
-  { label: 'Students', icon: 'pi pi-users', route: '/students', group: 'People', roles: [...ADMIN, 'AdmissionOfficer', ...TEACH] },
-  { label: 'Staff & HR', icon: 'pi pi-id-card', route: '/staff', group: 'People', roles: [...ADMIN, 'HRManager'] },
-  { label: 'Leave', icon: 'pi pi-calendar-plus', route: '/leave', group: 'People', roles: [...ADMIN, 'HRManager', ...TEACH] },
+  { label: 'Enquiry desk', icon: 'pi pi-inbox', route: '/enquiries', group: 'People & admissions', roles: [...ADMIN, ...FO] },
+  { label: 'Registrations', icon: 'pi pi-id-card', route: '/registrations', group: 'People & admissions', roles: [...ADMIN, ...FO] },
+  { label: 'Admissions', icon: 'pi pi-user-plus', route: '/admissions', group: 'People & admissions', roles: [...ADMIN, ...FO] },
+  { label: 'Students', icon: 'pi pi-users', route: '/students', group: 'People & admissions', roles: [...ADMIN, 'AdmissionOfficer', ...TEACH] },
+  { label: 'Staff & HR', icon: 'pi pi-id-card', route: '/staff', group: 'People & admissions', roles: [...ADMIN, 'HRManager'] },
+  { label: 'Leave', icon: 'pi pi-calendar-plus', route: '/leave', group: 'People & admissions', roles: [...ADMIN, 'HRManager', ...TEACH] },
 
   { label: 'Classes', icon: 'pi pi-sitemap', route: '/academics', group: 'Academics', roles: [...ADMIN, ...TEACH, 'Parent', 'Student'] },
   { label: 'Timetable', icon: 'pi pi-table', route: '/timetable', group: 'Academics', roles: [...ADMIN, ...TEACH, 'Parent', 'Student'] },
@@ -52,10 +52,10 @@ const ALL_NAV: NavItem[] = [
   { label: 'Messages', icon: 'pi pi-send', route: '/communications', group: 'Operations', roles: [...ADMIN, ...TEACH] },
   { label: 'Announcements', icon: 'pi pi-megaphone', route: '/announcements', group: 'Operations', roles: [...ADMIN, ...TEACH, 'Parent', 'Student'] },
 
-  { label: 'Analytics', icon: 'pi pi-chart-bar', route: '/analytics', group: 'Governance', roles: ADMIN },
-  { label: 'Audit', icon: 'pi pi-history', route: '/audit', group: 'Governance', roles: ADMIN },
-  { label: 'Settings', icon: 'pi pi-cog', route: '/settings', group: 'Governance', roles: ADMIN },
-  { label: 'Integrations', icon: 'pi pi-link', route: '/integrations', group: 'Governance', roles: ADMIN },
+  { label: 'Analytics', icon: 'pi pi-chart-bar', route: '/analytics', group: 'Governance & administration', roles: ADMIN },
+  { label: 'Audit', icon: 'pi pi-history', route: '/audit', group: 'Governance & administration', roles: ADMIN },
+  { label: 'Settings', icon: 'pi pi-cog', route: '/settings', group: 'Governance & administration', roles: ADMIN },
+  { label: 'Integrations', icon: 'pi pi-link', route: '/integrations', group: 'Governance & administration', roles: ADMIN },
 ];
 
 @Component({
@@ -86,6 +86,11 @@ const ALL_NAV: NavItem[] = [
           <span>Search</span>
           <kbd>Ctrl K</kbd>
         </button>
+        @if (canOpenAnnouncements()) {
+          <a class="notifications-btn" routerLink="/announcements" aria-label="Open school announcements" title="School announcements">
+            <i class="pi pi-bell"></i>
+          </a>
+        }
 
         <div class="route-context" aria-live="polite">
           <span>{{ currentGroup() }}</span>
@@ -215,6 +220,8 @@ const ALL_NAV: NavItem[] = [
     .search-chip { height: 40px; margin-left: 8px; display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--bg); border-radius: 10px; padding: 0 12px; color: var(--muted); font-size: 14px; cursor: pointer; min-width: 220px; transition: border-color 140ms ease, background 140ms ease; }
     .search-chip:hover { border-color: var(--primary); background: var(--surface); }
     .search-chip kbd { margin-left: auto; font-size: 10px; border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 1px 6px; color: var(--muted); }
+    .notifications-btn { display: grid; width: 38px; height: 38px; flex: none; place-items: center; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--muted); text-decoration: none; }
+    .notifications-btn:hover { border-color: var(--primary); color: var(--primary); }
     .route-context { display: grid; gap: 0; min-width: 0; margin-left: 4px; padding-left: 16px; border-left: 1px solid var(--line); line-height: 1.25; }
     .route-context span { color: var(--muted); font-size: 10px; }
     .route-context strong { overflow: hidden; color: var(--navy); font-size: 13px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
@@ -350,6 +357,7 @@ export class ShellComponent implements OnInit {
     const roles = this.auth.user()?.roles ?? [];
     return ALL_NAV.filter(item => !item.roles || item.roles.some(r => roles.includes(r)));
   });
+  canOpenAnnouncements = computed(() => this.visibleNav().some(item => item.route === '/announcements'));
 
   navGroups = computed(() => {
     const items = this.visibleNav();
