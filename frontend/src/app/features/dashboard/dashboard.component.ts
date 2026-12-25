@@ -323,8 +323,8 @@ interface Stat {
     .distribution-row strong{color:#40504c;font-size:12px;text-align:right}
     .compact-empty{min-height:115px}.inline-error{margin-top:10px;color:#b42318;font-size:12px}
     .queue-skeleton{display:grid;gap:13px;margin-top:18px}.queue-skeleton span{height:34px;border-radius:8px;background:#f0f3f0}
-    @media(max-width:1250px){.metric-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.workspace-grid{grid-template-columns:minmax(0,1.45fr) minmax(280px,.9fr)}}
-    @media(max-width:980px){.metric-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.workspace-grid{grid-template-columns:1fr}.secondary-column{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:1100px){.metric-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.workspace-grid{grid-template-columns:minmax(0,1.4fr) minmax(270px,.9fr)}}
+    @media(max-width:860px){.metric-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.workspace-grid{grid-template-columns:1fr}.secondary-column{grid-template-columns:repeat(2,minmax(0,1fr))}}
     @media(max-width:700px){.page-intro{flex-direction:column;gap:16px}.intro-actions{width:100%;align-items:stretch;flex-direction:row;justify-content:space-between;flex-wrap:wrap}.school-context{flex:1}.metric-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.metric-card{min-height:148px;padding:15px}.metric-value{font-size:25px}.section-heading{align-items:flex-start;flex-direction:column}.secondary-column,.overview-grid{grid-template-columns:1fr}.surface-card{padding:17px}.card-footer{align-items:flex-start;flex-direction:column}.overview-grid{gap:12px}}
     @media(max-width:430px){.metric-grid{gap:8px}.metric-card{min-height:140px;padding:13px}.metric-value{font-size:22px}.metric-sub{white-space:normal}.chart-area{grid-template-columns:27px minmax(0,1fr);gap:5px}.chart-columns{gap:5px}.chart-day small{font-size:10px}.attendance-status{align-items:flex-start;flex-direction:column}.availability-grid{grid-template-columns:1fr 1fr}.card-heading{gap:8px}.text-link{font-size:11px}}
     @media(max-width:340px){.metric-grid{grid-template-columns:1fr}.intro-copy h1{font-size:25px}}
