@@ -73,6 +73,9 @@ export class ApiService {
   getDashboardStats(schoolId: string, academicYearId: string) {
     return this.http.get<any>(`${this.base}/schools/${schoolId}/dashboard`, { params: { academicYearId } });
   }
+  getClassDistribution(schoolId: string, academicYearId: string) {
+    return this.http.get<any[]>(`${this.base}/schools/${schoolId}/dashboard/class-distribution`, { params: { academicYearId } });
+  }
 
   // Audit
   getAuditLog(page = 1, pageSize = 50, entityType?: string, actor?: string) {

@@ -12,6 +12,20 @@ namespace SchoolERP.API.Controllers;
 [Authorize]
 public class DashboardController(AppDbContext db) : ControllerBase
 {
+    [HttpGet("class-distribution")]
+    public async Task<IActionResult> GetClassDistribution(Guid schoolId, [FromQuery] Guid academicYearId, CancellationToken ct)
+    {
+        var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
+        var distribution = await db.StudentEnrollments
+            .Where(e => e.TenantId == tenantId && e.AcademicYearId == academicYearId && e.EffectiveTo == null
+                && e.Student!.SchoolId == schoolId)
+            .GroupBy(e => e.Class!.Name)
+            .Select(g => new { className = g.Key, studentCount = g.Count() })
+            .OrderBy(x => x.className)
+            .ToListAsync(ct);
+        return Ok(distribution);
+    }
+
     [HttpGet]
     public async Task<IActionResult> Get(Guid schoolId, [FromQuery] Guid academicYearId, CancellationToken ct)
     {
@@ -38,6 +52,11 @@ public class DashboardController(AppDbContext db) : ControllerBase
         int totalRecords = todaySessions.SelectMany(s => s.Records).Count();
         int presentRecords = todaySessions.SelectMany(s => s.Records)
             .Count(r => r.Code == AttendanceCode.Present || r.Code == AttendanceCode.Late);
+        var todayRecords = todaySessions.SelectMany(s => s.Records).ToList();
+        int lateRecords = todayRecords.Count(r => r.Code == AttendanceCode.Late);
+        int absentRecords = todayRecords.Count(r => r.Code == AttendanceCode.Absent);
+        int leaveRecords = todayRecords.Count(r =>
+            r.Code == AttendanceCode.ApprovedLeave || r.Code == AttendanceCode.Excused);
         double attendancePct = totalRecords > 0 ? Math.Round((double)presentRecords / totalRecords * 100, 1) : 0;
 
         var feeTotal = await db.Payments
@@ -76,6 +95,13 @@ public class DashboardController(AppDbContext db) : ControllerBase
             staffCount,
             attendancePct,
             attendanceMarked = totalRecords > 0,
+            attendanceBreakdown = new
+            {
+                present = todayRecords.Count(r => r.Code == AttendanceCode.Present),
+                late = lateRecords,
+                absent = absentRecords,
+                leave = leaveRecords
+            },
             feeCollectedThisMonth = feeTotal,
             enquiryNew,
             enquiryOpen,
