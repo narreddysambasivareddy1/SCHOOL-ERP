@@ -23,39 +23,41 @@ const OFFICE = ['AdmissionOfficer','Accountant','HRManager','TransportManager','
 const FO = ['FrontOffice','AdmissionOfficer'];
 
 const ALL_NAV: NavItem[] = [
-  { label: 'Dashboard', icon: 'pi pi-th-large', route: '/dashboard', group: 'Workspace', roles: [...ADMIN, ...OFFICE] },
-  { label: 'My dashboard', icon: 'pi pi-th-large', route: '/teacher/dashboard', group: 'Workspace', roles: TEACH },
-  { label: 'My dashboard', icon: 'pi pi-th-large', route: '/student/dashboard', group: 'Workspace', roles: ['Student'] },
-  { label: 'Family', icon: 'pi pi-home', route: '/parent/dashboard', group: 'Workspace', roles: ['Parent'] },
+  { label: 'Dashboard', icon: 'pi pi-th-large', route: '/dashboard', group: 'Home', roles: [...ADMIN, ...OFFICE] },
+  { label: 'My dashboard', icon: 'pi pi-th-large', route: '/teacher/dashboard', group: 'Home', roles: TEACH },
+  { label: 'My dashboard', icon: 'pi pi-th-large', route: '/student/dashboard', group: 'Home', roles: ['Student'] },
+  { label: 'Family', icon: 'pi pi-home', route: '/parent/dashboard', group: 'Home', roles: ['Parent'] },
 
-  { label: 'Enquiry desk', icon: 'pi pi-inbox', route: '/enquiries', group: 'People & admissions', roles: [...ADMIN, ...FO] },
-  { label: 'Registrations', icon: 'pi pi-id-card', route: '/registrations', group: 'People & admissions', roles: [...ADMIN, ...FO] },
-  { label: 'Admissions', icon: 'pi pi-user-plus', route: '/admissions', group: 'People & admissions', roles: [...ADMIN, ...FO] },
-  { label: 'Students', icon: 'pi pi-users', route: '/students', group: 'People & admissions', roles: [...ADMIN, 'AdmissionOfficer', ...TEACH] },
-  { label: 'Staff & HR', icon: 'pi pi-id-card', route: '/staff', group: 'People & admissions', roles: [...ADMIN, 'HRManager'] },
-  { label: 'Leave', icon: 'pi pi-calendar-plus', route: '/leave', group: 'People & admissions', roles: [...ADMIN, 'HRManager', ...TEACH] },
+  { label: 'Enquiry desk', icon: 'pi pi-inbox', route: '/enquiries', group: 'Admissions', roles: [...ADMIN, ...FO] },
+  { label: 'Registrations', icon: 'pi pi-id-card', route: '/registrations', group: 'Admissions', roles: [...ADMIN, ...FO] },
+  { label: 'Admissions', icon: 'pi pi-user-plus', route: '/admissions', group: 'Admissions', roles: [...ADMIN, ...FO] },
+
+  { label: 'Students', icon: 'pi pi-users', route: '/students', group: 'People', roles: [...ADMIN, 'AdmissionOfficer', ...TEACH] },
+  { label: 'Staff & HR', icon: 'pi pi-id-card', route: '/staff', group: 'People', roles: [...ADMIN, 'HRManager'] },
+  { label: 'Leave', icon: 'pi pi-calendar-plus', route: '/leave', group: 'People', roles: [...ADMIN, 'HRManager', ...TEACH] },
 
   { label: 'Classes', icon: 'pi pi-sitemap', route: '/academics', group: 'Academics', roles: [...ADMIN, ...TEACH, 'Parent', 'Student'] },
   { label: 'Timetable', icon: 'pi pi-table', route: '/timetable', group: 'Academics', roles: [...ADMIN, ...TEACH, 'Parent', 'Student'] },
   { label: 'Substitutions', icon: 'pi pi-users', route: '/substitutions', group: 'Academics', roles: [...ADMIN, 'HRManager'] },
+  { label: 'Attendance', icon: 'pi pi-check-square', route: '/attendance', group: 'Academics', roles: [...ADMIN, ...TEACH, 'Parent', 'Student'] },
   { label: 'Lesson plans', icon: 'pi pi-calendar', route: '/lesson-plans', group: 'Academics', roles: [...ADMIN, ...TEACH, 'Parent', 'Student'] },
   { label: 'Class diary', icon: 'pi pi-book', route: '/diary', group: 'Academics', roles: [...ADMIN, ...TEACH, 'Parent', 'Student'] },
-  { label: 'Attendance', icon: 'pi pi-check-square', route: '/attendance', group: 'Academics', roles: [...ADMIN, ...TEACH, 'Parent', 'Student'] },
   { label: 'Homework', icon: 'pi pi-book', route: '/homework', group: 'Academics', roles: [...ADMIN, ...TEACH, 'Parent', 'Student'] },
   { label: 'Exams & results', icon: 'pi pi-file', route: '/examinations', group: 'Academics', roles: [...ADMIN, ...TEACH, 'Parent', 'Student'] },
-  { label: 'Calendar', icon: 'pi pi-calendar', route: '/calendar', group: 'Academics', roles: [...ADMIN, ...TEACH, 'Parent', 'Student'] },
 
   { label: 'Fees', icon: 'pi pi-wallet', route: '/fees', group: 'Finance', roles: [...ADMIN, 'Accountant', 'Student', 'Parent'] },
   { label: 'Payroll', icon: 'pi pi-briefcase', route: '/payroll', group: 'Finance', roles: [...ADMIN, 'HRManager', 'PayrollOfficer'] },
 
-  { label: 'Transport', icon: 'pi pi-map', route: '/transport', group: 'Operations', roles: [...ADMIN, 'TransportManager', 'Student', 'Parent'] },
-  { label: 'Messages', icon: 'pi pi-send', route: '/communications', group: 'Operations', roles: [...ADMIN, ...TEACH] },
-  { label: 'Announcements', icon: 'pi pi-megaphone', route: '/announcements', group: 'Operations', roles: [...ADMIN, ...TEACH, 'Parent', 'Student'] },
+  { label: 'Messages', icon: 'pi pi-send', route: '/communications', group: 'Communication', roles: [...ADMIN, ...TEACH] },
+  { label: 'Announcements', icon: 'pi pi-megaphone', route: '/announcements', group: 'Communication', roles: [...ADMIN, ...TEACH, 'Parent', 'Student'] },
+  { label: 'Calendar', icon: 'pi pi-calendar', route: '/calendar', group: 'Communication', roles: [...ADMIN, ...TEACH, 'Parent', 'Student'] },
 
-  { label: 'Analytics', icon: 'pi pi-chart-bar', route: '/analytics', group: 'Governance & administration', roles: ADMIN },
-  { label: 'Audit', icon: 'pi pi-history', route: '/audit', group: 'Governance & administration', roles: ADMIN },
-  { label: 'Settings', icon: 'pi pi-cog', route: '/settings', group: 'Governance & administration', roles: ADMIN },
-  { label: 'Integrations', icon: 'pi pi-link', route: '/integrations', group: 'Governance & administration', roles: ADMIN },
+  { label: 'Transport', icon: 'pi pi-map', route: '/transport', group: 'Operations', roles: [...ADMIN, 'TransportManager', 'Student', 'Parent'] },
+
+  { label: 'Analytics', icon: 'pi pi-chart-bar', route: '/analytics', group: 'Administration', roles: ADMIN },
+  { label: 'Audit', icon: 'pi pi-history', route: '/audit', group: 'Administration', roles: ADMIN },
+  { label: 'Settings', icon: 'pi pi-cog', route: '/settings', group: 'Administration', roles: ADMIN },
+  { label: 'Integrations', icon: 'pi pi-link', route: '/integrations', group: 'Administration', roles: ADMIN },
 ];
 
 @Component({
@@ -166,14 +168,18 @@ const ALL_NAV: NavItem[] = [
           </div>
           <nav aria-label="Main navigation">
             @for (group of navGroups(); track group.name) {
-              <div class="nav-label">{{ group.name }}</div>
+              <button type="button" class="nav-label" (click)="toggleGroup(group.name)" [attr.aria-expanded]="isOpen(group.name)">
+                <span>{{ group.name }}</span><i [class]="isOpen(group.name) ? 'pi pi-chevron-down' : 'pi pi-chevron-right'"></i>
+              </button>
+              @if (isOpen(group.name) || sidebarCollapsed()) {
               @for (item of group.items; track item.route) {
                 <a [routerLink]="item.route" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }"
                   class="nav-item" [attr.title]="sidebarCollapsed() ? item.label : null"
                   [attr.aria-label]="sidebarCollapsed() ? item.label : null" (click)="sidebarOpen.set(false)">
-                  <i class="nav-icon" [class]="item.icon"></i>
+                  <i class="nav-icon" [class]="item.icon" [style.color]="groupColor(item.group)"></i>
                   <span>{{ item.label }}</span>
                 </a>
+              }
               }
             }
           </nav>
@@ -342,6 +348,19 @@ const ALL_NAV: NavItem[] = [
     :host-context(html[data-theme="dark"]) .nav-item.active{background:rgba(255,255,255,.14);color:#fff;box-shadow:inset 3px 0 0 var(--gold)}
     :host-context(html[data-theme="dark"]) .nav-item.active .nav-icon{color:#fff}
     :host-context(html[data-theme="dark"]) .main-content{background:var(--canvas)}
+    /* Colourful sidebar */
+    .app-shell .layout .sidebar { background: linear-gradient(180deg, #1e1b4b, #312e81 55%, #4c1d95); color: #fff; border: 0; }
+    .app-shell .layout .sidebar .sidebar-heading { color: #fff; }
+    .app-shell .layout .sidebar .collapse-btn { color: #fff; border-color: rgba(255,255,255,.25); }
+    .app-shell .layout .sidebar .nav-label { display: flex; width: 100%; justify-content: space-between; align-items: center; border: 0; background: transparent; color: #c7d2fe; cursor: pointer; text-align: left; }
+    .app-shell .layout .sidebar .nav-item { color: #eef2ff; font-size: 14px; }
+    .app-shell .layout .sidebar .nav-item:hover { background: rgba(255,255,255,.12); color: #fff; }
+    .app-shell .layout .sidebar .nav-item.active { background: linear-gradient(90deg, #c2410c, #be185d); color: #fff; box-shadow: 0 6px 16px rgba(0,0,0,.25); }
+    .app-shell .layout .sidebar .nav-item.active .nav-icon { color: #fff !important; }
+    .app-shell .layout .sidebar .sidebar-footer { color: #c7d2fe; }
+    @media (min-width: 769px) { .app-shell .layout .sidebar.collapsed .nav-label { display: none; } }
+    .app-shell .topbar { border-bottom: 3px solid #4f46e5; }
+    .app-shell .logo { background: linear-gradient(135deg, #4f46e5, #9333ea); }
   `]
 })
 export class ShellComponent implements OnInit {
@@ -429,6 +448,25 @@ export class ShellComponent implements OnInit {
   onYearChange(id: string) {
     const year = this.years().find(y => y.id === id);
     if (year) this.ctx.setAcademicYear(year.id, year.name);
+  }
+
+  groupState = signal<Record<string, boolean>>({});
+
+  isOpen(name: string): boolean {
+    return this.groupState()[name] ?? (name === 'Home' || name === 'Admissions' || name === 'People' || name === this.currentGroup());
+  }
+
+  toggleGroup(name: string) {
+    const open = this.isOpen(name);
+    this.groupState.update(state => ({ ...state, [name]: !open }));
+  }
+
+  groupColor(name: string): string {
+    const colors: Record<string, string> = {
+      'Home': '#fbbf24', 'Admissions': '#22d3ee', 'People': '#38bdf8', 'Academics': '#34d399',
+      'Finance': '#fb923c', 'Communication': '#f472b6', 'Operations': '#a3e635', 'Administration': '#c4b5fd'
+    };
+    return colors[name] ?? '#c7d2fe';
   }
 
   toggleSidebar() {

@@ -35,13 +35,14 @@ interface AttendanceBreakdown {
           <p>{{ ctx.context()?.schoolName || 'Your school' }} <span aria-hidden="true">·</span> A clear view of today across your school.</p>
           <span class="date-line"><i class="pi pi-calendar"></i>{{ todayLabel }}</span>
         </div>
-        <div class="welcome-actions">
-          <span class="year-chip"><i class="pi pi-bookmark"></i>{{ ctx.context()?.academicYearName || 'Current academic year' }}</span>
-          @if (canCreateAdmission) {
-            <a routerLink="/admissions" class="primary-action"><i class="pi pi-plus"></i> New admission</a>
-          }
-        </div>
-      </header>
+        </header>
+
+      <nav class="task-bar" aria-label="Daily tasks">
+        @if (canCreateAdmission) { <a routerLink="/admissions"><i class="pi pi-user-plus"></i> New admission</a> }
+        <a routerLink="/fees"><i class="pi pi-wallet"></i> Fees</a>
+        <a routerLink="/attendance"><i class="pi pi-check-square"></i> Attendance</a>
+        @if (canSeeAnnouncements) { <a routerLink="/communications"><i class="pi pi-send"></i> Send notice</a> }
+      </nav>
 
       @if (error()) {
         <div class="error-banner" role="alert"><i class="pi pi-exclamation-circle"></i>{{ error() }}</div>
@@ -239,16 +240,7 @@ interface AttendanceBreakdown {
         </main>
 
         <aside class="side-column">
-          <section class="panel finance-panel">
-            <div class="panel-heading">
-              <div><span class="kicker">SCHOOL FINANCE</span><h2>Fee collection</h2><p>Successful payments received this month.</p></div>
-              <span class="finance-icon"><i class="pi pi-wallet"></i></span>
-            </div>
-            <strong class="finance-total">{{ loading() ? '—' : locale.formatMoney(feeTotal()) }}</strong>
-            <span class="finance-caption"><span class="live-dot"></span> Recorded payment transactions</span>
-            <a routerLink="/fees" class="finance-link">Open fee management <i class="pi pi-arrow-up-right"></i></a>
-            <p class="finance-note"><i class="pi pi-info-circle"></i> Collected payments only. Outstanding balances are not inferred from payments.</p>
-          </section>
+          
 
           @if (canCreateAdmission || canSeeAcademicOps || canSeeDiaryCompliance) {
             <section class="panel">
@@ -270,34 +262,7 @@ interface AttendanceBreakdown {
             </section>
           }
 
-          @if (canSeeAcademicOps) {
-            <section class="panel">
-              <div class="panel-heading"><div><span class="kicker">STAFFING</span><h2>Cover availability</h2><p>Teachers available by period today.</p></div><a routerLink="/substitutions" class="panel-link">Manage</a></div>
-              @if (opsLoading()) {
-                <div class="skeleton-lines"><span></span><span></span></div>
-              } @else if (ops()?.availability?.length) {
-                <div class="availability">
-                  @for (period of ops().availability; track period.periodId) {
-                    <div><span>{{ period.period }}</span><b>{{ period.free }} available</b><small>{{ teacherNames(period) || 'No teachers available' }}</small></div>
-                  }
-                </div>
-              } @else {
-                <div class="empty-state compact"><span class="empty-icon"><i class="pi pi-users"></i></span><b>No cover availability</b><small>No teacher availability returned for today.</small></div>
-              }
-            </section>
-          }
-
-          <section class="panel quick-panel">
-            <div class="panel-heading"><div><span class="kicker">SHORTCUTS</span><h2>Quick access</h2></div></div>
-            <div class="quick-grid">
-              @if (canSeeStudents) { <a routerLink="/students"><i class="pi pi-users"></i><span>Students</span></a> }
-              @if (canSeeStaff) { <a routerLink="/staff"><i class="pi pi-id-card"></i><span>Staff</span></a> }
-              @if (canSeeTimetable) { <a routerLink="/timetable"><i class="pi pi-calendar"></i><span>Timetable</span></a> }
-              <a routerLink="/fees"><i class="pi pi-wallet"></i><span>Fees</span></a>
-              <a routerLink="/attendance"><i class="pi pi-check-square"></i><span>Attendance</span></a>
-              @if (canSeeAnalytics) { <a routerLink="/analytics"><i class="pi pi-chart-bar"></i><span>Analytics</span></a> }
-            </div>
-          </section>
+          
         </aside>
       </div>
     </div>
@@ -310,7 +275,7 @@ interface AttendanceBreakdown {
       --dash-line: #e8e8e1;
       --dash-surface: #fff;
       --dash-soft: #f7f8f6;
-      --dash-teal: #167f72;
+      --dash-teal: #4f46e5;
       --dash-gold: #a47b37;
       display: block;
       color: var(--dash-ink);
@@ -337,7 +302,7 @@ interface AttendanceBreakdown {
     .year-chip, .primary-action { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 12px; border-radius: 10px; font-size: 11px; font-weight: 700; text-decoration: none; white-space: nowrap; }
     .year-chip { border: 1px solid var(--dash-line); background: var(--dash-surface); color: var(--dash-muted); }
     .primary-action { background: var(--dash-teal); color: #fff; }
-    .primary-action:hover { background: #126d62; }
+    .primary-action:hover { background: #4338ca; }
     .error-banner { display: flex; gap: 8px; margin-bottom: 16px; padding: 12px; border: 1px solid #f1d9d3; border-radius: 10px; background: #fff8f5; color: #b42318; font-size: 12px; }
     .kpi-section { margin-bottom: 20px; }
     .section-heading { display: flex; justify-content: space-between; align-items: end; gap: 12px; margin-bottom: 11px; }
@@ -346,9 +311,9 @@ interface AttendanceBreakdown {
     .live-caption .live-dot { width: 6px; height: 6px; }
     .kpi-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
     .kpi-card { display: flex; position: relative; min-width: 0; min-height: 132px; flex-direction: column; align-items: flex-start; padding: 14px 15px; border: 1px solid var(--dash-line); border-radius: 13px; background: var(--dash-surface); box-shadow: 0 3px 12px rgba(35, 55, 47, .04); text-decoration: none; transition: transform 140ms ease, border-color 140ms ease, box-shadow 140ms ease; }
-    a.kpi-card:hover { transform: translateY(-1px); border-color: #bed7cf; box-shadow: 0 8px 20px rgba(35, 55, 47, .08); }
+    a.kpi-card:hover { transform: translateY(-1px); border-color: #c7d2fe; box-shadow: 0 8px 20px rgba(35, 55, 47, .08); }
     .kpi-icon, .mini-icon, .empty-icon, .finance-icon { display: grid; flex: none; place-items: center; border-radius: 10px; }
-    .kpi-icon { width: 32px; height: 32px; margin-bottom: 9px; background: #edf6f3; color: var(--dash-teal); }
+    .kpi-icon { width: 32px; height: 32px; margin-bottom: 9px; background: #eef0ff; color: var(--dash-teal); }
     .kpi-icon.gold { background: #f8f3e8; color: var(--dash-gold); }
     .kpi-icon.blue { background: #edf3f8; color: #397293; }
     .kpi-icon.rose { background: #fbefec; color: #ad6559; }
@@ -377,7 +342,7 @@ interface AttendanceBreakdown {
     .trend-grid { display: grid; align-items: end; gap: 9px; }
     .trend-day { display: flex; min-width: 0; align-items: center; flex-direction: column; gap: 5px; }
     .trend-rail { display: flex; width: 100%; height: 111px; align-items: flex-end; overflow: hidden; border-radius: 6px 6px 0 0; background: repeating-linear-gradient(to bottom, transparent 0, transparent 26px, rgba(134, 151, 142, .14) 27px, transparent 28px); }
-    .trend-rail i { display: block; width: 100%; min-height: 2px; border-radius: 5px 5px 0 0; background: #4aa08f; }
+    .trend-rail i { display: block; width: 100%; min-height: 2px; border-radius: 5px 5px 0 0; background: #6366f1; }
     .trend-day.latest .trend-rail i { background: #bd9851; }
     .trend-day b { color: var(--dash-ink); font-size: 10px; }
     .trend-day small { color: var(--dash-muted); font-size: 9px; }
@@ -385,7 +350,7 @@ interface AttendanceBreakdown {
     .attendance-breakdown span { display: inline-flex; align-items: center; gap: 5px; color: var(--dash-muted); font-size: 10px; }
     .attendance-breakdown b { color: var(--dash-ink); font-size: 10px; }
     .dot { width: 7px; height: 7px; border-radius: 50%; }
-    .dot.teal { background: #278b79; }.dot.gold { background: #bd9851; }.dot.rose { background: #c97568; }.dot.blue { background: #6098b5; }
+    .dot.teal { background: #4f46e5; }.dot.gold { background: #bd9851; }.dot.rose { background: #c97568; }.dot.blue { background: #6098b5; }
     .distribution-total { display: flex; align-items: baseline; gap: 7px; margin: 15px 0 10px; }
     .distribution-total strong { color: var(--dash-ink); font-size: 23px; letter-spacing: -.04em; }
     .distribution-total span { color: var(--dash-muted); font-size: 10px; }
@@ -393,13 +358,13 @@ interface AttendanceBreakdown {
     .distribution-row { display: grid; grid-template-columns: minmax(58px, .82fr) minmax(0, 1.6fr) 35px; align-items: center; gap: 9px; }
     .class-name { overflow: hidden; color: var(--dash-muted); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
     .distribution-track { height: 8px; overflow: hidden; border-radius: 20px; background: #edf1ed; }
-    .distribution-track i { display: block; height: 100%; min-width: 2px; border-radius: inherit; background: linear-gradient(90deg, #167f72, #7ab8a9); }
+    .distribution-track i { display: block; height: 100%; min-width: 2px; border-radius: inherit; background: linear-gradient(90deg, #4f46e5, #a855f7); }
     .distribution-row > b { color: var(--dash-ink); font-size: 10px; text-align: right; }
     .records { display: grid; margin-top: 9px; }
     .record { display: flex; min-width: 0; align-items: center; gap: 9px; padding: 10px 0; border-bottom: 1px solid rgba(140, 153, 145, .15); }
     .record:last-child { border-bottom: 0; }
-    .person-avatar { display: grid; width: 32px; height: 32px; flex: none; place-items: center; border-radius: 50%; background: #edf6f3; color: var(--dash-teal); font-size: 10px; font-weight: 800; }
-    .mini-icon { width: 30px; height: 30px; background: #edf6f3; color: var(--dash-teal); }
+    .person-avatar { display: grid; width: 32px; height: 32px; flex: none; place-items: center; border-radius: 50%; background: #eef0ff; color: var(--dash-teal); font-size: 10px; font-weight: 800; }
+    .mini-icon { width: 30px; height: 30px; background: #eef0ff; color: var(--dash-teal); }
     .mini-icon.gold { background: #f8f3e8; color: var(--dash-gold); }
     .record-copy { display: block; min-width: 0; flex: 1; }
     .record-copy b, .record-copy small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -414,12 +379,12 @@ interface AttendanceBreakdown {
     .finance-total { display: block; overflow: hidden; margin: 18px 0 5px; color: var(--dash-ink); font-size: clamp(24px, 2.4vw, 32px); font-weight: 800; letter-spacing: -.045em; text-overflow: ellipsis; }
     .finance-caption { display: flex; align-items: center; gap: 6px; color: var(--dash-muted); font-size: 10px; }
     .finance-caption .live-dot { width: 6px; height: 6px; }
-    .finance-link { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 16px; padding: 10px 11px; border-radius: 9px; background: #edf6f3; color: var(--dash-teal); font-size: 11px; font-weight: 750; text-decoration: none; }
+    .finance-link { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 16px; padding: 10px 11px; border-radius: 9px; background: #eef0ff; color: var(--dash-teal); font-size: 11px; font-weight: 750; text-decoration: none; }
     .finance-note { display: flex; gap: 6px; margin: 10px 0 0; color: var(--dash-subtle); font-size: 9px; line-height: 1.45; }
     .queue { margin-top: 8px; }
     .queue > a { display: flex; align-items: center; gap: 9px; padding: 10px 0; border-bottom: 1px solid rgba(140, 153, 145, .15); color: inherit; text-decoration: none; }
     .queue > a:last-child { border: 0; }
-    .queue > a > i { display: grid; width: 30px; height: 30px; flex: none; place-items: center; border-radius: 9px; background: #edf6f3; color: var(--dash-teal); }
+    .queue > a > i { display: grid; width: 30px; height: 30px; flex: none; place-items: center; border-radius: 9px; background: #eef0ff; color: var(--dash-teal); }
     .queue > a > span { display: block; min-width: 0; flex: 1; }
     .queue b, .queue small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .queue b { color: var(--dash-ink); font-size: 11px; }
@@ -434,7 +399,7 @@ interface AttendanceBreakdown {
     .availability small { grid-column: 1 / -1; overflow: hidden; color: var(--dash-subtle); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
     .quick-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
     .quick-grid a { display: flex; min-height: 66px; align-items: center; justify-content: center; flex-direction: column; gap: 5px; border: 1px solid var(--dash-line); border-radius: 10px; background: var(--dash-surface); color: var(--dash-ink); font-size: 10px; font-weight: 650; text-decoration: none; transition: border-color 140ms ease, background 140ms ease; }
-    .quick-grid a:hover { border-color: #bed7cf; background: #f7faf8; }
+    .quick-grid a:hover { border-color: #c7d2fe; background: #f7faf8; }
     .quick-grid a i { color: var(--dash-teal); font-size: 15px; }
     .empty-state { display: flex; min-height: 122px; align-items: center; justify-content: center; flex-direction: column; text-align: center; color: var(--dash-muted); }
     .empty-icon { width: 34px; height: 34px; background: #f0f5f2; color: #82938c; }
@@ -501,6 +466,28 @@ interface AttendanceBreakdown {
     :host-context(html[data-theme="dark"]) .finance-link { background: #263b37; }
     :host-context(html[data-theme="dark"]) .empty-icon { background: #283734; }
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; } }
+    .task-bar { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
+    .task-bar a { display: inline-flex; align-items: center; gap: 8px; padding: 11px 16px; border-radius: 10px; background: linear-gradient(90deg, #4f46e5, #9333ea); color: #fff; font-size: 13px; font-weight: 700; text-decoration: none; }
+    .welcome, :host-context(html[data-theme="dark"]) .welcome { border: 0; background: linear-gradient(110deg, #1e1b4b, #4338ca 60%, #9333ea); }
+    .welcome:after { background: #f59e0b; }
+    .welcome h1, .welcome p, .welcome .eyebrow, .welcome .date-line, .welcome .date-line i { color: #fff; }
+    .welcome .live-dot { background: #fbbf24; }
+    .kpi-grid > .kpi-card { border: 0; color: #fff; box-shadow: 0 10px 24px rgba(79, 70, 229, .18); }
+    .kpi-grid > .kpi-card:nth-child(1) { background: linear-gradient(135deg, #1d4ed8, #0e7490); }
+    .kpi-grid > .kpi-card:nth-child(2) { background: linear-gradient(135deg, #7c3aed, #be185d); }
+    .kpi-grid > .kpi-card:nth-child(3) { background: linear-gradient(135deg, #047857, #0f766e); }
+    .kpi-grid > .kpi-card:nth-child(4) { background: linear-gradient(135deg, #c2410c, #be123c); }
+    .kpi-grid > .kpi-card:nth-child(5) { background: linear-gradient(135deg, #a21caf, #6d28d9); }
+    .kpi-grid > .kpi-card .kpi-label, .kpi-grid > .kpi-card > strong, .kpi-grid > .kpi-card > small, .kpi-grid > .kpi-card .kpi-arrow { color: #fff; }
+    .kpi-grid > .kpi-card .kpi-icon { background: rgba(255, 255, 255, .2); color: #fff; }
+    .kicker, .panel-heading p, .section-heading, .role-note { display: none; }
+    .kpi-grid { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+    .kpi-card { min-height: 0; }
+    .dashboard-grid { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+    .main-column, .side-column { gap: 20px; }
+    .side-column { order: -1; grid-template-columns: minmax(0, 1fr); }
+    .insights-grid, .records-grid { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+    .queue { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); column-gap: 24px; }
   `]
 })
 export class DashboardComponent implements OnInit {
