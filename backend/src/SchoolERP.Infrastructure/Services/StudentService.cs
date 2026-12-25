@@ -44,11 +44,16 @@ public class StudentService(AppDbContext db) : IStudentService
 
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var s = search.ToLower();
-            query = query.Where(e =>
-                e.Student!.FirstName.ToLower().Contains(s) ||
-                e.Student.LastName.ToLower().Contains(s) ||
-                e.Student.StudentCode.ToLower().Contains(s));
+            // Every word must match the first name, last name or admission number,
+            // so "Ananya Reddy" and "ananya S1" both work.
+            foreach (var word in search.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                var w = word.ToLower();
+                query = query.Where(e =>
+                    e.Student!.FirstName.ToLower().Contains(w) ||
+                    e.Student.LastName.ToLower().Contains(w) ||
+                    e.Student.StudentCode.ToLower().Contains(w));
+            }
         }
 
         var total = await query.CountAsync(ct);

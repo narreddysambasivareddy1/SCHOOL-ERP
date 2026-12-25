@@ -11,6 +11,8 @@ namespace SchoolERP.API.Controllers;
 
 public record RecordPaymentRequest(Guid StudentId, Guid AcademicYearId, decimal Amount, string Method, string? Reference);
 public record FeeCategoryRequest(string Name);
+public record FeeDueRow(Guid StudentId, string StudentCode, string StudentName, string ClassName, string SectionName,
+    decimal Scheduled, decimal Paid, decimal Outstanding);
 public record UpsertFeeStructureRequest(Guid AcademicYearId, Guid ClassId, Guid FeeCategoryId, decimal Amount);
 public record OnlineOrderRequest(Guid StudentId, Guid AcademicYearId, decimal Amount);
 
@@ -65,12 +67,68 @@ public class FeesController(AppDbContext db, Application.Interfaces.IAuditServic
             .Select(f => new { category = f.FeeCategory!.Name, f.Amount })
             .ToListAsync(ct);
         var scheduled = items.Sum(i => i.Amount);
-        var paid = await db.Payments
-            .Where(p => p.SchoolId == schoolId && p.TenantId == tenantId && p.StudentId == studentId
-                && p.AcademicYearId == academicYearId && p.Status == PaymentStatus.Successful
-                && (p.ReceiptNumber == null || !p.ReceiptNumber.StartsWith("RFE-")))
-            .SumAsync(p => (decimal?)p.Amount, ct) ?? 0m;
+        var paid = await PaidSoFarAsync(schoolId, tenantId, studentId, academicYearId, ct);
         return Ok(new { items, total = scheduled, paid, outstanding = scheduled - paid });
+    }
+
+    /// <summary>Students with an unpaid balance for the year: class schedule minus successful receipts.</summary>
+    [HttpGet("dues")]
+    [Authorize(Roles = RoleNames.FeesStaff)]
+    public async Task<IActionResult> Dues(Guid schoolId, [FromQuery] Guid academicYearId, [FromQuery] Guid? classId, CancellationToken ct)
+    {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
+        var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
+        var yearOk = await db.AcademicYears.AnyAsync(y => y.Id == academicYearId && y.SchoolId == schoolId && y.TenantId == tenantId, ct);
+        if (!yearOk) return NotFound();
+
+        var enrolled = await db.StudentEnrollments
+            .Where(e => e.TenantId == tenantId && e.EffectiveTo == null && e.AcademicYearId == academicYearId
+                && (classId == null || e.ClassId == classId)
+                && e.Student!.SchoolId == schoolId && e.Student.TenantId == tenantId && !e.Student.IsDeleted
+                && e.Class!.SchoolId == schoolId && e.Class.TenantId == tenantId)
+            .Select(e => new
+            {
+                e.StudentId, e.ClassId, e.Student!.StudentCode, e.Student.FirstName, e.Student.LastName,
+                ClassName = e.Class!.Name, SectionName = e.Section!.Name
+            })
+            .ToListAsync(ct);
+
+        var scheduleRows = await db.FeeStructures
+            .Where(f => f.SchoolId == schoolId && f.TenantId == tenantId && f.AcademicYearId == academicYearId
+                && (classId == null || f.ClassId == classId))
+            .Select(f => new { f.ClassId, f.Amount })
+            .ToListAsync(ct);
+        var scheduledByClass = scheduleRows.GroupBy(f => f.ClassId).ToDictionary(g => g.Key, g => g.Sum(x => x.Amount));
+
+        var studentIds = enrolled.Select(e => e.StudentId).Distinct().ToList();
+        var paymentRows = await db.Payments
+            .Where(p => p.SchoolId == schoolId && p.TenantId == tenantId && p.AcademicYearId == academicYearId
+                && p.Status == PaymentStatus.Successful && p.StudentId != null && studentIds.Contains(p.StudentId.Value)
+                && (p.ReceiptNumber == null || !p.ReceiptNumber.StartsWith("RFE-")))
+            .Select(p => new { StudentId = p.StudentId!.Value, p.Amount })
+            .ToListAsync(ct);
+        var paidByStudent = paymentRows.GroupBy(p => p.StudentId).ToDictionary(g => g.Key, g => g.Sum(x => x.Amount));
+
+        var rows = enrolled
+            .Select(e =>
+            {
+                var scheduled = scheduledByClass.GetValueOrDefault(e.ClassId);
+                var paid = paidByStudent.GetValueOrDefault(e.StudentId);
+                return new FeeDueRow(e.StudentId, e.StudentCode, $"{e.FirstName} {e.LastName}".Trim(),
+                    e.ClassName, e.SectionName, scheduled, paid, scheduled - paid);
+            })
+            .Where(r => r.Outstanding > 0)
+            .OrderByDescending(r => r.Outstanding).ThenBy(r => r.StudentName)
+            .ToList();
+
+        return Ok(new
+        {
+            students = rows,
+            totalScheduled = rows.Sum(r => r.Scheduled),
+            totalPaid = rows.Sum(r => r.Paid),
+            totalOutstanding = rows.Sum(r => r.Outstanding)
+        });
     }
 
     [HttpGet("categories")]
@@ -168,13 +226,28 @@ public class FeesController(AppDbContext db, Application.Interfaces.IAuditServic
         if (!await StudentEnrolledInYear(schoolId, tenantId, req.StudentId, req.AcademicYearId, ct))
             return BadRequest(new { error = "Student is not enrolled in this academic year at this school." });
 
-        var receipt = $"RCT-{DateTime.UtcNow:yyyyMMddHHmmss}-{req.StudentId.ToString()[..8]}";
+        if (req.Amount != Math.Round(req.Amount, 2))
+            return BadRequest(new { error = "Amount can have at most two decimal places." });
+        var method = AllowedMethods.FirstOrDefault(m => string.Equals(m, req.Method?.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (method is null)
+            return BadRequest(new { error = "Choose a payment method: " + string.Join(", ", AllowedMethods) + "." });
+
+        // Block over-payment only when a fee schedule exists, so schools without one can still record receipts.
+        var scheduledTotal = await ScheduledTotalAsync(schoolId, tenantId, req.StudentId, req.AcademicYearId, ct);
+        if (scheduledTotal > 0)
+        {
+            var outstanding = scheduledTotal - await PaidSoFarAsync(schoolId, tenantId, req.StudentId, req.AcademicYearId, ct);
+            if (req.Amount > outstanding)
+                return BadRequest(new { error = $"Amount is more than the outstanding balance of {Math.Max(outstanding, 0m):0.00}." });
+        }
+
+        var receipt = $"RCT-{DateTime.UtcNow:yyyyMMddHHmmss}-{req.StudentId.ToString()[..8]}-{Guid.NewGuid().ToString("N")[..4].ToUpperInvariant()}";
 
         var payment = new Payment
         {
             TenantId = tenantId, SchoolId = schoolId,
             StudentId = req.StudentId, AcademicYearId = req.AcademicYearId, Amount = req.Amount,
-            Method = req.Method, Status = PaymentStatus.Successful,
+            Method = method, Status = PaymentStatus.Successful,
             ReceiptNumber = receipt, PaidAt = DateTime.UtcNow,
             CreatedBy = actor
         };
@@ -267,6 +340,27 @@ public class FeesController(AppDbContext db, Application.Interfaces.IAuditServic
         {
             return false;
         }
+    }
+
+    private static readonly string[] AllowedMethods = ["Cash", "UPI", "Card", "Cheque", "Bank transfer"];
+
+    private async Task<decimal> PaidSoFarAsync(Guid schoolId, Guid tenantId, Guid studentId, Guid academicYearId, CancellationToken ct) =>
+        await db.Payments
+            .Where(p => p.SchoolId == schoolId && p.TenantId == tenantId && p.StudentId == studentId
+                && p.AcademicYearId == academicYearId && p.Status == PaymentStatus.Successful
+                && (p.ReceiptNumber == null || !p.ReceiptNumber.StartsWith("RFE-")))
+            .SumAsync(p => (decimal?)p.Amount, ct) ?? 0m;
+
+    private async Task<decimal> ScheduledTotalAsync(Guid schoolId, Guid tenantId, Guid studentId, Guid academicYearId, CancellationToken ct)
+    {
+        var classId = await db.StudentEnrollments
+            .Where(e => e.StudentId == studentId && e.AcademicYearId == academicYearId && e.TenantId == tenantId && e.EffectiveTo == null)
+            .Select(e => (Guid?)e.ClassId)
+            .FirstOrDefaultAsync(ct);
+        if (classId is null) return 0m;
+        return await db.FeeStructures
+            .Where(f => f.SchoolId == schoolId && f.TenantId == tenantId && f.AcademicYearId == academicYearId && f.ClassId == classId)
+            .SumAsync(f => (decimal?)f.Amount, ct) ?? 0m;
     }
 
     private async Task<bool> StudentEnrolledInYear(Guid schoolId, Guid tenantId, Guid studentId, Guid academicYearId, CancellationToken ct)

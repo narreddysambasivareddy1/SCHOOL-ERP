@@ -291,6 +291,45 @@ public class AcademicAccessSecurityTests
     }
 
     [Fact]
+    public async Task Fees_RecordPayment_RejectsOverpaymentAndUnknownMethod_AndDuesShowsBalance()
+    {
+        await using var db = CreateDb();
+        var g = await SeedSchool(db);
+        var category = new FeeCategory { TenantId = g.TenantId, SchoolId = g.SchoolId, Name = "Tuition" };
+        db.FeeCategories.Add(category);
+        db.FeeStructures.Add(new FeeStructure
+        {
+            TenantId = g.TenantId, SchoolId = g.SchoolId, AcademicYearId = g.YearId, ClassId = g.ClassId,
+            FeeCategoryId = category.Id, Amount = 1000m
+        });
+        await db.SaveChangesAsync();
+        var fees = new FeesController(db, _audit.Object, _notifications.Object);
+        Attach(fees, Principal(g.TenantId, g.AdminUserId, "SchoolAdmin"));
+
+        var tooMuch = await fees.RecordPayment(g.SchoolId, new RecordPaymentRequest(g.StudentId, g.YearId, 1500m, "Cash", null), CancellationToken.None);
+        var badMethod = await fees.RecordPayment(g.SchoolId, new RecordPaymentRequest(g.StudentId, g.YearId, 100m, "Barter", null), CancellationToken.None);
+        var ok = await fees.RecordPayment(g.SchoolId, new RecordPaymentRequest(g.StudentId, g.YearId, 400m, "cash", null), CancellationToken.None);
+        var secondTooMuch = await fees.RecordPayment(g.SchoolId, new RecordPaymentRequest(g.StudentId, g.YearId, 700m, "Cash", null), CancellationToken.None);
+        var dues = await fees.Dues(g.SchoolId, g.YearId, null, CancellationToken.None);
+
+        tooMuch.Should().BeOfType<BadRequestObjectResult>();
+        badMethod.Should().BeOfType<BadRequestObjectResult>();
+        ok.Should().BeOfType<OkObjectResult>();
+        secondTooMuch.Should().BeOfType<BadRequestObjectResult>();
+        (await db.Payments.CountAsync(p => p.StudentId == g.StudentId)).Should().Be(1);
+        (await db.Payments.SingleAsync(p => p.StudentId == g.StudentId)).Method.Should().Be("Cash");
+
+        var json = JsonSerializer.Serialize(dues.Should().BeOfType<OkObjectResult>().Subject.Value);
+        using var doc = JsonDocument.Parse(json);
+        var rows = doc.RootElement.GetProperty("students");
+        rows.GetArrayLength().Should().Be(2); // the two students enrolled in Grade 5 sections A and B, both owe
+        var mine = rows.EnumerateArray().Single(r => r.GetProperty("StudentId").GetGuid() == g.StudentId);
+        mine.GetProperty("Scheduled").GetDecimal().Should().Be(1000m);
+        mine.GetProperty("Paid").GetDecimal().Should().Be(400m);
+        mine.GetProperty("Outstanding").GetDecimal().Should().Be(600m);
+    }
+
+    [Fact]
     public async Task Attendance_TeacherCannotMarkUnassignedSection()
     {
         await using var db = CreateDb();

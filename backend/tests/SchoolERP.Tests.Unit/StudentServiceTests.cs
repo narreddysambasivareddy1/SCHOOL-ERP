@@ -162,6 +162,29 @@ public class StudentServiceTests
     }
 
     [Fact]
+    public async Task GetStudents_Search_MatchesFullNameAndAdmissionNumber()
+    {
+        var (db, tenantId, schoolId, yearId, classId, sectionId) = await SeedAsync();
+        var svc = new StudentService(db);
+        var first = await svc.CreateStudentAsync(
+            new Application.DTOs.CreateStudentRequest("Aarav", "Sharma", new DateOnly(2012, 5, 10), yearId, classId, sectionId, "01"),
+            schoolId, tenantId, "admin@school.edu");
+        await svc.CreateStudentAsync(
+            new Application.DTOs.CreateStudentRequest("Meera", "Iyer", new DateOnly(2012, 6, 11), yearId, classId, sectionId, "02"),
+            schoolId, tenantId, "admin@school.edu");
+
+        var byFullName = await svc.GetStudentsAsync(schoolId, tenantId, yearId, 1, 25, "aarav sharma");
+        var byPartialLastName = await svc.GetStudentsAsync(schoolId, tenantId, yearId, 1, 25, "iye");
+        var byCode = await svc.GetStudentsAsync(schoolId, tenantId, yearId, 1, 25, first.StudentCode);
+        var noMatch = await svc.GetStudentsAsync(schoolId, tenantId, yearId, 1, 25, "aarav iyer");
+
+        byFullName.Items.Select(i => i.FirstName).Should().Equal("Aarav");
+        byPartialLastName.Items.Select(i => i.FirstName).Should().Equal("Meera");
+        byCode.Items.Select(i => i.FirstName).Should().Equal("Aarav");
+        noMatch.TotalCount.Should().Be(0);
+    }
+
+    [Fact]
     public async Task GetStudents_TeacherWithNoAssignment_ReturnsEmptyWhenEnrollmentExists()
     {
         var (db, tenantId, schoolId, yearId, classId, sectionId) = await SeedAsync();

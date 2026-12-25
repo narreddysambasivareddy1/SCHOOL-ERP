@@ -205,6 +205,14 @@ export class ApiService {
     return this.http.get<{ items: { category: string; amount: number }[]; total: number; paid: number; outstanding: number }>(
       `${this.base}/schools/${schoolId}/fees/student/${studentId}/schedule`, { params: { academicYearId } });
   }
+  getFeeDues(schoolId: string, academicYearId: string, classId?: string) {
+    const params: Record<string, string> = { academicYearId };
+    if (classId) params['classId'] = classId;
+    return this.http.get<{
+      students: { studentId: string; studentCode: string; studentName: string; className: string; sectionName: string; scheduled: number; paid: number; outstanding: number }[];
+      totalScheduled: number; totalPaid: number; totalOutstanding: number;
+    }>(`${this.base}/schools/${schoolId}/fees/dues`, { params });
+  }
   recordPayment(schoolId: string, body: any) { return this.http.post<any>(`${this.base}/schools/${schoolId}/fees/record`, body); }
 
   // Transport
