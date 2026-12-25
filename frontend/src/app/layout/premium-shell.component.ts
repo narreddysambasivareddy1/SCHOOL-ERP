@@ -22,6 +22,7 @@ import { PremiumSidebarComponent } from './premium-sidebar.component';
       <app-premium-sidebar 
         [collapsed]="sidebarCollapsed()" 
         (collapsedChange)="sidebarCollapsed.set($event)"
+        (navigated)="sidebarOpen.set(false)"
         [class.open]="sidebarOpen()">
       </app-premium-sidebar>
 

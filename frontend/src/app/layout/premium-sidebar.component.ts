@@ -1,15 +1,9 @@
-import { Component, Input, Output, EventEmitter } from '@angular/core';
+import { Component, Input, Output, EventEmitter, computed, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from '../core/auth/auth.service';
-
-interface NavItem {
-  label: string;
-  icon: string;
-  route: string;
-  roles?: string[];
-  children?: NavItem[];
-}
+import { navGroupsFor, groupColor } from '../core/nav/nav-items';
+import { Router, NavigationEnd } from '@angular/router';
 
 @Component({
   selector: 'app-premium-sidebar',
@@ -26,68 +20,30 @@ interface NavItem {
         </div>
       </div>
 
-      <!-- Navigation -->
-      <div class="nav-label" *ngIf="!collapsed">WORKSPACE</div>
-      <nav class="nav">
-        <ng-container *ngFor="let item of visibleNavItems">
-          <a 
-            class="nav-item" 
-            [routerLink]="item.route"
-            routerLinkActive="active"
-            [routerLinkActiveOptions]="{exact: true}"
-            *ngIf="!collapsed"
-          >
-            <span class="nav-icon">{{ item.icon }}</span>
-            <span>{{ item.label }}</span>
-          </a>
-          <a 
-            class="nav-item collapsed" 
-            [routerLink]="item.route"
-            routerLinkActive="active"
-            [routerLinkActiveOptions]="{exact: true}"
-            [title]="item.label"
-            *ngIf="collapsed"
-          >
-            <span class="nav-icon">{{ item.icon }}</span>
-          </a>
-        </ng-container>
+      <!-- Navigation: role-based, grouped, collapsible -->
+      <nav class="nav" aria-label="Main navigation">
+        @for (group of groups(); track group.name) {
+          @if (!collapsed) {
+            <button type="button" class="nav-label" (click)="toggle(group.name)"
+              [attr.aria-expanded]="isOpen(group.name)">
+              <span class="group-dot" [style.background]="color(group.name)"></span>
+              <span class="group-name">{{ group.name }}</span>
+              <i [class]="isOpen(group.name) ? 'pi pi-chevron-down' : 'pi pi-chevron-right'"></i>
+            </button>
+          }
+          @if (collapsed || isOpen(group.name)) {
+            @for (item of group.items; track item.route) {
+              <a class="nav-item" [class.collapsed]="collapsed" [routerLink]="item.route"
+                routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}"
+                [attr.title]="collapsed ? item.label : null" [attr.aria-label]="collapsed ? item.label : null"
+                (click)="navigated.emit()">
+                <i class="nav-icon" [class]="item.icon" [style.color]="color(group.name)"></i>
+                @if (!collapsed) { <span>{{ item.label }}</span> }
+              </a>
+            }
+          }
+        }
       </nav>
-
-      <!-- System Navigation -->
-      <div class="nav-label" *ngIf="!collapsed" style="margin-top: 17px">SYSTEM</div>
-      <nav class="nav">
-        <ng-container *ngFor="let item of visibleSystemItems">
-          <a 
-            class="nav-item" 
-            [routerLink]="item.route"
-            routerLinkActive="active"
-            [routerLinkActiveOptions]="{exact: true}"
-            *ngIf="!collapsed"
-          >
-            <span class="nav-icon">{{ item.icon }}</span>
-            <span>{{ item.label }}</span>
-          </a>
-          <a 
-            class="nav-item collapsed" 
-            [routerLink]="item.route"
-            routerLinkActive="active"
-            [routerLinkActiveOptions]="{exact: true}"
-            [title]="item.label"
-            *ngIf="collapsed"
-          >
-            <span class="nav-icon">{{ item.icon }}</span>
-          </a>
-        </ng-container>
-      </nav>
-
-      <!-- Sidebar Bottom -->
-      <div class="sidebar-bottom" *ngIf="!collapsed">
-        <strong>✦ Your school workspace</strong>
-        <p>Keep your school operations connected and running smoothly.</p>
-        <div class="progress">
-          <span [style.width.%]="progress"></span>
-        </div>
-      </div>
 
       <!-- Collapse Button -->
       <button class="collapse-btn" (click)="toggleCollapse()" [title]="collapsed ? 'Expand sidebar' : 'Collapse sidebar'">
@@ -319,47 +275,58 @@ interface NavItem {
         display: none;
       }
     }
+
+    :host { display: contents; }
+    .nav { display: flex; flex-direction: column; gap: 3px; padding-bottom: 24px; }
+    button.nav-label {
+      display: flex; align-items: center; gap: 9px; width: 100%; margin-top: 10px;
+      border: 0; background: transparent; cursor: pointer; text-align: left;
+      color: #aab3d3; font: inherit; font-size: 10.5px; font-weight: 800;
+      letter-spacing: 1.3px; text-transform: uppercase; padding: 9px 12px;
+      border-radius: 9px;
+    }
+    button.nav-label:hover { background: rgba(255,255,255,.06); color: #fff; }
+    button.nav-label .group-name { flex: 1; }
+    button.nav-label i { font-size: 10px; }
+    .group-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+    .nav-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    :host(.open) .premium-sidebar { transform: translateX(0); }
+    @media (max-width: 800px) {
+      .premium-sidebar { width: min(290px, 86vw); box-shadow: 0 0 40px rgba(0,0,0,.35); }
+    }
   `]
 })
 export class PremiumSidebarComponent {
   @Input() collapsed = false;
   @Output() collapsedChange = new EventEmitter<boolean>();
 
-  progress = 72;
-
-  constructor(private auth: AuthService) {}
-
-  navItems: NavItem[] = [
-    { label: 'Overview', icon: '▦', route: '/dashboard', roles: ['SchoolAdmin', 'OrganizationAdmin', 'CampusAdmin', 'PlatformSuperAdmin', 'Accountant', 'HRManager', 'AdmissionOfficer', 'TransportManager', 'FrontOffice'] },
-    { label: 'Students', icon: '♙', route: '/students', roles: ['SchoolAdmin', 'OrganizationAdmin', 'CampusAdmin', 'PlatformSuperAdmin', 'AdmissionOfficer', 'FrontOffice', 'Teacher', 'AttendanceOfficer', 'Accountant'] },
-    { label: 'Teachers & Staff', icon: '♟', route: '/staff', roles: ['SchoolAdmin', 'OrganizationAdmin', 'PlatformSuperAdmin', 'HRManager'] },
-    { label: 'Admissions', icon: '✚', route: '/admissions', roles: ['SchoolAdmin', 'OrganizationAdmin', 'PlatformSuperAdmin', 'AdmissionOfficer', 'FrontOffice'] },
-    { label: 'Attendance', icon: '◷', route: '/attendance', roles: ['SchoolAdmin', 'OrganizationAdmin', 'PlatformSuperAdmin', 'Teacher', 'AttendanceOfficer', 'Parent', 'Student'] },
-    { label: 'Academics', icon: '▤', route: '/academics', roles: ['SchoolAdmin', 'OrganizationAdmin', 'PlatformSuperAdmin', 'Teacher', 'AttendanceOfficer', 'Parent', 'Student'] },
-    { label: 'Fees & Finance', icon: '₹', route: '/fees', roles: ['SchoolAdmin', 'OrganizationAdmin', 'PlatformSuperAdmin', 'Accountant', 'Student', 'Parent'] },
-    { label: 'Examinations', icon: '✎', route: '/examinations', roles: ['SchoolAdmin', 'OrganizationAdmin', 'PlatformSuperAdmin', 'Teacher', 'AttendanceOfficer', 'Parent', 'Student'] },
-    { label: 'Transport', icon: '⌖', route: '/transport', roles: ['SchoolAdmin', 'OrganizationAdmin', 'PlatformSuperAdmin', 'TransportManager', 'Student', 'Parent'] },
-    { label: 'Library', icon: '▤', route: '/library', roles: ['SchoolAdmin', 'OrganizationAdmin', 'CampusAdmin', 'PlatformSuperAdmin', 'Teacher'] },
-    { label: 'Inventory', icon: '◫', route: '/inventory', roles: ['SchoolAdmin', 'OrganizationAdmin', 'CampusAdmin', 'PlatformSuperAdmin'] },
-    { label: 'Reports & Analytics', icon: '▥', route: '/analytics', roles: ['SchoolAdmin', 'OrganizationAdmin', 'CampusAdmin', 'PlatformSuperAdmin'] },
-  ];
-
-  get visibleNavItems(): NavItem[] {
-    return this.navItems.filter(item => this.canSee(item));
+  constructor(private auth: AuthService, private router: Router) {
+    this.router.events.subscribe(e => { if (e instanceof NavigationEnd) this.currentUrl.set(e.urlAfterRedirects.split('?')[0]); });
   }
 
-  systemItems: NavItem[] = [
-    { label: 'Settings', icon: '⚙', route: '/settings', roles: ['SchoolAdmin', 'OrganizationAdmin', 'CampusAdmin', 'PlatformSuperAdmin'] },
-  ];
+  @Output() navigated = new EventEmitter<void>();
 
-  get visibleSystemItems(): NavItem[] {
-    return this.systemItems.filter(item => this.canSee(item));
+  private openState = signal<Record<string, boolean>>({});
+  private currentUrl = signal(window.location.pathname);
+
+  groups = computed(() => navGroupsFor(this.auth.user()?.roles ?? []));
+
+  isOpen(name: string): boolean {
+    const saved = this.openState()[name];
+    if (saved !== undefined) return saved;
+    // Open the group that holds the current page, plus the first group.
+    const g = this.groups().find(x => x.name === name);
+    const url = this.currentUrl();
+    const holdsPage = !!g?.items.some(i => url === i.route || url.startsWith(i.route + '/'));
+    return holdsPage || this.groups()[0]?.name === name || name === 'Admissions & People';
   }
 
-  private canSee(item: NavItem): boolean {
-    const roles = this.auth.user()?.roles ?? [];
-    return !item.roles?.length || item.roles.some(role => roles.includes(role));
+  toggle(name: string) {
+    const open = this.isOpen(name);
+    this.openState.update(s => ({ ...s, [name]: !open }));
   }
+
+  color(name: string): string { return groupColor(name); }
 
   toggleCollapse() {
     this.collapsed = !this.collapsed;
