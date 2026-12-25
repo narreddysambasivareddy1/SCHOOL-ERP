@@ -72,6 +72,10 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options) : DbCo
             e.HasIndex(x => x.GatewayOrderId);
             e.HasOne(x => x.Student).WithMany().HasForeignKey(x => x.StudentId).IsRequired(false).OnDelete(DeleteBehavior.Cascade);
         });
+        modelBuilder.Entity<MarkEntry>(e =>
+            e.HasIndex(x => new { x.TenantId, x.ExaminationId, x.StudentId, x.SubjectId })
+                .IsUnique()
+                .HasFilter("\"IsDeleted\" = false"));
         modelBuilder.Entity<AttendanceSession>(e =>
             e.HasIndex(x => new { x.SchoolId, x.ClassId, x.SectionId, x.Date }));
         modelBuilder.Entity<IntegrationSetting>(e =>

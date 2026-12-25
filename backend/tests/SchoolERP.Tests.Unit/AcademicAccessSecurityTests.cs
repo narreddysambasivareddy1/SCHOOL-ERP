@@ -330,6 +330,71 @@ public class AcademicAccessSecurityTests
     }
 
     [Fact]
+    public async Task Exams_EnterMarksAgain_UpdatesOneRow_AndRetiresOlderDuplicates()
+    {
+        await using var db = CreateDb();
+        var g = await SeedSchool(db);
+        var exam = await AddDraftExam(db, g);
+        db.MarkEntries.AddRange(
+            new MarkEntry { TenantId = g.TenantId, ExaminationId = exam.Id, StudentId = g.StudentId, SubjectId = g.SubjectId, MarksObtained = 5, MaxMarks = 20, UpdatedAt = DateTime.UtcNow.AddDays(-2) },
+            new MarkEntry { TenantId = g.TenantId, ExaminationId = exam.Id, StudentId = g.StudentId, SubjectId = g.SubjectId, MarksObtained = 6, MaxMarks = 20, UpdatedAt = DateTime.UtcNow.AddDays(-1) });
+        await db.SaveChangesAsync();
+        var controller = Exams(db, g.TenantId, g.TeacherUserId, "Teacher");
+
+        var result = await controller.EnterMarks(g.SchoolId, exam.Id, [Mark(g.StudentId, g.SubjectId)], CancellationToken.None);
+
+        result.Should().BeOfType<OkObjectResult>();
+        var live = await db.MarkEntries.Where(m => m.ExaminationId == exam.Id).ToListAsync();
+        live.Should().ContainSingle().Which.MarksObtained.Should().Be(18);
+        (await db.MarkEntries.IgnoreQueryFilters().CountAsync(m => m.ExaminationId == exam.Id)).Should().Be(2);
+    }
+
+    [Fact]
+    public async Task Exams_MarksSheet_ListsTheSectionWithSavedMarks_AndIsLimitedToAssignedTeachers()
+    {
+        await using var db = CreateDb();
+        var g = await SeedSchool(db);
+        var exam = await AddDraftExam(db, g);
+        var teacher = Exams(db, g.TenantId, g.TeacherUserId, "Teacher");
+        await teacher.EnterMarks(g.SchoolId, exam.Id, [Mark(g.StudentId, g.SubjectId)], CancellationToken.None);
+
+        var sheet = await teacher.MarksSheet(g.SchoolId, exam.Id, g.ClassId, g.SectionId, g.SubjectId, CancellationToken.None);
+        var otherTeacher = await Exams(db, g.TenantId, g.OtherTeacherUserId, "Teacher")
+            .MarksSheet(g.SchoolId, exam.Id, g.ClassId, g.SectionId, g.SubjectId, CancellationToken.None);
+
+        var json = JsonSerializer.Serialize(sheet.Should().BeOfType<OkObjectResult>().Subject.Value);
+        using var doc = JsonDocument.Parse(json);
+        var students = doc.RootElement.GetProperty("students");
+        students.GetArrayLength().Should().Be(1); // only section A, not section B
+        students[0].GetProperty("StudentId").GetGuid().Should().Be(g.StudentId);
+        students[0].GetProperty("MarksObtained").GetDecimal().Should().Be(18m);
+        otherTeacher.Should().BeOfType<ForbidResult>();
+    }
+
+    [Fact]
+    public async Task Exams_Publish_NeedsMarks_AndMarksheetHasOneLinePerSubjectWithStudentDetails()
+    {
+        await using var db = CreateDb();
+        var g = await SeedSchool(db);
+        var exam = await AddDraftExam(db, g);
+        var admin = Exams(db, g.TenantId, g.AdminUserId, "SchoolAdmin");
+
+        var early = await admin.Publish(g.SchoolId, exam.Id, CancellationToken.None);
+        await admin.EnterMarks(g.SchoolId, exam.Id, [Mark(g.StudentId, g.SubjectId), Mark(g.OtherStudentId, g.SubjectId)], CancellationToken.None);
+        db.MarkEntries.Add(new MarkEntry { TenantId = g.TenantId, ExaminationId = exam.Id, StudentId = g.StudentId, SubjectId = g.SubjectId, MarksObtained = 1, MaxMarks = 20, UpdatedAt = DateTime.UtcNow.AddDays(-5) });
+        await db.SaveChangesAsync();
+        var sheet = await admin.GetStudentResults(g.SchoolId, exam.Id, g.StudentId, CancellationToken.None);
+
+        early.Should().BeOfType<ConflictObjectResult>();
+        using var doc = JsonDocument.Parse(JsonSerializer.Serialize(sheet.Should().BeOfType<OkObjectResult>().Subject.Value));
+        doc.RootElement.GetProperty("studentName").GetString().Should().Be("Ananya Reddy");
+        doc.RootElement.GetProperty("className").GetString().Should().Be("Grade 5");
+        doc.RootElement.GetProperty("marks").GetArrayLength().Should().Be(1);
+        doc.RootElement.GetProperty("total").GetDecimal().Should().Be(18m);
+        doc.RootElement.GetProperty("maxTotal").GetDecimal().Should().Be(20m);
+    }
+
+    [Fact]
     public async Task Attendance_TeacherCannotMarkUnassignedSection()
     {
         await using var db = CreateDb();

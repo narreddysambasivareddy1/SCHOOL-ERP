@@ -2317,7 +2317,9 @@ namespace SchoolERP.Infrastructure.Migrations
 
                     b.HasIndex("SubjectId");
 
-                    b.HasIndex("TenantId");
+                    b.HasIndex("TenantId", "ExaminationId", "StudentId", "SubjectId")
+                        .IsUnique()
+                        .HasFilter("\"IsDeleted\" = false");
 
                     b.ToTable("MarkEntries");
                 });

@@ -281,6 +281,7 @@ export class ApiService {
   createExamination(schoolId: string, body: any) { return this.http.post<any>(`${this.base}/schools/${schoolId}/examinations`, body); }
   enterMarks(schoolId: string, examId: string, entries: any[]) { return this.http.post<any>(`${this.base}/schools/${schoolId}/examinations/${examId}/marks`, entries); }
   publishExam(schoolId: string, examId: string) { return this.http.post<any>(`${this.base}/schools/${schoolId}/examinations/${examId}/publish`, {}); }
+  getMarksSheet(schoolId: string, examId: string, classId: string, sectionId: string, subjectId: string) { return this.http.get<any>(`${this.base}/schools/${schoolId}/examinations/${examId}/marks-sheet`, { params: { classId, sectionId, subjectId } }); }
   getStudentResults(schoolId: string, examId: string, studentId: string) { return this.http.get<any>(`${this.base}/schools/${schoolId}/examinations/${examId}/results/${studentId}`); }
 
   createHomework(schoolId: string, body: any) { return this.http.post<any>(`${this.base}/schools/${schoolId}/homework`, body); }
