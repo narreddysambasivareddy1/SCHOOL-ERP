@@ -164,6 +164,8 @@ export class ApiService {
   }
   createEmployee(schoolId: string, body: any) { return this.http.post<any>(`${this.base}/schools/${schoolId}/employees`, body); }
   updateEmployee(schoolId: string, id: string, body: any) { return this.http.put<any>(`${this.base}/schools/${schoolId}/employees/${id}`, body); }
+  addGuardian(schoolId: string, studentId: string, body: any) { return this.http.post<any>(`${this.base}/schools/${schoolId}/students/${studentId}/guardians`, body); }
+  updateGuardian(schoolId: string, studentId: string, guardianId: string, body: any) { return this.http.put<any>(`${this.base}/schools/${schoolId}/students/${studentId}/guardians/${guardianId}`, body); }
   updateStudent(schoolId: string, id: string, body: any) { return this.http.put<any>(`${this.base}/schools/${schoolId}/students/${id}`, body); }
   updateSchool(schoolId: string, body: any) { return this.http.put<any>(`${this.base}/schools/${schoolId}`, body); }
   getFeeStructures(schoolId: string, academicYearId: string) {

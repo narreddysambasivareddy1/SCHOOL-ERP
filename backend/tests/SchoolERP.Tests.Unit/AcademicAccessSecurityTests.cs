@@ -395,6 +395,28 @@ public class AcademicAccessSecurityTests
     }
 
     [Fact]
+    public async Task Students_Guardians_AddAndSwitchPrimary_KeepsExactlyOnePrimary()
+    {
+        await using var db = CreateDb();
+        var g = await SeedSchool(db);
+        var controller = new StudentsController(new StudentService(db), _audit.Object, db);
+        Attach(controller, Principal(g.TenantId, g.AdminUserId, "SchoolAdmin"));
+
+        var add = await controller.AddGuardian(g.SchoolId, g.StudentId,
+            new GuardianRequest("Suresh", "Reddy", "Father", "9000000010", null, true), CancellationToken.None);
+        var tooShort = await controller.AddGuardian(g.SchoolId, g.StudentId,
+            new GuardianRequest("Bad", "", "Uncle", "123", null, false), CancellationToken.None);
+        var list = await controller.Guardians(g.SchoolId, g.StudentId, CancellationToken.None);
+
+        add.Should().BeOfType<OkObjectResult>();
+        tooShort.Should().BeOfType<BadRequestObjectResult>();
+        using var doc = JsonDocument.Parse(JsonSerializer.Serialize(list.Should().BeOfType<OkObjectResult>().Subject.Value));
+        doc.RootElement.GetArrayLength().Should().Be(2);
+        db.StudentGuardians.Count(sg => sg.StudentId == g.StudentId && sg.IsPrimary).Should().Be(1);
+        (await controller.Guardians(g.SchoolId, g.CrossTenantStudentId, CancellationToken.None)).Should().BeOfType<NotFoundResult>();
+    }
+
+    [Fact]
     public async Task Attendance_TeacherCannotMarkUnassignedSection()
     {
         await using var db = CreateDb();

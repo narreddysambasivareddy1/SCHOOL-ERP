@@ -33,7 +33,7 @@ public record UpdateStudentRequest(
     string Status, Guid AcademicYearId, Guid ClassId, Guid SectionId, string? RollNumber,
     string? ContactName, string? ContactPhone, string? ContactEmail);
 
-public record GuardianDto(Guid Id, string FirstName, string LastName, string Relationship, string Phone, string? Email, bool IsPrimary);
+public record GuardianDto(Guid Id, string FirstName, string LastName, string Relationship, string Phone, string? Email, bool IsPrimary, bool ReceivesNotifications = true);
 public record EnrollmentDto(
     Guid Id, string AcademicYear, string ClassName, string SectionName, DateOnly EffectiveFrom, string? RollNumber,
     Guid AcademicYearId, Guid ClassId, Guid SectionId);

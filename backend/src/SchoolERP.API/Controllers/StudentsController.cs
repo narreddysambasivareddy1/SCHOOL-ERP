@@ -9,6 +9,8 @@ using SchoolERP.Infrastructure.Data;
 
 namespace SchoolERP.API.Controllers;
 
+public record GuardianRequest(string FirstName, string LastName, string Relationship, string Phone, string? Email, bool IsPrimary, bool ReceivesNotifications = true);
+
 [ApiController]
 [Route("api/schools/{schoolId}/students")]
 [Authorize]
@@ -114,6 +116,100 @@ public class StudentsController(IStudentService studentService, IAuditService au
         await auditService.LogAsync(tenantId, actor, "StudentCreated", "Student", student.Id.ToString(),
             newValues: new { student.StudentCode, student.FirstName, student.LastName });
         return CreatedAtAction(nameof(Get), new { schoolId, id = student.Id }, student);
+    }
+
+    /// <summary>Guardians linked to a student (name, relationship, phone, email, primary flag).</summary>
+    [HttpGet("{id:guid}/guardians")]
+    [Authorize(Roles = RoleNames.StudentDirectory)]
+    public async Task<IActionResult> Guardians(Guid schoolId, Guid id, CancellationToken ct)
+    {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
+        var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
+        if (!await db.Students.AnyAsync(s => s.Id == id && s.SchoolId == schoolId && s.TenantId == tenantId, ct)) return NotFound();
+        var rows = await db.StudentGuardians
+            .Where(sg => sg.StudentId == id && sg.TenantId == tenantId && sg.Guardian!.TenantId == tenantId)
+            .OrderByDescending(sg => sg.IsPrimary).ThenBy(sg => sg.Guardian!.FirstName)
+            .Select(sg => new { id = sg.GuardianId, sg.Guardian!.FirstName, sg.Guardian.LastName, sg.Relationship, sg.Guardian.Phone, sg.Guardian.Email, sg.IsPrimary, sg.ReceivesNotifications })
+            .ToListAsync(ct);
+        return Ok(rows);
+    }
+
+    [HttpPost("{id:guid}/guardians")]
+    [Authorize(Roles = RoleNames.AdmissionsWrite)]
+    public async Task<IActionResult> AddGuardian(Guid schoolId, Guid id, [FromBody] GuardianRequest body, CancellationToken ct)
+    {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
+        var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
+        var actor = User.FindFirstValue(ClaimTypes.Email) ?? User.FindFirstValue("email") ?? "unknown";
+        var invalid = ValidateGuardian(body);
+        if (invalid is not null) return BadRequest(new { error = invalid });
+        if (!await db.Students.AnyAsync(s => s.Id == id && s.SchoolId == schoolId && s.TenantId == tenantId, ct)) return NotFound();
+
+        var hasPrimary = await db.StudentGuardians.AnyAsync(sg => sg.StudentId == id && sg.TenantId == tenantId && sg.IsPrimary, ct);
+        var makePrimary = body.IsPrimary || !hasPrimary;
+        if (makePrimary) await ClearPrimaryAsync(id, tenantId, null, ct);
+        var guardian = new Guardian
+        {
+            TenantId = tenantId, FirstName = body.FirstName.Trim(), LastName = body.LastName.Trim(),
+            Phone = body.Phone.Trim(), Email = string.IsNullOrWhiteSpace(body.Email) ? null : body.Email.Trim(), CreatedBy = actor
+        };
+        db.Guardians.Add(guardian);
+        db.StudentGuardians.Add(new StudentGuardian
+        {
+            TenantId = tenantId, StudentId = id, GuardianId = guardian.Id, Relationship = body.Relationship.Trim(),
+            IsPrimary = makePrimary, ReceivesNotifications = body.ReceivesNotifications, CreatedBy = actor
+        });
+        await db.SaveChangesAsync(ct);
+        await auditService.LogAsync(tenantId, actor, "GuardianAdded", "Student", id.ToString(), newValues: new { guardian.FirstName, guardian.LastName, body.Relationship });
+        return Ok(new { id = guardian.Id });
+    }
+
+    [HttpPut("{id:guid}/guardians/{guardianId:guid}")]
+    [Authorize(Roles = RoleNames.AdmissionsWrite)]
+    public async Task<IActionResult> UpdateGuardian(Guid schoolId, Guid id, Guid guardianId, [FromBody] GuardianRequest body, CancellationToken ct)
+    {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
+        var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
+        var actor = User.FindFirstValue(ClaimTypes.Email) ?? User.FindFirstValue("email") ?? "unknown";
+        var invalid = ValidateGuardian(body);
+        if (invalid is not null) return BadRequest(new { error = invalid });
+        var link = await db.StudentGuardians.Include(sg => sg.Guardian)
+            .FirstOrDefaultAsync(sg => sg.StudentId == id && sg.GuardianId == guardianId && sg.TenantId == tenantId
+                && sg.Student!.SchoolId == schoolId && sg.Guardian!.TenantId == tenantId, ct);
+        if (link?.Guardian is null) return NotFound();
+        if (body.IsPrimary && !link.IsPrimary) await ClearPrimaryAsync(id, tenantId, guardianId, ct);
+        if (!body.IsPrimary && link.IsPrimary)
+            return BadRequest(new { error = "A student needs a primary guardian. Mark another guardian as primary instead." });
+        link.Guardian.FirstName = body.FirstName.Trim();
+        link.Guardian.LastName = body.LastName.Trim();
+        link.Guardian.Phone = body.Phone.Trim();
+        link.Guardian.Email = string.IsNullOrWhiteSpace(body.Email) ? null : body.Email.Trim();
+        link.Guardian.UpdatedBy = actor;
+        link.Relationship = body.Relationship.Trim();
+        link.IsPrimary = body.IsPrimary;
+        link.ReceivesNotifications = body.ReceivesNotifications;
+        await db.SaveChangesAsync(ct);
+        await auditService.LogAsync(tenantId, actor, "GuardianUpdated", "Student", id.ToString(), newValues: new { link.Guardian.FirstName, link.Guardian.LastName });
+        return Ok(new { id = guardianId });
+    }
+
+    private static string? ValidateGuardian(GuardianRequest b)
+    {
+        if (string.IsNullOrWhiteSpace(b.FirstName)) return "Guardian first name is required.";
+        if (string.IsNullOrWhiteSpace(b.Relationship)) return "Relationship is required.";
+        if (string.IsNullOrWhiteSpace(b.Phone) || b.Phone.Trim().Length < 8) return "Phone must be at least 8 characters.";
+        return null;
+    }
+
+    private async Task ClearPrimaryAsync(Guid studentId, Guid tenantId, Guid? exceptGuardianId, CancellationToken ct)
+    {
+        var current = await db.StudentGuardians
+            .Where(sg => sg.StudentId == studentId && sg.TenantId == tenantId && sg.IsPrimary && sg.GuardianId != exceptGuardianId)
+            .ToListAsync(ct);
+        foreach (var c in current) c.IsPrimary = false;
     }
 
     [HttpPost("{id:guid}/status")]

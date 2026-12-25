@@ -179,6 +179,40 @@ import { Roles } from '../../core/auth/roles';
             <div><dt>Contact email</dt><dd>{{ primaryContact(profile())?.email || '—' }}</dd></div>
           </dl>
         </div>
+        <section class="guardians" aria-label="Guardians">
+          <div class="g-head">
+            <strong>Guardians</strong>
+            @if (canEdit && !gForm()) { <button type="button" class="g-btn" (click)="newGuardian()">Add guardian</button> }
+          </div>
+          @for (g of profile().guardians || []; track g.id) {
+            <div class="g-row">
+              <div>
+                <strong>{{ g.firstName }} {{ g.lastName }}</strong>
+                @if (g.isPrimary) { <span class="g-tag">Primary</span> }
+                <div class="g-sub">{{ g.relationship }} · {{ g.phone }}@if (g.email) { · {{ g.email }} }</div>
+              </div>
+              @if (canEdit) { <button type="button" class="g-btn" (click)="editGuardian(g)">Edit</button> }
+            </div>
+          } @empty {
+            <p class="g-sub">No guardian is recorded for this student.</p>
+          }
+          @if (gForm(); as f) {
+            <div class="g-form">
+              <input placeholder="First name *" [value]="f.firstName" (input)="gSet('firstName', $any($event.target).value)" aria-label="Guardian first name" />
+              <input placeholder="Last name" [value]="f.lastName" (input)="gSet('lastName', $any($event.target).value)" aria-label="Guardian last name" />
+              <input placeholder="Relationship * (Mother, Father…)" [value]="f.relationship" (input)="gSet('relationship', $any($event.target).value)" aria-label="Relationship" />
+              <input placeholder="Phone *" [value]="f.phone" (input)="gSet('phone', $any($event.target).value)" aria-label="Guardian phone" />
+              <input placeholder="Email" type="email" [value]="f.email" (input)="gSet('email', $any($event.target).value)" aria-label="Guardian email" />
+              <label class="g-check"><input type="checkbox" [checked]="f.isPrimary" [disabled]="f.wasPrimary" (change)="gSet('isPrimary', $any($event.target).checked)" /> Primary contact</label>
+              <label class="g-check"><input type="checkbox" [checked]="f.receivesNotifications" (change)="gSet('receivesNotifications', $any($event.target).checked)" /> Receives notifications</label>
+              @if (gError()) { <p class="g-err" role="alert">{{ gError() }}</p> }
+              <div class="g-actions">
+                <button type="button" class="g-btn" (click)="gForm.set(null)">Cancel</button>
+                <button type="button" class="g-btn g-save" (click)="saveGuardian()" [disabled]="gSaving()">{{ gSaving() ? 'Saving…' : 'Save guardian' }}</button>
+              </div>
+            </div>
+          }
+        </section>
         @if (canEdit) {
           <div class="dialog-footer">
             <p-button label="Edit student" type="button" (onClick)="openEdit()" />
@@ -231,6 +265,20 @@ import { Roles } from '../../core/auth/roles';
     </p-dialog>
   `,
   styles: [`
+    .guardians { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); display: grid; gap: 8px; }
+    .g-head { display: flex; justify-content: space-between; align-items: center; }
+    .g-row { display: flex; justify-content: space-between; gap: 8px; align-items: center; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+    .g-sub { color: var(--muted); font-size: 12px; }
+    .g-tag { margin-left: 6px; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--success-soft); color: var(--success); }
+    .g-form { display: grid; gap: 8px; border: 1px dashed var(--line); border-radius: 8px; padding: 10px; }
+    .g-form input:not([type=checkbox]) { height: 36px; border: 1px solid var(--line); border-radius: 8px; padding: 0 10px; font: inherit; }
+    .g-check { display: flex; gap: 6px; align-items: center; font-size: 13px; }
+    .g-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+    .g-btn { height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--ink); cursor: pointer; font: inherit; font-weight: 600; }
+    .g-save { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .g-btn:disabled { opacity: .55; cursor: not-allowed; }
+    .g-err { color: var(--danger); margin: 0; font-size: 12px; }
+
     :host { display:block; }
     .page-header { display:flex; align-items:center; justify-content:space-between; gap:16px; margin:0 0 22px; padding:0 0 18px; border-bottom:1px solid var(--line); }
     .header-actions { display:flex; gap:8px; flex-wrap:wrap; }
@@ -501,6 +549,49 @@ export class StudentListComponent implements OnInit, OnDestroy {
     const rows = student?.enrollments || [];
     const year = this.ctx.context()?.academicYearName;
     return rows.find((row: any) => row.academicYear === year) || rows[0];
+  }
+
+  gForm = signal<any>(null);
+  gSaving = signal(false);
+  gError = signal('');
+
+  newGuardian() {
+    this.gError.set('');
+    this.gForm.set({ id: null, firstName: '', lastName: '', relationship: '', phone: '', email: '', isPrimary: false, wasPrimary: false, receivesNotifications: true });
+  }
+
+  editGuardian(g: any) {
+    this.gError.set('');
+    this.gForm.set({ id: g.id, firstName: g.firstName, lastName: g.lastName, relationship: g.relationship, phone: g.phone, email: g.email || '',
+      isPrimary: !!g.isPrimary, wasPrimary: !!g.isPrimary, receivesNotifications: g.receivesNotifications !== false });
+  }
+
+  gSet(key: string, value: any) { this.gForm.update(f => ({ ...f, [key]: value })); }
+
+  saveGuardian() {
+    const f = this.gForm();
+    const student = this.profile();
+    if (!f || !student || !this.canEdit) return;
+    if (!f.firstName.trim() || !f.relationship.trim() || f.phone.trim().length < 8) {
+      this.gError.set('First name, relationship and a phone of at least 8 characters are required.');
+      return;
+    }
+    const body = { firstName: f.firstName, lastName: f.lastName || '', relationship: f.relationship, phone: f.phone,
+      email: f.email || null, isPrimary: f.isPrimary, receivesNotifications: f.receivesNotifications };
+    this.gSaving.set(true);
+    this.gError.set('');
+    const call = f.id
+      ? this.api.updateGuardian(this.ctx.schoolId, student.id, f.id, body)
+      : this.api.addGuardian(this.ctx.schoolId, student.id, body);
+    call.subscribe({
+      next: () => {
+        this.gSaving.set(false);
+        this.gForm.set(null);
+        this.msg.add({ severity: 'success', summary: 'Guardian saved', detail: 'The guardian details were saved.' });
+        this.api.getStudent(this.ctx.schoolId, student.id).subscribe({ next: s => this.profile.set(s) });
+      },
+      error: e => { this.gSaving.set(false); this.gError.set(e?.error?.error || 'Could not save this guardian.'); }
+    });
   }
 
   primaryContact(student: any) {

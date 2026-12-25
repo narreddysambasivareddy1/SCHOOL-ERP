@@ -86,7 +86,7 @@ public class StudentService(AppDbContext db) : IStudentService
             student.DateOfBirth, student.Status.ToString(), student.PhotoUrl,
             student.Guardians.Select(sg => new GuardianDto(
                 sg.Guardian!.Id, sg.Guardian.FirstName, sg.Guardian.LastName,
-                sg.Relationship, sg.Guardian.Phone, sg.Guardian.Email, sg.IsPrimary)),
+                sg.Relationship, sg.Guardian.Phone, sg.Guardian.Email, sg.IsPrimary, sg.ReceivesNotifications)),
             student.Enrollments.Select(e => new EnrollmentDto(
                 e.Id, e.AcademicYear!.Name, e.Class!.Name, e.Section!.Name, e.EffectiveFrom, e.RollNumber,
                 e.AcademicYearId, e.ClassId, e.SectionId)));
@@ -217,7 +217,9 @@ public class StudentService(AppDbContext db) : IStudentService
         var first = parts.Length > 0 ? parts[0] : "Guardian";
         var last = parts.Length > 1 ? parts[1] : student.LastName;
         var link = await db.StudentGuardians.Include(g => g.Guardian)
-            .FirstOrDefaultAsync(g => g.StudentId == student.Id && g.TenantId == tenantId, ct);
+            .Where(g => g.StudentId == student.Id && g.TenantId == tenantId)
+            .OrderByDescending(g => g.IsPrimary)
+            .FirstOrDefaultAsync(ct);
         if (link?.Guardian is null)
         {
             var guardian = new Guardian
