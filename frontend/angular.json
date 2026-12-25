@@ -46,9 +46,7 @@
               "node_modules/primeflex/primeflex.css",
               "node_modules/quill/dist/quill.snow.css",
               "src/styles.scss",
-              "src/premium-education.scss",
-              "src/platform-portal.scss",
-              "src/educampus-saas.scss"
+              "src/platform-portal.scss"
             ],
             "scripts": []
           },

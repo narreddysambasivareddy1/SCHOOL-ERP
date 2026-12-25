@@ -3,13 +3,12 @@ import { NavigationEnd, Router, RouterOutlet, RouterLink, RouterLinkActive } fro
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../core/auth/auth.service';
-import { Roles } from '../core/auth/roles';
 import { SchoolContextService } from '../core/services/school-context.service';
 import { ApiService } from '../core/services/api.service';
 import { EnquiryAlertService } from '../core/services/enquiry-alert.service';
 import { ThemeService } from '../core/services/theme.service';
 import { filter } from 'rxjs';
-import { ALL_NAV, NavItem, GROUP_COLORS } from '../core/nav/nav-items';
+import { ALL_NAV, NavItem, groupColor, navGroupsFor } from '../core/nav/nav-items';
 
 
 @Component({
@@ -18,52 +17,23 @@ import { ALL_NAV, NavItem, GROUP_COLORS } from '../core/nav/nav-items';
   imports: [RouterOutlet, RouterLink, RouterLinkActive, CommonModule, FormsModule],
   template: `
     <div class="app-shell">
-      <button class="sidebar-backdrop" type="button" [hidden]="!sidebarOpen()"
-        aria-label="Close navigation" (click)="sidebarOpen.set(false)"></button>
-      <div class="layout">
-        <aside class="sidebar" id="primary-navigation" [class.open]="sidebarOpen()"
-          [class.collapsed]="sidebarCollapsed()">
-          <div class="sidebar-brand">
-            @if (ctx.context()?.logoUrl) {
-              <img [src]="ctx.context()!.logoUrl" alt="" class="logo-img" />
-            } @else {
-              <span class="logo">E</span>
-            }
-            <span class="sidebar-brand-copy"><strong [attr.title]="ctx.context()?.schoolName ?? 'EduCampus'">{{ ctx.context()?.schoolName ?? 'EduCampus' }}</strong><small>School management</small></span>
-            <button type="button" class="collapse-btn" (click)="toggleSidebar()"
-              [attr.aria-expanded]="!sidebarCollapsed()"
-              [attr.aria-label]="sidebarCollapsed() ? 'Expand navigation' : 'Collapse navigation'"
-              [title]="sidebarCollapsed() ? 'Expand navigation' : 'Collapse navigation'">
-              <i [class]="sidebarCollapsed() ? 'pi pi-angle-double-right' : 'pi pi-angle-double-left'"></i>
-            </button>
-          </div>
-          <nav aria-label="Main navigation">
-            @for (group of navGroups(); track group.name) {
-              <button type="button" class="nav-label" (click)="toggleGroup(group.name)" [attr.aria-expanded]="isOpen(group.name)">
-                <span>{{ group.name }}</span><i [class]="isOpen(group.name) ? 'pi pi-chevron-down' : 'pi pi-chevron-right'"></i>
-              </button>
-              @if (isOpen(group.name) || sidebarCollapsed()) {
-              @for (item of group.items; track item.route) {
-                <a [routerLink]="item.route" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }"
-                  class="nav-item" [attr.title]="sidebarCollapsed() ? item.label : null"
-                  [attr.aria-label]="sidebarCollapsed() ? item.label : null" (click)="sidebarOpen.set(false)">
-                  <i class="nav-icon" [class]="item.icon" [style.color]="groupColor(item.group)"></i>
-                  <span>{{ item.label }}</span>
-                </a>
-              }
-              }
-            }
-          </nav>
-          <div class="sidebar-footer">
-            <strong>Your school workspace</strong>
-            <p>Keep admissions, attendance, fees and people in one place.</p>
-          </div>
-        </aside>
       <header class="topbar">
         <button class="icon-btn mobile-menu-btn" (click)="sidebarOpen.set(!sidebarOpen())"
           [attr.aria-expanded]="sidebarOpen()" aria-controls="primary-navigation" aria-label="Toggle navigation">
           <i class="pi pi-bars"></i>
         </button>
+        <div class="brand">
+          @if (ctx.context()?.logoUrl) {
+            <img [src]="ctx.context()!.logoUrl" alt="" class="logo-img" />
+          } @else {
+            <div class="logo"><i class="pi pi-sparkles"></i></div>
+          }
+          <div>
+            <strong>{{ ctx.context()?.schoolName ?? 'EduCampus' }}</strong>
+            <small>{{ ctx.context()?.academicYearName || 'Workspace' }}</small>
+          </div>
+        </div>
+
         <button class="search-chip" type="button" (click)="openPalette()">
           <i class="pi pi-search"></i>
           <span>Search</span>
@@ -75,10 +45,10 @@ import { ALL_NAV, NavItem, GROUP_COLORS } from '../core/nav/nav-items';
           </a>
         }
 
-        <nav class="route-context" aria-label="Breadcrumb">
+        <div class="route-context" aria-live="polite">
           <span>{{ currentGroup() }}</span>
           <strong>{{ currentPage() }}</strong>
-        </nav>
+        </div>
 
         <div class="topbar-right">
           @if (years().length) {
@@ -132,6 +102,41 @@ import { ALL_NAV, NavItem, GROUP_COLORS } from '../core/nav/nav-items';
         </div>
       </header>
 
+      <button class="sidebar-backdrop" type="button" [hidden]="!sidebarOpen()"
+        aria-label="Close navigation" (click)="sidebarOpen.set(false)"></button>
+
+      <div class="layout">
+        <aside class="sidebar" id="primary-navigation" [class.open]="sidebarOpen()"
+          [class.collapsed]="sidebarCollapsed()">
+          <div class="sidebar-heading">
+            <span>School workspace</span>
+            <button type="button" class="collapse-btn" (click)="toggleSidebar()"
+              [attr.aria-expanded]="!sidebarCollapsed()"
+              [attr.aria-label]="sidebarCollapsed() ? 'Expand navigation' : 'Collapse navigation'"
+              [title]="sidebarCollapsed() ? 'Expand navigation' : 'Collapse navigation'">
+              <i [class]="sidebarCollapsed() ? 'pi pi-angle-double-right' : 'pi pi-angle-double-left'"></i>
+            </button>
+          </div>
+          <nav aria-label="Main navigation">
+            @for (group of navGroups(); track group.name) {
+              <button type="button" class="nav-label" (click)="toggleGroup(group.name)" [attr.aria-expanded]="isOpen(group.name)">
+                <span>{{ group.name }}</span><i [class]="isOpen(group.name) ? 'pi pi-chevron-down' : 'pi pi-chevron-right'"></i>
+              </button>
+              @if (isOpen(group.name) || sidebarCollapsed()) {
+              @for (item of group.items; track item.route) {
+                <a [routerLink]="item.route" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }"
+                  class="nav-item" [attr.title]="sidebarCollapsed() ? item.label : null"
+                  [attr.aria-label]="sidebarCollapsed() ? item.label : null" (click)="sidebarOpen.set(false)">
+                  <i class="nav-icon" [class]="item.icon" [style.color]="groupColor(item.group)"></i>
+                  <span>{{ item.label }}</span>
+                </a>
+              }
+              }
+            }
+          </nav>
+          <div class="sidebar-footer">EduCampus</div>
+        </aside>
+
         <main class="main-content">
           <router-outlet />
         </main>
@@ -161,135 +166,103 @@ import { ALL_NAV, NavItem, GROUP_COLORS } from '../core/nav/nav-items';
     }
   `,
   styles: [`
-    :host { display:block; min-height:100vh; color:var(--edu-ink, var(--ink)); }
-    .app-shell { display:flex; min-height:100vh; flex-direction:column; background:transparent; }
-    .topbar { position:sticky; top:0; z-index:40; display:flex; flex:none; align-items:center; }
-    .layout { display:flex; flex:1; min-height:0; align-items:stretch; }
-    .sidebar { position:sticky; top:74px; display:flex; height:calc(100vh - 74px); flex:none; flex-direction:column; overflow-y:auto; }
-    .sidebar nav { display:block; padding-bottom:12px; }
-    .sidebar-brand { display:flex; align-items:center; gap:10px; flex:none; }
-    .sidebar-brand-copy { display:grid; min-width:0; flex:1; gap:3px; }
-    .sidebar-brand-copy strong { display:-webkit-box; overflow:hidden; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow-wrap:anywhere; }
-    .sidebar-brand-copy small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-    .sidebar-brand .logo,.sidebar-brand .logo-img { flex:none; object-fit:cover; }
-    .collapse-btn { display:grid; flex:none; place-items:center; cursor:pointer; }
-    .nav-item { position:relative; display:flex; align-items:center; text-decoration:none; }
-    .nav-icon { flex:none; text-align:center; }
-    .sidebar-footer { margin-top:auto; }
-    .main-content { flex:1; min-width:0; overflow:auto; background:transparent; }
-    .main-content > router-outlet + * { display:block; width:100%; margin-inline:auto; }
-    .topbar-right,.user-btn,.user-meta { display:flex; align-items:center; }
-    .topbar-right { margin-left:auto; }
-    .user-wrap { position:relative; }
-    .user-meta { flex-direction:column; align-items:flex-start; }
-    .menu { position:absolute; top:calc(100% + 10px); right:0; z-index:45; width:286px; max-height:min(75vh,620px); overflow:auto; padding:10px; border:1px solid var(--edu-line,#e5eaf3); border-radius:16px; background:var(--edu-surface,#fff); color:var(--edu-ink,#17233f); box-shadow:var(--edu-shadow-lg,0 24px 64px rgba(25,42,78,.12)); }
-    .menu-meta { padding:5px 8px; color:var(--edu-muted,#71809a); font-size:11px; }
-    .theme-block { margin:6px 0; padding-top:8px; border-top:1px solid var(--edu-line,#e5eaf3); }
-    .mode-switch { display:grid; grid-template-columns:1fr 1fr; gap:6px; padding:4px 8px 8px; }
-    .mode-switch button { min-height:34px; border:1px solid var(--edu-line,#e5eaf3); border-radius:9px; background:#f6f7fb; color:var(--edu-ink,#17233f); cursor:pointer; font-size:12px; font-weight:650; }
-    .mode-switch button.on { border-color:var(--primary); background:var(--primary); color:#fff; }
-    .swatches { display:flex; flex-wrap:wrap; gap:8px; padding:5px 8px 9px; }
-    .swatch { width:28px; height:28px; border:2px solid transparent; border-radius:9px; cursor:pointer; }
-    .swatch.on { outline:2px solid var(--primary); outline-offset:2px; }
-    .custom-color { display:flex; align-items:center; justify-content:space-between; margin:0 8px 5px; color:var(--edu-muted,#71809a); font-size:12px; }
-    .custom-color input { width:40px; height:28px; border:0; background:transparent; cursor:pointer; }
-    .menu-item { display:flex; align-items:center; gap:8px; width:100%; padding:10px; border:0; border-radius:9px; background:transparent; color:var(--edu-ink,#17233f); cursor:pointer; font-size:12px; text-align:left; }
-    .menu-item:hover { background:var(--edu-primary-soft,#efefff); color:var(--primary); }
-    .palette-back { position:fixed; inset:0; z-index:60; display:grid; place-items:start center; padding-top:12vh; background:rgba(22,27,54,.38); backdrop-filter:blur(6px); }
-    .palette { width:min(580px,calc(100% - 32px)); max-height:70vh; overflow:hidden; border:1px solid var(--edu-line,#e5eaf3); border-radius:18px; background:#fff; box-shadow:var(--edu-shadow-lg,0 24px 64px rgba(25,42,78,.12)); }
-    .palette-input { display:flex; align-items:center; gap:10px; padding:16px 18px; border-bottom:1px solid var(--edu-line,#e5eaf3); }
-    .palette-input input { flex:1; min-width:0; border:0; outline:none; background:transparent; color:var(--edu-ink,#17233f); font-size:14px; box-shadow:none; }
-    .palette-list { max-height:52vh; overflow:auto; padding:7px; }
-    .palette-item { display:flex; align-items:center; gap:11px; width:100%; min-height:43px; padding:10px 12px; border:0; border-radius:10px; background:transparent; color:#495670; cursor:pointer; font-size:12px; text-align:left; }
-    .palette-item:hover { background:var(--edu-primary-soft,#efefff); color:var(--primary); }
-    .palette-item small { margin-left:auto; color:#98a2b5; }
-    .palette-empty { padding:24px; color:var(--edu-muted,#71809a); font-size:12px; text-align:center; }
-    .sidebar-backdrop { display:none; }
-    .mobile-menu-btn { display:none; }
-    :host-context(html[data-theme='dark']) .menu,:host-context(html[data-theme='dark']) .palette { background:#182235; border-color:#314056; color:#f4f7fb; }
-    :host-context(html[data-theme='dark']) .menu-meta,:host-context(html[data-theme='dark']) .custom-color { color:#c9d4e4; }
-    :host-context(html[data-theme='dark']) .menu-item,:host-context(html[data-theme='dark']) .palette-input input,:host-context(html[data-theme='dark']) .palette-item { color:#f7fafc; }
-    :host-context(html[data-theme='dark']) .menu-item:hover,:host-context(html[data-theme='dark']) .palette-item:hover { background:#2c3d58; color:#fff; }
-    :host-context(html[data-theme='dark']) .palette-input { border-bottom-color:#314056; }
-    @media(max-width:900px) { .sidebar { width:250px; } }
-    @media(max-width:768px) {
-      .topbar { min-height:64px; }
-      .mobile-menu-btn { display:grid; }
-      .layout { min-height:calc(100vh - 64px); }
-      .sidebar { position:fixed; top:64px; bottom:0; left:0; z-index:35; display:none; width:min(292px,calc(100vw - 48px)); height:auto; }
-      .sidebar.open { display:flex; }
-      .sidebar-backdrop:not([hidden]) { position:fixed; inset:64px 0 0; z-index:30; display:block; width:100%; border:0; background:rgba(19,24,48,.35); }
-      .main-content { padding:18px 14px 30px; }
-      .user-meta { display:none; }
+    .app-shell { min-height: 100vh; display: flex; flex-direction: column; }
+    .topbar { height: var(--topbar-h); background: var(--topbar); border-bottom: 3px solid var(--primary); display: flex; align-items: center; gap: 14px; padding: 0 20px; position: sticky; top: 0; z-index: 40; }
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .logo, .logo-img { height: 36px; width: 36px; border-radius: 10px; flex-shrink: 0; }
+    .logo { background: var(--primary); display: grid; place-items: center; color: white; }
+    .logo-img { object-fit: cover; border: 1px solid var(--line); }
+    .brand strong { display: block; color: var(--navy); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
+    .brand small { color: var(--muted); font-size: 10px; }
+    .search-chip { height: 40px; margin-left: 8px; display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--bg); border-radius: 10px; padding: 0 12px; color: var(--muted); font-size: 14px; cursor: pointer; min-width: 220px; transition: border-color 140ms ease, background 140ms ease; }
+    .search-chip:hover { border-color: var(--primary); background: var(--surface); }
+    .search-chip kbd { margin-left: auto; font-size: 10px; border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 1px 6px; color: var(--muted); }
+    .notifications-btn { display: grid; width: 38px; height: 38px; flex: none; place-items: center; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--muted); text-decoration: none; }
+    .notifications-btn:hover { border-color: var(--primary); color: var(--primary); }
+    .route-context { display: grid; gap: 0; min-width: 0; margin-left: 4px; padding-left: 16px; border-left: 1px solid var(--line); line-height: 1.25; }
+    .route-context span { color: var(--muted); font-size: 10px; }
+    .route-context strong { overflow: hidden; color: var(--navy); font-size: 13px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+    .topbar-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+    .year-select { height: 40px; border: 1px solid var(--line); border-radius: 10px; padding: 0 10px; font-size: 14px; background: var(--surface); color: var(--ink); }
+    .user-wrap { position: relative; }
+    .user-btn { height: 40px; display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 0 10px 0 4px; cursor: pointer; }
+    .avatar { width: 28px; height: 28px; border-radius: 8px; background: var(--primary-soft); color: var(--primary); display: grid; place-items: center; font-size: 10px; font-weight: 800; }
+    .user-meta { display: flex; flex-direction: column; align-items: flex-start; }
+    .user-name { font-size: 12px; color: var(--ink); font-weight: 600; }
+    .role-badge { font-size: 10px; font-weight: 700; }
+    .role-badge.admin { color: #174a91; }
+    .role-badge.teacher { color: #087d68; }
+    .role-badge.student { color: #4338ca; }
+    .role-badge.parent { color: #9a6900; }
+    .menu { position: absolute; right: 0; top: calc(100% + 8px); width: 260px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); padding: 8px; z-index: 30; }
+    .mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px 8px 8px; }
+    .mode-switch button { height: 36px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); cursor: pointer; font-weight: 650; }
+    .mode-switch button.on { background: var(--primary); border-color: var(--primary); color: white; }
+    .theme-block { margin: 6px 0; padding-top: 6px; border-top: 1px solid var(--line); }
+    .swatches { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 8px 8px; }
+    .swatch { width: 36px; height: 36px; border-radius: 10px; border: 2px solid transparent; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(15, 23, 42, .18); }
+    .swatch.on { border-color: var(--ink); }
+    .custom-color { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 8px 4px; color: var(--muted); font-size: 12px; font-weight: 650; }
+    .custom-color input { width: 44px; height: 32px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+    .menu-meta { font-size: 11px; color: var(--muted); padding: 4px 8px; }
+    .menu-item { width: 100%; display: flex; align-items: center; gap: 8px; border: 0; background: none; padding: 8px; border-radius: 8px; cursor: pointer; font-size: 13px; }
+    .menu-item:hover { background: var(--bg); }
+    .icon-btn { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 7px 10px; cursor: pointer; color: var(--navy); }
+    .mobile-menu-btn { display: none; }
+    .layout { display: flex; flex: 1; min-height: calc(100vh - var(--topbar-h)); }
+    .sidebar { width: var(--sidebar-w); background: var(--sidebar); color: var(--sidebar-text); padding: 12px 10px 16px; border-right: 0; display: flex; flex-direction: column; flex-shrink: 0; overflow-x: hidden; overflow-y: auto; transition: width 180ms ease; }
+    .sidebar-heading { min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 12px; color: var(--sidebar-text); font-size: 13px; font-weight: 650; letter-spacing: 0; white-space: nowrap; }
+    .collapse-btn { width: 36px; height: 36px; flex: none; border: 1px solid rgba(255,255,255,.16); border-radius: 8px; background: transparent; color: var(--sidebar-text); cursor: pointer; }
+    .collapse-btn:hover { background: rgba(255,255,255,.08); }
+    .sidebar.collapsed { width: var(--sidebar-collapsed-w); }
+    .sidebar.collapsed .sidebar-heading { justify-content: center; padding: 0; }
+    .sidebar.collapsed .sidebar-heading > span, .sidebar.collapsed .nav-label, .sidebar.collapsed .nav-item span, .sidebar.collapsed .sidebar-footer { display: none; }
+    .nav-label { margin-top: 10px; font-size: 12px; letter-spacing: 0; font-weight: 650; color: var(--sidebar-muted); padding: 14px 12px 6px; }
+    .nav-item { display: flex; align-items: center; gap: 11px; min-height: 42px; padding: 8px 12px; border-radius: 12px; color: var(--sidebar-muted); text-decoration: none; font-size: 14px; transition: background 150ms ease, color 150ms ease; }
+    .nav-item:hover { background: rgba(255,255,255,.08); color: white; }
+    .nav-item.active { background: rgba(255,255,255,.14); color: white; box-shadow: inset 3px 0 0 var(--gold); font-weight: 650; }
+    :host-context(html[data-theme="dark"]) .nav-item.active {
+      background: #1a2740;
+      color: #f4f7fb;
+      box-shadow: inset 3px 0 0 var(--gold);
     }
-    @media(prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto!important; transition-duration:.01ms!important; animation-duration:.01ms!important; } }
-
-    /* EdPulse light school workspace — clean, high-contrast navigation */
-    .app-shell,.layout,.main-content { background:#f5f7f8!important; }
-    .sidebar,.sidebar.open {
-      background:#ffffff!important;
-      background-image:none!important;
-      color:#253449!important;
-      border-right:1px solid #e7ecef!important;
-      box-shadow:2px 0 14px rgba(20,38,63,.035)!important;
+    :host-context(html[data-theme="dark"]) .nav-item:hover { background: rgba(255,255,255,.06); color: #f4f7fb; }
+    :host-context(html[data-theme="dark"]) .menu-item { background: transparent; color: var(--ink); }
+    :host-context(html[data-theme="dark"]) .menu-item:hover { background: #1a2740; }
+    .nav-icon { width: 18px; flex: none; color: inherit; font-size: 15px; text-align: center; }
+    .nav-item.active .nav-icon { color: white; }
+    .sidebar.collapsed .nav-item { justify-content: center; padding-inline: 0; }
+    .sidebar.collapsed .nav-icon { font-size: 16px; }
+    .sidebar-footer { margin-top: auto; padding: 14px 12px; color: var(--sidebar-muted); font-size: 12px; }
+    .main-content { flex: 1; min-width: 0; padding: 24px; overflow: auto; background: var(--canvas); }
+    .sidebar-backdrop { display: none; }
+    .palette-back { position: fixed; inset: 0; background: rgba(15,39,68,0.35); z-index: 50; display: grid; place-items: start center; padding-top: 12vh; }
+    .palette { width: min(560px, calc(100% - 32px)); background: var(--surface); color: var(--ink); border-radius: 16px; box-shadow: 0 24px 80px rgba(15,39,68,0.25); overflow: hidden; }
+    .palette-input { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+    .palette-input input { border: 0; outline: none; flex: 1; font-size: 15px; box-shadow: none; background: transparent; color: var(--ink); }
+    .palette-item { width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 16px; border: 0; background: none; cursor: pointer; font-size: 13px; }
+    .palette-item:hover { background: var(--bg); }
+    .palette-item small { margin-left: auto; color: var(--muted); }
+    .palette-empty { padding: 24px; text-align: center; color: var(--muted); font-size: 13px; }
+    @media (max-width: 1100px) {
+      .search-chip span, .search-chip kbd, .user-meta { display: none; }
+      .search-chip { min-width: 38px; justify-content: center; padding: 9px; }
     }
-    .sidebar-brand {
-      background:#ffffff!important;
-      border-bottom:1px solid #edf1f3!important;
-    }
-    .sidebar-brand-copy strong { color:#172b3d!important; }
-    .sidebar-brand-copy small { color:#7d8b98!important; }
-    .sidebar nav .nav-label {
-      color:#87939e!important;
-      font-size:10px!important;
-      font-weight:800!important;
-      letter-spacing:.12em!important;
-    }
-    .sidebar nav .nav-item {
-      color:#536273!important;
-      background:transparent!important;
-      border:1px solid transparent!important;
-      border-radius:9px!important;
-      transition:background .18s ease,color .18s ease,border-color .18s ease!important;
-    }
-    .sidebar nav .nav-item .nav-icon { color:#8997a5!important; }
-    .sidebar nav .nav-item:hover {
-      color:#126f68!important;
-      background:#f0f8f6!important;
-      border-color:#e4f1ed!important;
-    }
-    .sidebar nav .nav-item:hover .nav-icon { color:#159b87!important; }
-    .sidebar nav .nav-item.active {
-      color:#116f67!important;
-      background:#eaf6f2!important;
-      border-color:#d8eee7!important;
-      box-shadow:inset 3px 0 #159b87!important;
-      font-weight:700!important;
-    }
-    .sidebar nav .nav-item.active .nav-icon { color:#159b87!important; }
-    .sidebar .sidebar-footer {
-      background:#f8fbfa!important;
-      border:1px solid #e8efec!important;
-      color:#536273!important;
-      border-radius:12px!important;
-    }
-    .sidebar .sidebar-footer strong { color:#203449!important; }
-    .sidebar .sidebar-footer p { color:#7d8b98!important; }
-    .sidebar .collapse-btn {
-      background:#ffffff!important;
-      border:1px solid #e4eaed!important;
-      color:#526273!important;
-      box-shadow:0 1px 3px rgba(20,38,63,.05)!important;
-    }
-    .topbar {
-      background:#ffffff!important;
-      background-image:none!important;
-      border-bottom:1px solid #e7ecef!important;
-      box-shadow:0 1px 3px rgba(20,38,63,.035)!important;
-      backdrop-filter:none!important;
-    }
-    @media(max-width:768px) {
-      .sidebar,.sidebar.open { background:#ffffff!important;background-image:none!important; }
+    @media (max-width: 900px) { .year-select { display: none; } }
+    @media (max-width: 768px) {
+      .topbar { gap: 9px; padding: 0 12px; }
+      .mobile-menu-btn { display: block; }
+      .route-context { display: none; }
+      .collapse-btn { display: none; }
+      .sidebar { display: none; position: fixed; top: var(--topbar-h); bottom: 0; left: 0; z-index: 32; width: min(290px, calc(100vw - 52px)); }
+      .sidebar.open { display: flex; }
+      .sidebar.collapsed { width: min(290px, calc(100vw - 52px)); }
+      .sidebar.collapsed .sidebar-heading > span, .sidebar.collapsed .nav-label, .sidebar.collapsed .nav-item span { display: block; }
+      .sidebar.collapsed .sidebar-heading { justify-content: space-between; padding: 0 10px; }
+      .sidebar.collapsed .nav-item { justify-content: flex-start; padding: 9px 12px; }
+      .sidebar.collapsed .nav-icon { font-size: 14px; }
+      .sidebar-backdrop:not([hidden]) { display: block; position: fixed; inset: var(--topbar-h) 0 0; z-index: 30; width: 100%; border: 0; background: rgba(15,39,68,.38); }
+      .main-content { padding: 16px 12px; }
     }
 
     /* Premium school workspace shell palette aligned with the approved dashboard references. */
@@ -356,16 +329,7 @@ export class ShellComponent implements OnInit {
   });
   canOpenAnnouncements = computed(() => this.visibleNav().some(item => item.route === '/announcements'));
 
-  navGroups = computed(() => {
-    const items = this.visibleNav();
-    const groups: { name: string; items: NavItem[] }[] = [];
-    for (const item of items) {
-      const last = groups[groups.length - 1];
-      if (!last || last.name !== item.group) groups.push({ name: item.group, items: [item] });
-      else last.items.push(item);
-    }
-    return groups;
-  });
+  navGroups = computed(() => navGroupsFor(this.auth.user()?.roles ?? []));
 
   filteredNav = computed(() => {
     const q = this.query().trim().toLowerCase();
@@ -431,7 +395,7 @@ export class ShellComponent implements OnInit {
   groupState = signal<Record<string, boolean>>({});
 
   isOpen(name: string): boolean {
-    return this.groupState()[name] ?? (name === 'Workspace' || name === 'Admissions & People' || name === this.currentGroup());
+    return this.groupState()[name] ?? (name === 'Home' || name === 'Admissions' || name === 'People' || name === this.currentGroup());
   }
 
   toggleGroup(name: string) {
@@ -440,7 +404,7 @@ export class ShellComponent implements OnInit {
   }
 
   groupColor(name: string): string {
-    return GROUP_COLORS[name] ?? '#c7d2fe';
+    return groupColor(name);
   }
 
   toggleSidebar() {
