@@ -46,6 +46,8 @@ const ALL_NAV: NavItem[] = [
   { label: 'Payroll', icon: 'pi pi-briefcase', route: '/payroll', group: 'Finance', roles: Roles.payroll },
 
   { label: 'Transport', icon: 'pi pi-map', route: '/transport', group: 'Operations', roles: Roles.transport },
+  { label: 'Library', icon: 'pi pi-bookmark', route: '/library', group: 'Operations', roles: Roles.library },
+  { label: 'Inventory', icon: 'pi pi-box', route: '/inventory', group: 'Operations', roles: Roles.inventory },
   { label: 'Messages', icon: 'pi pi-send', route: '/communications', group: 'Operations', roles: Roles.messages },
   { label: 'Announcements', icon: 'pi pi-megaphone', route: '/announcements', group: 'Operations', roles: Roles.announcements },
   { label: 'Website CMS', icon: 'pi pi-globe', route: '/cms', group: 'Operations', roles: Roles.leadership },
@@ -84,14 +86,18 @@ const ALL_NAV: NavItem[] = [
           </div>
           <nav aria-label="Main navigation">
             @for (group of navGroups(); track group.name) {
-              <div class="nav-label">{{ group.name }}</div>
+              <button type="button" class="nav-label" (click)="toggleGroup(group.name)" [attr.aria-expanded]="isOpen(group.name)">
+                <span>{{ group.name }}</span><i [class]="isOpen(group.name) ? 'pi pi-chevron-down' : 'pi pi-chevron-right'"></i>
+              </button>
+              @if (isOpen(group.name) || sidebarCollapsed()) {
               @for (item of group.items; track item.route) {
                 <a [routerLink]="item.route" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }"
                   class="nav-item" [attr.title]="sidebarCollapsed() ? item.label : null"
                   [attr.aria-label]="sidebarCollapsed() ? item.label : null" (click)="sidebarOpen.set(false)">
-                  <i class="nav-icon" [class]="item.icon"></i>
+                  <i class="nav-icon" [class]="item.icon" [style.color]="groupColor(item.group)"></i>
                   <span>{{ item.label }}</span>
                 </a>
+              }
               }
             }
           </nav>
@@ -110,6 +116,11 @@ const ALL_NAV: NavItem[] = [
           <span>Search</span>
           <kbd>Ctrl K</kbd>
         </button>
+        @if (canOpenAnnouncements()) {
+          <a class="notifications-btn" routerLink="/announcements" aria-label="Open school announcements" title="School announcements">
+            <i class="pi pi-bell"></i>
+          </a>
+        }
 
         <nav class="route-context" aria-label="Breadcrumb">
           <span>{{ currentGroup() }}</span>
@@ -327,6 +338,54 @@ const ALL_NAV: NavItem[] = [
     @media(max-width:768px) {
       .sidebar,.sidebar.open { background:#ffffff!important;background-image:none!important; }
     }
+
+    /* Premium school workspace shell palette aligned with the approved dashboard references. */
+    .topbar{border-bottom:1px solid #e8e5dc;background:#fff}
+    .logo{background:#167f72;color:#fff}
+    .brand strong,.route-context strong{color:#1d2c35}
+    .search-chip{border-color:#e7e8e1;background:#f8faf8;color:#687775;border-radius:12px}
+    .search-chip:hover{border-color:#b8d7cf;background:#fff}
+    .route-context{border-color:#e8e5dc}
+    .year-select,.user-btn{border-color:#e8e5dc;border-radius:12px}
+    .avatar{background:#edf6f3;color:#167f72}
+    .sidebar{background:#fff;color:#34454a;border-right:1px solid #e9e6df}
+    .sidebar-heading{color:#1d2c35}
+    .collapse-btn{border-color:#e7e8e1;color:#6b7977}
+    .collapse-btn:hover{background:#f1f6f3}
+    .nav-label{color:#899391;font-size:10px;font-weight:750;letter-spacing:.12em;text-transform:uppercase}
+    .nav-item{color:#63716f;border-radius:10px;font-size:13px}
+    .nav-item:hover{background:#f3f7f4;color:#1d5f57}
+    .nav-item.active{background:#edf6f3;color:#146f64;box-shadow:inset 3px 0 0 #c5a15b;font-weight:750}
+    .nav-item.active .nav-icon{color:#167f72}
+    .nav-icon{color:#82908c}
+    .sidebar-footer{color:#98a19e}
+    .main-content{background:#f7f8f6}
+    .menu{border-color:#e9e6df}
+    .mode-switch button.on{background:#167f72;border-color:#167f72}
+    .swatch.on{border-color:#1d2c35}
+    @media(max-width:768px){.sidebar{background:#fff;border-right:1px solid #e9e6df}}
+    :host-context(html[data-theme="dark"]) .topbar{background:var(--topbar);border-bottom-color:var(--line)}
+    :host-context(html[data-theme="dark"]) .sidebar{background:var(--sidebar);color:var(--sidebar-text);border-right:0}
+    :host-context(html[data-theme="dark"]) .sidebar-heading{color:var(--sidebar-text)}
+    :host-context(html[data-theme="dark"]) .nav-label{color:var(--sidebar-muted)}
+    :host-context(html[data-theme="dark"]) .nav-item{color:var(--sidebar-muted)}
+    :host-context(html[data-theme="dark"]) .nav-item:hover{background:rgba(255,255,255,.08);color:#fff}
+    :host-context(html[data-theme="dark"]) .nav-item.active{background:rgba(255,255,255,.14);color:#fff;box-shadow:inset 3px 0 0 var(--gold)}
+    :host-context(html[data-theme="dark"]) .nav-item.active .nav-icon{color:#fff}
+    :host-context(html[data-theme="dark"]) .main-content{background:var(--canvas)}
+    /* Colourful sidebar */
+    .app-shell .layout .sidebar { background: linear-gradient(180deg, #1e1b4b, #312e81 55%, #4c1d95); color: #fff; border: 0; }
+    .app-shell .layout .sidebar .sidebar-heading { color: #fff; }
+    .app-shell .layout .sidebar .collapse-btn { color: #fff; border-color: rgba(255,255,255,.25); }
+    .app-shell .layout .sidebar .nav-label { display: flex; width: 100%; justify-content: space-between; align-items: center; border: 0; background: transparent; color: #c7d2fe; cursor: pointer; text-align: left; }
+    .app-shell .layout .sidebar .nav-item { color: #eef2ff; font-size: 14px; }
+    .app-shell .layout .sidebar .nav-item:hover { background: rgba(255,255,255,.12); color: #fff; }
+    .app-shell .layout .sidebar .nav-item.active { background: linear-gradient(90deg, #c2410c, #be185d); color: #fff; box-shadow: 0 6px 16px rgba(0,0,0,.25); }
+    .app-shell .layout .sidebar .nav-item.active .nav-icon { color: #fff !important; }
+    .app-shell .layout .sidebar .sidebar-footer { color: #c7d2fe; }
+    @media (min-width: 769px) { .app-shell .layout .sidebar.collapsed .nav-label { display: none; } }
+    .app-shell .topbar { border-bottom: 3px solid #4f46e5; }
+    .app-shell .logo { background: linear-gradient(135deg, #4f46e5, #9333ea); }
   `]
 })
 export class ShellComponent implements OnInit {
@@ -342,6 +401,7 @@ export class ShellComponent implements OnInit {
     const roles = this.auth.user()?.roles ?? [];
     return ALL_NAV.filter(item => !item.roles || item.roles.some(r => roles.includes(r)));
   });
+  canOpenAnnouncements = computed(() => this.visibleNav().some(item => item.route === '/announcements'));
 
   navGroups = computed(() => {
     const items = this.visibleNav();
@@ -413,6 +473,25 @@ export class ShellComponent implements OnInit {
   onYearChange(id: string) {
     const year = this.years().find(y => y.id === id);
     if (year) this.ctx.setAcademicYear(year.id, year.name);
+  }
+
+  groupState = signal<Record<string, boolean>>({});
+
+  isOpen(name: string): boolean {
+    return this.groupState()[name] ?? (name === 'Workspace' || name === 'Admissions & People' || name === this.currentGroup());
+  }
+
+  toggleGroup(name: string) {
+    const open = this.isOpen(name);
+    this.groupState.update(state => ({ ...state, [name]: !open }));
+  }
+
+  groupColor(name: string): string {
+    const colors: Record<string, string> = {
+      'Workspace': '#fbbf24', 'Admissions & People': '#22d3ee', 'Academics': '#34d399',
+      'Finance': '#fb923c', 'Operations': '#a3e635', 'Reports & Administration': '#c4b5fd'
+    };
+    return colors[name] ?? '#c7d2fe';
   }
 
   toggleSidebar() {

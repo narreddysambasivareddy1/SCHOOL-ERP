@@ -15,5 +15,7 @@ export const Roles = {
   payroll: ['SchoolAdmin', 'OrganizationAdmin', 'PlatformSuperAdmin', 'HRManager', 'PayrollOfficer'],
   transport: ['SchoolAdmin', 'OrganizationAdmin', 'PlatformSuperAdmin', 'TransportManager', 'Student', 'Parent'],
   messages: ['SchoolAdmin', 'OrganizationAdmin', 'PlatformSuperAdmin', 'Teacher', 'AttendanceOfficer'],
+  library: ['SchoolAdmin', 'OrganizationAdmin', 'CampusAdmin', 'PlatformSuperAdmin', 'Teacher'],
+  inventory: ['SchoolAdmin', 'OrganizationAdmin', 'CampusAdmin', 'PlatformSuperAdmin'],
   announcements: ['SchoolAdmin', 'OrganizationAdmin', 'PlatformSuperAdmin', 'Teacher', 'AttendanceOfficer', 'Parent', 'Student'],
 };
