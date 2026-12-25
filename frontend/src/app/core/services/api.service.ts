@@ -275,6 +275,7 @@ export class ApiService {
     if (status) params = params.set('status', status);
     return this.http.get<any[]>(`${this.base}/schools/${schoolId}/leave/requests`, { params });
   }
+  getLeaveBalance(schoolId: string, employeeId?: string) { return this.http.get<any>(`${this.base}/schools/${schoolId}/leave/balance`, { params: employeeId ? { employeeId } : {} }); }
   applyLeave(schoolId: string, body: any) { return this.http.post<any>(`${this.base}/schools/${schoolId}/leave/apply`, body); }
   approveLeave(schoolId: string, leaveId: string) { return this.http.post<any>(`${this.base}/schools/${schoolId}/leave/${leaveId}/approve`, {}); }
   rejectLeave(schoolId: string, leaveId: string) { return this.http.post<any>(`${this.base}/schools/${schoolId}/leave/${leaveId}/reject`, {}); }

@@ -21,23 +21,36 @@ import { AuthService } from '../../core/auth/auth.service';
     }
 
     <div class="card">
-      <strong>Leave types</strong>
-      @if (loading() && !types().length) {
-        <div class="skeleton" aria-busy="true" aria-label="Loading leave types">
-          <span></span>
+      <strong>Leave balance {{ balance()?.year ?? '' }}</strong>
+      @if (loading() && !balance() && !types().length) {
+        <div class="skeleton" aria-busy="true" aria-label="Loading leave balance"><span></span></div>
+      } @else if (balance() && balance().linked === false) {
+        <div class="empty">
+          <i class="pi pi-link" aria-hidden="true"></i>
+          <strong>Your login is not linked to a staff record</strong>
+          <p>Ask HR to link your account so leave can be applied for and balances shown.</p>
         </div>
-      } @else if (!types().length && !error()) {
+      } @else if (canApprove && !employeeId) {
+        <p class="muted">Select a staff member in the form below to see their balance.</p>
+        @if (types().length) {
+          <ul>@for (t of types(); track t.id) { <li>{{ t.name }} · allowance {{ t.maxDaysPerYear }} days a year</li> }</ul>
+        }
+      } @else if (balance()?.items?.length) {
+        <div class="bal">
+          @for (b of balance().items; track b.leaveTypeId) {
+            <div class="bal-card">
+              <span class="bal-name">{{ b.name }}</span>
+              <span class="bal-left">{{ b.remaining }}<small> of {{ b.allowance }} left</small></span>
+              <span class="bal-sub">{{ b.approved }} taken · {{ b.pending }} pending</span>
+            </div>
+          }
+        </div>
+      } @else if (!error()) {
         <div class="empty">
           <i class="pi pi-calendar" aria-hidden="true"></i>
           <strong>No leave types yet</strong>
           <p>Types HR configures for this school will show up here with their yearly limit.</p>
         </div>
-      } @else if (types().length) {
-        <ul>
-          @for (t of types(); track t.id) {
-            <li>{{ t.name }} · max {{ t.maxDaysPerYear }} days</li>
-          }
-        </ul>
       }
     </div>
 
@@ -45,22 +58,24 @@ import { AuthService } from '../../core/auth/auth.service';
       <strong>Apply for leave</strong>
       <div class="row">
         @if (canApprove) {
-          <select [(ngModel)]="employeeId" name="employee" required>
+          <select [(ngModel)]="employeeId" (ngModelChange)="loadBalance()" name="employee" required aria-label="Staff member">
             <option value="">Staff member</option>
             @for (e of employees(); track e.id) {
               <option [value]="e.id">{{ e.firstName }} {{ e.lastName }}</option>
             }
           </select>
         }
-        <select [(ngModel)]="leaveTypeId" name="type" required>
+        <select [(ngModel)]="leaveTypeId" name="type" required aria-label="Leave type">
           <option value="">Leave type</option>
           @for (t of types(); track t.id) { <option [value]="t.id">{{ t.name }}</option> }
         </select>
-        <input type="date" [(ngModel)]="fromDate" name="from" required />
-        <input type="date" [(ngModel)]="toDate" name="to" required />
-        <input [(ngModel)]="reason" name="reason" placeholder="Reason" />
-        <button class="btn-primary" type="submit" [disabled]="saving()">Submit</button>
+        <input type="date" [(ngModel)]="fromDate" name="from" required aria-label="From date" />
+        <input type="date" [(ngModel)]="toDate" name="to" [min]="fromDate" required aria-label="To date" />
+        <input [(ngModel)]="reason" name="reason" placeholder="Reason" aria-label="Reason" />
+        <button class="btn-primary" type="submit" [disabled]="saving() || !canSubmit()">{{ saving() ? 'Submitting…' : 'Submit' }}</button>
       </div>
+      @if (days() > 0) { <p class="muted">{{ days() }} day(s) requested{{ selectedLeft() !== null ? ' · ' + selectedLeft() + ' left in this leave type' : '' }}.</p> }
+      @if (days() < 0) { <p class="err" role="alert">The end date is before the start date.</p> }
       @if (notice()) { <p class="ok" role="status"><i class="pi pi-check-circle" aria-hidden="true"></i> {{ notice() }}</p> }
     </form>
 
@@ -88,7 +103,7 @@ import { AuthService } from '../../core/auth/auth.service';
                   {{ r.status }}
                 </span>
               </div>
-              <small>{{ r.leaveType }} · {{ r.fromDate }} → {{ r.toDate }}</small>
+              <small>{{ r.leaveType }} · {{ r.fromDate }} → {{ r.toDate }} · {{ dayCount(r) }} day(s){{ r.reason ? ' · ' + r.reason : '' }}</small>
             </div>
             @if (canApprove && r.status === 'Pending') {
               <div class="actions">
@@ -102,6 +117,14 @@ import { AuthService } from '../../core/auth/auth.service';
     }
   `,
   styles: [`
+    .muted { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
+    .err { color: var(--danger); font-size: 12px; margin: 8px 0 0; }
+    .bal { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-top: 10px; }
+    .bal-card { display: grid; gap: 2px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+    .bal-name { font-size: 12px; font-weight: 700; color: var(--muted); }
+    .bal-left { font-size: 22px; font-weight: 800; color: var(--ink); }
+    .bal-left small { font-size: 12px; font-weight: 600; color: var(--muted); }
+    .bal-sub { font-size: 11px; color: var(--muted); }
     .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 14px; box-shadow: var(--shadow-sm); }
     ul { margin: 8px 0 0; padding-left: 18px; font-size: 13px; color: var(--ink); }
     .title-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
@@ -127,6 +150,7 @@ import { AuthService } from '../../core/auth/auth.service';
 })
 export class LeaveComponent implements OnInit {
   types = signal<any[]>([]);
+  balance = signal<any>(null);
   requests = signal<any[]>([]);
   error = signal<string | null>(null);
   notice = signal<string | null>(null);
@@ -141,7 +165,7 @@ export class LeaveComponent implements OnInit {
   reason = '';
 
   constructor(private api: ApiService, public ctx: SchoolContextService, private auth: AuthService) {
-    this.canApprove = this.auth.hasRole('SchoolAdmin') || this.auth.hasRole('PlatformSuperAdmin') || this.auth.hasRole('HRManager');
+    this.canApprove = ['SchoolAdmin', 'OrganizationAdmin', 'PlatformSuperAdmin', 'HRManager'].some(r => this.auth.hasRole(r));
   }
 
   ngOnInit() {
@@ -152,6 +176,35 @@ export class LeaveComponent implements OnInit {
       });
     }
     this.reload();
+    this.loadBalance();
+  }
+
+  days(): number {
+    if (!this.fromDate || !this.toDate) return 0;
+    const ms = new Date(this.toDate).getTime() - new Date(this.fromDate).getTime();
+    return Math.round(ms / 86400000) + 1;
+  }
+
+  dayCount(r: any): number {
+    return Math.round((new Date(r.toDate).getTime() - new Date(r.fromDate).getTime()) / 86400000) + 1;
+  }
+
+  selectedLeft(): number | null {
+    const row = this.balance()?.items?.find((b: any) => b.leaveTypeId === this.leaveTypeId);
+    return row ? row.remaining : null;
+  }
+
+  canSubmit(): boolean {
+    return !!this.leaveTypeId && this.days() > 0 && (!this.canApprove || !!this.employeeId);
+  }
+
+  loadBalance() {
+    if (!this.ctx.schoolId) return;
+    if (this.canApprove && !this.employeeId) { this.balance.set(null); return; }
+    this.api.getLeaveBalance(this.ctx.schoolId, this.canApprove ? this.employeeId : undefined).subscribe({
+      next: b => this.balance.set(b),
+      error: () => this.error.set('Could not load the leave balance.')
+    });
   }
 
   apply() {
@@ -172,9 +225,10 @@ export class LeaveComponent implements OnInit {
     }).subscribe({
       next: () => {
         this.saving.set(false);
-        this.notice.set('Leave request submitted.');
+        this.notice.set('Leave request submitted. It is now pending approval.');
         this.reason = '';
         this.reload();
+        this.loadBalance();
       },
       error: (e) => {
         this.saving.set(false);
@@ -187,7 +241,7 @@ export class LeaveComponent implements OnInit {
     const call = approve
       ? this.api.approveLeave(this.ctx.schoolId, id)
       : this.api.rejectLeave(this.ctx.schoolId, id);
-    call.subscribe({ next: () => this.reload(), error: (e) => this.error.set(e?.error?.error ?? 'Action failed.') });
+    call.subscribe({ next: () => { this.reload(); this.loadBalance(); }, error: (e) => this.error.set(e?.error?.error ?? 'Action failed.') });
   }
 
   leaveClass(status: string) {

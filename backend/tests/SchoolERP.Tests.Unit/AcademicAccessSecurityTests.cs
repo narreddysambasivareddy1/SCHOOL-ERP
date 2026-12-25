@@ -417,6 +417,31 @@ public class AcademicAccessSecurityTests
     }
 
     [Fact]
+    public async Task Leave_Apply_ChecksBalanceAndOverlap_AndBalanceShowsPendingDays()
+    {
+        await using var db = CreateDb();
+        var g = await SeedSchool(db);
+        var type = new LeaveType { TenantId = g.TenantId, SchoolId = g.SchoolId, Name = "Casual Leave", MaxDaysPerYear = 3 };
+        db.LeaveTypes.Add(type);
+        await db.SaveChangesAsync();
+        var controller = new LeaveController(db, _audit.Object, _notifications.Object, new AcademicOpsService(db, _notifications.Object));
+        Attach(controller, Principal(g.TenantId, g.TeacherUserId, "Teacher"));
+
+        var first = await controller.Apply(g.SchoolId, new ApplyLeaveRequest(Guid.Empty, type.Id, new DateOnly(2026, 8, 3), new DateOnly(2026, 8, 4), "Family"), CancellationToken.None);
+        var overlap = await controller.Apply(g.SchoolId, new ApplyLeaveRequest(Guid.Empty, type.Id, new DateOnly(2026, 8, 4), new DateOnly(2026, 8, 5), null), CancellationToken.None);
+        var tooMany = await controller.Apply(g.SchoolId, new ApplyLeaveRequest(Guid.Empty, type.Id, new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 3), null), CancellationToken.None);
+        var balance = await controller.Balance(g.SchoolId, null, 2026, CancellationToken.None);
+
+        first.Should().BeOfType<OkObjectResult>();
+        overlap.Should().BeOfType<ConflictObjectResult>();
+        tooMany.Should().BeOfType<BadRequestObjectResult>();
+        using var doc = JsonDocument.Parse(JsonSerializer.Serialize(balance.Should().BeOfType<OkObjectResult>().Subject.Value));
+        var item = doc.RootElement.GetProperty("items")[0];
+        item.GetProperty("pending").GetInt32().Should().Be(2);
+        item.GetProperty("remaining").GetInt32().Should().Be(1);
+    }
+
+    [Fact]
     public async Task Attendance_TeacherCannotMarkUnassignedSection()
     {
         await using var db = CreateDb();

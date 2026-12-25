@@ -51,7 +51,7 @@ public class LeaveController(AppDbContext db, IAuditService audit, INotification
             return BadRequest(new { error = "Leave dates must be valid and cannot span more than 91 days." });
 
         var employeeId = req.EmployeeId;
-        var canApplyForOthers = User.IsInRole("SchoolAdmin") || User.IsInRole("PlatformSuperAdmin") || User.IsInRole("HRManager");
+        var canApplyForOthers = CanManageLeave();
         if (canApplyForOthers && employeeId == Guid.Empty)
             return BadRequest(new { error = "Select the staff member this leave is for." });
         if (!canApplyForOthers)
@@ -70,6 +70,22 @@ public class LeaveController(AppDbContext db, IAuditService audit, INotification
             && await db.LeaveTypes.AnyAsync(l => l.Id == req.LeaveTypeId &&
                 l.SchoolId == schoolId && l.TenantId == tenantId, ct);
         if (!valid) return BadRequest(new { error = "Employee or leave type is not valid for this school." });
+        if (req.FromDate.Year != req.ToDate.Year)
+            return BadRequest(new { error = "A leave request cannot span two calendar years. Submit one request for each year." });
+
+        var overlap = await db.LeaveRequests.AnyAsync(l => l.TenantId == tenantId && l.EmployeeId == employeeId
+            && (l.Status == "Pending" || l.Status == "Approved") && l.FromDate <= req.ToDate && l.ToDate >= req.FromDate, ct);
+        if (overlap)
+            return Conflict(new { error = "This employee already has a pending or approved leave request on those dates." });
+
+        var type = await db.LeaveTypes.FirstAsync(l => l.Id == req.LeaveTypeId && l.SchoolId == schoolId && l.TenantId == tenantId, ct);
+        var days = req.ToDate.DayNumber - req.FromDate.DayNumber + 1;
+        if (type.MaxDaysPerYear > 0)
+        {
+            var used = await CountDaysAsync(tenantId, employeeId, type.Id, req.FromDate.Year, ["Pending", "Approved"], ct);
+            if (used + days > type.MaxDaysPerYear)
+                return BadRequest(new { error = $"{type.Name} balance is {Math.Max(0, type.MaxDaysPerYear - used)} day(s), but this request needs {days}." });
+        }
 
         var leave = new LeaveRequest
         {
@@ -83,6 +99,51 @@ public class LeaveController(AppDbContext db, IAuditService audit, INotification
         await audit.LogAsync(tenantId, actor, "LeaveApplied", "LeaveRequest", leave.Id.ToString(),
             newValues: new { EmployeeId = employeeId, req.FromDate, req.ToDate });
         return Ok(new { leave.Id, leave.Status });
+    }
+
+    /// <summary>Leave balance for the current calendar year: allowance, approved days, pending days and what is left.</summary>
+    [HttpGet("balance")]
+    [Authorize(Roles = RoleNames.LeaveApply)]
+    public async Task<IActionResult> Balance(Guid schoolId, [FromQuery] Guid? employeeId, [FromQuery] int? year, CancellationToken ct)
+    {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
+        var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
+        Guid? target = employeeId;
+        if (!CanManageLeave())
+        {
+            var userId = StudentAccess.UserId(User);
+            if (userId is null) return Forbid();
+            target = await db.Employees.Where(e => e.UserId == userId && e.SchoolId == schoolId && e.TenantId == tenantId)
+                .Select(e => (Guid?)e.Id).FirstOrDefaultAsync(ct);
+            if (target is null) return Ok(new { linked = false, year = year ?? DateTime.UtcNow.Year, items = Array.Empty<object>() });
+        }
+        else if (target is null || target == Guid.Empty)
+            return BadRequest(new { error = "Select a staff member." });
+        if (!await db.Employees.AnyAsync(e => e.Id == target && e.SchoolId == schoolId && e.TenantId == tenantId, ct)) return NotFound();
+
+        var y = year ?? DateTime.UtcNow.Year;
+        var types = await db.LeaveTypes.Where(l => l.SchoolId == schoolId && l.TenantId == tenantId).OrderBy(l => l.Name).ToListAsync(ct);
+        var items = new List<object>();
+        foreach (var t in types)
+        {
+            var approved = await CountDaysAsync(tenantId, target.Value, t.Id, y, ["Approved"], ct);
+            var pending = await CountDaysAsync(tenantId, target.Value, t.Id, y, ["Pending"], ct);
+            items.Add(new { leaveTypeId = t.Id, t.Name, allowance = t.MaxDaysPerYear, approved, pending,
+                remaining = Math.Max(0, t.MaxDaysPerYear - approved - pending) });
+        }
+        return Ok(new { linked = true, employeeId = target, year = y, items });
+    }
+
+    private bool CanManageLeave() => RoleNames.LeaveDecide.Split(',').Any(User.IsInRole);
+
+    private async Task<int> CountDaysAsync(Guid tenantId, Guid employeeId, Guid leaveTypeId, int year, string[] statuses, CancellationToken ct)
+    {
+        var rows = await db.LeaveRequests
+            .Where(l => l.TenantId == tenantId && l.EmployeeId == employeeId && l.LeaveTypeId == leaveTypeId
+                && statuses.Contains(l.Status) && l.FromDate.Year == year)
+            .Select(l => new { l.FromDate, l.ToDate }).ToListAsync(ct);
+        return rows.Sum(r => r.ToDate.DayNumber - r.FromDate.DayNumber + 1);
     }
 
     [HttpPost("{leaveId}/approve")]
@@ -145,7 +206,7 @@ public class LeaveController(AppDbContext db, IAuditService audit, INotification
             .Include(l => l.Employee)
             .Include(l => l.LeaveType)
             .AsQueryable();
-        var canReviewAll = User.IsInRole("SchoolAdmin") || User.IsInRole("PlatformSuperAdmin") || User.IsInRole("HRManager");
+        var canReviewAll = CanManageLeave();
         if (!canReviewAll)
         {
             var userId = StudentAccess.UserId(User);
