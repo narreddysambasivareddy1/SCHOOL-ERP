@@ -53,6 +53,16 @@ try
             };
             opts.Events = new JwtBearerEvents
             {
+                // Tokens carry the address in the short "email" claim (inbound claim mapping is off), but audit and
+                // CreatedBy code reads ClaimTypes.Email. Expose it under that name too so actors are never "unknown".
+                OnTokenValidated = ctx =>
+                {
+                    if (ctx.Principal?.Identity is System.Security.Claims.ClaimsIdentity identity
+                        && identity.FindFirst(System.Security.Claims.ClaimTypes.Email) is null
+                        && identity.FindFirst("email") is { } email)
+                        identity.AddClaim(new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.Email, email.Value));
+                    return Task.CompletedTask;
+                },
                 OnMessageReceived = ctx =>
                 {
                     var access = ctx.Request.Query["access_token"];

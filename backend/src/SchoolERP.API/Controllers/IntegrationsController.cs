@@ -52,7 +52,10 @@ public class IntegrationsController(AppDbContext db, INotificationService notifi
         setting.IsEnabled = req.IsEnabled;
         setting.IsSandbox = req.IsSandbox;
         if (!string.IsNullOrWhiteSpace(req.ConfigJson))
-            setting.ConfigJson = IntegrationCatalog.MergeConfig(setting.ConfigJson, req.ConfigJson);
+        {
+            try { setting.ConfigJson = IntegrationCatalog.MergeConfig(setting.ConfigJson, req.ConfigJson); }
+            catch (System.Text.Json.JsonException) { return BadRequest(new { error = "Settings must be valid JSON." }); }
+        }
         setting.UpdatedBy = actor;
         await db.SaveChangesAsync(ct);
         await audit.LogAsync(tenantId, actor, "IntegrationUpdated", "IntegrationSetting", setting.Id.ToString(),
