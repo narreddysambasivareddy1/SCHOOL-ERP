@@ -1,7 +1,6 @@
 import { Component, ElementRef, OnDestroy, OnInit, signal, viewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
-import { TableLazyLoadEvent, TableModule } from 'primeng/table';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { TagModule } from 'primeng/tag';
@@ -19,7 +18,7 @@ import { Roles } from '../../core/auth/roles';
 @Component({
   selector: 'app-student-list',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, TableModule, ButtonModule,
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, ButtonModule,
     InputTextModule, TagModule, DialogModule, DropdownModule, CalendarModule, MessageModule, ToastModule],
   providers: [MessageService],
   template: `
@@ -54,51 +53,73 @@ import { Roles } from '../../core/auth/roles';
       </section>
     }
 
-    <div class="toolbar">
-      <input pInputText [(ngModel)]="search" placeholder="Search name or student ID..." (input)="onSearch()" style="width:min(320px,100%)" />
+    <div class="tiles">
+      <button type="button" class="tile t-all" [class.on]="statusFilter === ''" (click)="setStatus('')">
+        <i class="pi pi-users" aria-hidden="true"></i><span class="t-label">All students</span><strong>{{ summary().total }}</strong>
+      </button>
+      <button type="button" class="tile t-active" [class.on]="statusFilter === 'Active'" (click)="setStatus('Active')">
+        <i class="pi pi-check-circle" aria-hidden="true"></i><span class="t-label">Active</span><strong>{{ summary().active }}</strong>
+      </button>
+      <button type="button" class="tile t-inactive" [class.on]="statusFilter === 'Inactive'" (click)="setStatus('Inactive')">
+        <i class="pi pi-pause-circle" aria-hidden="true"></i><span class="t-label">Inactive</span><strong>{{ summary().inactive }}</strong>
+      </button>
+      <div class="tile t-class">
+        <i class="pi pi-sitemap" aria-hidden="true"></i><span class="t-label">Classes</span><strong>{{ classes().length }}</strong>
+      </div>
     </div>
+    @if (summary().partial) { <p class="hint">Active and inactive counts cover the first 100 students.</p> }
 
-    <p-table [value]="students()" [loading]="loading()" [lazy]="true"
-             (onLazyLoad)="onLazy($event)" [totalRecords]="total()"
-             [rows]="25" [paginator]="true" [rowsPerPageOptions]="[25,50,100]"
-             styleClass="p-datatable-sm" [rowHover]="true">
-      <ng-template pTemplate="header">
-        <tr>
-          <th>Student</th><th>Class / Section</th><th>Status</th><th></th>
-        </tr>
-      </ng-template>
-      <ng-template pTemplate="body" let-s>
-        <tr class="student-row" (click)="openStudent(s)">
-          <td>
-            <button type="button" class="person person-btn" (click)="openStudent(s)">
-              @if (s.photoUrl) {
-                <img class="avatar" [src]="s.photoUrl" alt="" />
-              } @else {
-                <div class="avatar">{{ s.firstName[0] }}{{ s.lastName[0] }}</div>
+    <div class="toolbar2">
+      <div class="search">
+        <i class="pi pi-search" aria-hidden="true"></i>
+        <input type="search" [(ngModel)]="search" placeholder="Search name or student ID" aria-label="Search students" (input)="onSearch()" />
+      </div>
+      <select [(ngModel)]="classFilter" aria-label="Class">
+        <option value="">All classes</option>
+        @for (c of classes(); track c.id) { <option [value]="c.name">{{ c.name }}</option> }
+      </select>
+      <button type="button" class="ghost-btn" (click)="load()" [disabled]="loading()"><i class="pi pi-refresh" aria-hidden="true"></i> Refresh</button>
+    </div>
+    @if (statusFilter || classFilter) { <p class="hint">Status and class filters apply to the {{ students().length }} students on this page. Use search to look across all students.</p> }
+
+    <div class="people">
+      @if (loading() && !students().length) {
+        @for (n of [1,2,3]; track n) { <div class="skeleton"></div> }
+      } @else if (!shown().length) {
+        <div class="empty">
+          <i class="pi pi-users" aria-hidden="true"></i>
+          <strong>{{ ctx.schoolId ? 'No students match' : 'School context is missing' }}</strong>
+          <p>{{ ctx.schoolId ? 'Try another name or student ID, clear the filters, or add a student.' : 'Sign in again to load the school.' }}</p>
+        </div>
+      } @else {
+        @for (s of shown(); track s.id) {
+          <article class="person-card" [class.off]="s.status !== 'Active'" tabindex="0" (click)="openStudent(s)" (keydown.enter)="openStudent(s)">
+            @if (s.photoUrl) { <img class="avatar" [src]="s.photoUrl" alt="" /> }
+            @else { <div class="avatar">{{ s.firstName[0] }}{{ s.lastName[0] }}</div> }
+            <div class="who">
+              <strong>{{ s.firstName }} {{ s.lastName }}</strong>
+              <span class="sub">{{ s.className }} · Section {{ s.sectionName }}</span>
+              <span class="sub code">{{ s.studentCode }}</span>
+            </div>
+            <div class="status"><span class="pill" [class.on]="s.status === 'Active'">{{ s.status }}</span></div>
+            <div class="reach" (click)="$event.stopPropagation()">
+              <button type="button" class="rb" (click)="openStudent(s)" [attr.aria-label]="'Open ' + s.firstName" title="Open profile"><i class="pi pi-eye"></i></button>
+              @if (canEdit) {
+                <button type="button" class="rb" (click)="toggle(s)" [attr.aria-label]="(s.status === 'Active' ? 'Set inactive ' : 'Set active ') + s.firstName"
+                  [title]="s.status === 'Active' ? 'Set inactive' : 'Set active'"><i [class]="s.status === 'Active' ? 'pi pi-pause' : 'pi pi-play'"></i></button>
               }
-              <div><strong>{{ s.firstName }} {{ s.lastName }}</strong><br><small>{{ s.studentCode }}</small></div>
-            </button>
-          </td>
-          <td>{{ s.className }} · {{ s.sectionName }}</td>
-          <td><p-tag [value]="s.status" [severity]="s.status === 'Active' ? 'success' : 'warn'" [icon]="s.status === 'Active' ? 'pi pi-check' : 'pi pi-pause'" /></td>
-          <td class="row-action" (click)="$event.stopPropagation()">
-            @if (canEdit) {
-              <p-button [label]="s.status === 'Active' ? 'Set inactive' : 'Set active'" [outlined]="true" size="small"
-                (onClick)="toggle(s)" />
-            }
-          </td>
-        </tr>
-      </ng-template>
-      <ng-template pTemplate="emptymessage">
-        <tr><td colspan="4">
-          <div class="empty">
-            <i class="pi pi-users" aria-hidden="true"></i>
-            <strong>{{ ctx.schoolId ? 'No students match this search' : 'School context is missing' }}</strong>
-            <p>{{ ctx.schoolId ? 'Try another name or student ID, or add a student.' : 'Sign in again to load the school.' }}</p>
+            </div>
+          </article>
+        }
+        <div class="pager">
+          <span>{{ rangeLabel() }}</span>
+          <div>
+            <button type="button" class="ghost-btn" (click)="goPage(-1)" [disabled]="page <= 1 || loading()">Previous</button>
+            <button type="button" class="ghost-btn" (click)="goPage(1)" [disabled]="page * pageSize >= total() || loading()">Next</button>
           </div>
-        </td></tr>
-      </ng-template>
-    </p-table>
+        </div>
+      }
+    </div>
 
     <!-- Create Student Dialog -->
     <p-dialog header="Add student" [(visible)]="showDialog" [modal]="true" appendTo="body" [style]="{width:'520px'}" [draggable]="false" (onHide)="stopCamera()">
@@ -288,6 +309,41 @@ import { Roles } from '../../core/auth/roles';
     .import-actions { display:flex; flex-direction:column; gap:8px; min-width:240px; }
     .page-header .eyebrow { color:var(--primary); font-size:11px; font-weight:800; letter-spacing:.12em; }
     h1 { margin:5px 0 0; color:var(--ink); font-size:29px; font-weight:750; letter-spacing:-.035em; }
+    .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+    .tile { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; gap: 2px 10px; align-items: center; text-align: left; font: inherit; color: var(--ink);
+      background: var(--surface); border: 1px solid var(--line); border-left: 5px solid var(--c); border-radius: 14px; padding: 14px; box-shadow: var(--shadow-sm); cursor: pointer; }
+    .tile.t-class { cursor: default; }
+    .tile.on { outline: 2px solid var(--c); background: color-mix(in srgb, var(--c) 8%, var(--surface)); }
+    .tile i { grid-row: span 2; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; font-size: 20px; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
+    .t-label { font-size: 12px; font-weight: 700; color: var(--muted); }
+    .tile strong { font-size: 26px; line-height: 1; }
+    .t-all { --c: #0369a1; } .t-active { --c: #10b981; } .t-inactive { --c: #f59e0b; } .t-class { --c: #8b5cf6; }
+    .hint { margin: 0 0 10px; color: var(--muted); font-size: 12px; }
+    .toolbar2 { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; padding: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+    .search { position: relative; flex: 1 1 260px; }
+    .search i { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+    .search input { width: 100%; height: 38px; padding: 0 12px 0 36px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); }
+    .toolbar2 select { height: 38px; border: 1px solid var(--line); border-radius: 10px; padding: 0 12px; background: var(--surface); color: var(--ink); }
+    .ghost-btn { height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font-weight: 650; cursor: pointer; }
+    .ghost-btn:disabled { opacity: .55; cursor: not-allowed; }
+    .people { display: grid; gap: 10px; }
+    .person-card { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto auto; gap: 14px; align-items: center; padding: 12px 14px; cursor: pointer;
+      background: var(--surface); border: 1px solid var(--line); border-left: 5px solid #10b981; border-radius: 14px; box-shadow: var(--shadow-sm); }
+    .person-card.off { border-left-color: #f59e0b; }
+    .person-card:hover, .person-card:focus-visible { border-color: #0369a1; outline: none; box-shadow: 0 6px 18px rgba(15, 39, 68, .10); }
+    .person-card .avatar { width: 46px; height: 46px; border-radius: 14px; font-size: 13px; }
+    .who { display: grid; gap: 2px; min-width: 0; } .who strong { font-size: 15px; }
+    .sub { font-size: 12px; color: var(--muted); } .sub.code { font-size: 11px; }
+    .pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; background: #fef3c7; color: #b45309; }
+    .pill.on { background: #d1fae5; color: #047857; }
+    .reach { display: flex; gap: 6px; }
+    .rb { width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: #0369a1; cursor: pointer; }
+    .rb:hover { background: var(--primary-soft); }
+    .skeleton { height: 72px; border-radius: 14px; background: linear-gradient(90deg, var(--line), var(--surface), var(--line)); background-size: 200% 100%; animation: shine 1.2s linear infinite; }
+    @keyframes shine { to { background-position: -100% 0; } }
+    .pager { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 12px; }
+    .pager div { display: flex; gap: 8px; }
+    @media (max-width: 900px) { .tiles { grid-template-columns: 1fr 1fr; } .person-card { grid-template-columns: 48px minmax(0, 1fr); } .status, .reach { grid-column: 2; } }
     .toolbar { display:flex; align-items:center; gap:12px; margin:0 0 14px; padding:12px; border:1px solid var(--line); border-radius:12px; background:var(--surface); }
     .toolbar input { width:min(360px,100%); min-height:39px; padding:0 12px; border:1px solid var(--line); border-radius:8px; background:var(--canvas); color:var(--ink); font-size:13px; }
     .toolbar input:focus { border-color:var(--primary); background:var(--surface); outline:0; box-shadow:var(--focus); }
@@ -364,8 +420,11 @@ export class StudentListComponent implements OnInit, OnDestroy {
   cam = viewChild<ElementRef<HTMLVideoElement>>('cam');
   private stream: MediaStream | null = null;
   search = '';
-  private page = 1;
-  private pageSize = 25;
+  page = 1;
+  pageSize = 25;
+  statusFilter = '';
+  classFilter = '';
+  summary = signal({ total: 0, active: 0, inactive: 0, partial: false });
   private searchTimer: any;
 
   editForm = this.fb.group({
@@ -439,12 +498,30 @@ export class StudentListComponent implements OnInit, OnDestroy {
     this.searchTimer = setTimeout(() => { this.page = 1; this.load(); }, 400);
   }
 
-  onLazy(event: TableLazyLoadEvent) {
-    const first = event.first ?? 0;
-    const rows = event.rows ?? this.pageSize;
-    this.page = Math.floor(first / rows) + 1;
-    this.pageSize = rows;
-    this.load();
+  shown() {
+    return this.students().filter(x =>
+      (!this.statusFilter || x.status === this.statusFilter) && (!this.classFilter || x.className === this.classFilter));
+  }
+
+  setStatus(v: string) { this.statusFilter = this.statusFilter === v ? '' : v; }
+
+  goPage(step: number) { this.page = Math.max(1, this.page + step); this.load(); }
+
+  rangeLabel() {
+    const from = this.total() ? (this.page - 1) * this.pageSize + 1 : 0;
+    return `${from}–${Math.min(this.page * this.pageSize, this.total())} of ${this.total()}`;
+  }
+
+  private loadSummary() {
+    if (!this.ctx.schoolId || !this.ctx.academicYearId) return;
+    this.api.getStudents(this.ctx.schoolId, this.ctx.academicYearId, 1, 100, '').subscribe({
+      next: r => this.summary.set({
+        total: r.totalCount,
+        active: r.items.filter((x: any) => x.status === 'Active').length,
+        inactive: r.items.filter((x: any) => x.status !== 'Active').length,
+        partial: r.totalCount > 100
+      })
+    });
   }
 
   load() {
@@ -452,7 +529,7 @@ export class StudentListComponent implements OnInit, OnDestroy {
     this.loading.set(true);
     this.api.getStudents(this.ctx.schoolId, this.ctx.academicYearId, this.page, this.pageSize, this.search)
       .subscribe({
-        next: r => { this.students.set(r.items); this.total.set(r.totalCount); this.loading.set(false); },
+        next: r => { this.students.set(r.items); this.total.set(r.totalCount); this.loading.set(false); if (!this.search && this.page === 1) this.loadSummary(); },
         error: () => this.loading.set(false)
       });
   }
@@ -685,7 +762,7 @@ export class StudentListComponent implements OnInit, OnDestroy {
     if (!this.canEdit) return;
     const next = s.status === 'Active' ? 'Inactive' : 'Active';
     this.api.setStudentStatus(this.ctx.schoolId, s.id, next).subscribe({
-      next: () => this.load(),
+      next: () => { this.load(); this.loadSummary(); },
       error: () => this.msg.add({ severity: 'error', summary: 'Status', detail: 'Could not update student status.' })
     });
   }
