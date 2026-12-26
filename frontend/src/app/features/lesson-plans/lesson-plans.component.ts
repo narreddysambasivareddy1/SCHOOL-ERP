@@ -131,6 +131,8 @@ import { TableModule } from 'primeng/table';
     </section>
   `,
   styles: [`
+    .card, .deadline-card, .plan-card { border-left: 5px solid var(--page-accent, #047857); }
+    .week-chip, .plan-count { background: var(--primary-soft); color: var(--page-accent, var(--primary)); }
     .filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
     .deadline-card { display: flex; align-items: end; gap: 12px; margin-bottom: 16px; padding: 14px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
     .deadline-card label { display: grid; gap: 7px; color: #475569; font-size: 12px; font-weight: 700; }

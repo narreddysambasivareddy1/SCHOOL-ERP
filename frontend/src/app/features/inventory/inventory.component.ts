@@ -47,37 +47,66 @@ import { AuthService } from '../../core/auth/auth.service';
         </div>
       </div>
 
-      <div>
-        @if (canManage) {
-          <section class="act">
-            <h2>Record stock in / out</h2>
-            <form (ngSubmit)="saveMovement()">
-              <select name="itemId" [(ngModel)]="movement.itemId" required aria-label="Item"><option value="">Select item</option>@for (s of items(); track s.id) { <option [value]="s.id">{{ s.name }}</option> }</select>
-              <select name="movementType" [(ngModel)]="movement.movementType" aria-label="Type"><option value="In">Stock in</option><option value="Out">Stock out</option></select>
-              <input name="quantity" type="number" min="0.01" step="0.01" [(ngModel)]="movement.quantity" required aria-label="Quantity">
-              <input name="reference" [(ngModel)]="movement.reference" placeholder="Reference (bill, class, person)" aria-label="Reference">
-              <button class="go" type="submit" [disabled]="!movement.itemId || !(movement.quantity > 0)">Record movement</button>
+      @if (canManage) {
+        <aside class="side">
+          <div class="tabs" role="tablist">
+            <button type="button" role="tab" [class.on]="tab() === 'move'" (click)="tab.set('move')">Stock in / out</button>
+            <button type="button" role="tab" [class.on]="tab() === 'item'" (click)="tab.set('item')">New item</button>
+            <button type="button" role="tab" [class.on]="tab() === 'cat'" (click)="tab.set('cat')">New category</button>
+          </div>
+          @if (notice()) { <div class="ok" role="status">{{ notice() }}</div> }
+
+          @if (tab() === 'move') {
+            <form class="fgrid" (ngSubmit)="saveMovement()">
+              <label class="full">Item *
+                <select name="itemId" [(ngModel)]="movement.itemId" required><option value="">Select item</option>@for (s of items(); track s.id) { <option [value]="s.id">{{ s.name }} ({{ s.stock }} {{ s.unit }})</option> }</select>
+              </label>
+              <label>Type
+                <select name="movementType" [(ngModel)]="movement.movementType"><option value="In">Stock in</option><option value="Out">Stock out</option></select>
+              </label>
+              <label>Quantity *
+                <input name="quantity" type="number" min="0.01" step="0.01" [(ngModel)]="movement.quantity" required>
+              </label>
+              <label class="full">Reference
+                <input name="reference" [(ngModel)]="movement.reference" placeholder="Bill number, class or person">
+              </label>
+              <button class="go full" type="submit" [disabled]="!movement.itemId || !(movement.quantity > 0)">Record movement</button>
             </form>
-          </section>
-          <section class="act">
-            <h2>Add an item</h2>
-            <form (ngSubmit)="saveItem()">
-              <select name="categoryId" [(ngModel)]="item.categoryId" required aria-label="Category"><option value="">Select category</option>@for (c of categories(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }</select>
-              <input name="itemName" [(ngModel)]="item.name" placeholder="Item name *" required aria-label="Item name">
-              <input name="openingStock" type="number" min="0" [(ngModel)]="item.openingStock" placeholder="Opening stock" aria-label="Opening stock">
-              <input name="reorderLevel" type="number" min="0" [(ngModel)]="item.reorderLevel" placeholder="Reorder level" aria-label="Reorder level">
-              <button class="go" type="submit" [disabled]="!item.categoryId || !item.name.trim()">Add item</button>
+          }
+          @if (tab() === 'item') {
+            <form class="fgrid" (ngSubmit)="saveItem()">
+              <label class="full">Category *
+                <select name="categoryId" [(ngModel)]="item.categoryId" required><option value="">Select category</option>@for (c of categories(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }</select>
+                @if (!categories().length) { <small class="warnt">Add a category first.</small> }
+              </label>
+              <label class="full">Item name *
+                <input name="itemName" [(ngModel)]="item.name" required placeholder="e.g. A4 paper ream">
+              </label>
+              <label>SKU
+                <input name="sku" [(ngModel)]="item.sku" placeholder="Optional">
+              </label>
+              <label>Unit
+                <input name="unit" [(ngModel)]="item.unit" placeholder="Unit, box, kg">
+              </label>
+              <label>Opening stock
+                <input name="openingStock" type="number" min="0" [(ngModel)]="item.openingStock">
+              </label>
+              <label>Reorder level
+                <input name="reorderLevel" type="number" min="0" [(ngModel)]="item.reorderLevel">
+              </label>
+              <button class="go full" type="submit" [disabled]="!item.categoryId || !item.name.trim()">Add item</button>
             </form>
-          </section>
-          <section class="act">
-            <h2>Add a category</h2>
-            <form (ngSubmit)="saveCategory()">
-              <input name="categoryName" [(ngModel)]="categoryName" placeholder="e.g. Stationery, Sports" required aria-label="Category name">
-              <button class="go" type="submit" [disabled]="!categoryName.trim()">Add category</button>
+          }
+          @if (tab() === 'cat') {
+            <form class="fgrid" (ngSubmit)="saveCategory()">
+              <label class="full">Category name *
+                <input name="categoryName" [(ngModel)]="categoryName" placeholder="e.g. Stationery, Sports" required>
+              </label>
+              <button class="go full" type="submit" [disabled]="!categoryName.trim()">Add category</button>
             </form>
-          </section>
-        }
-      </div>
+          }
+        </aside>
+      }
     </div>
   `,
   styles: [`
@@ -106,6 +135,17 @@ import { AuthService } from '../../core/auth/auth.service';
     .pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; background: #d1fae5; color: #047857; white-space: nowrap; }
     .pill.warn { background: #fef3c7; color: #b45309; } .pill.bad { background: #fee2e2; color: #b91c1c; }
     .mini { height: 34px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font-weight: 650; cursor: pointer; }
+    .side { position: sticky; top: 12px; background: var(--surface); border: 1px solid var(--line); border-left: 5px solid var(--page-accent, #4d7c0f); border-radius: 14px; padding: 14px; box-shadow: var(--shadow-sm); }
+    .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+    .tabs button { padding: 7px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; font-size: 12px; font-weight: 650; cursor: pointer; }
+    .tabs button.on { background: var(--page-accent, #4d7c0f); border-color: var(--page-accent, #4d7c0f); color: #fff; }
+    .fgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: end; }
+    .fgrid label { display: grid; gap: 5px; font-size: 12px; font-weight: 700; color: var(--muted); min-width: 0; }
+    .fgrid .full { grid-column: 1 / -1; }
+    .fgrid input, .fgrid select { width: 100%; box-sizing: border-box; height: 40px; border: 1px solid var(--line); border-radius: 10px; padding: 0 12px; background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; font-weight: 400; }
+    .warnt { color: var(--warn); }
+    .ok { background: var(--success-soft); color: var(--success); padding: 8px 12px; border-radius: 10px; margin-bottom: 12px; font-size: 13px; }
+    .rowc .pill { justify-self: end; }
     .act { display: grid; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; box-shadow: var(--shadow-sm); margin-bottom: 14px; }
     .act h2 { margin: 0; font-size: 14px; }
     .act form { display: grid; gap: 8px; }
@@ -125,6 +165,8 @@ export class InventoryComponent implements OnInit {
   items = signal<any[]>([]);
   loading = signal(true);
   error = signal<string | null>(null);
+  notice = signal<string | null>(null);
+  tab = signal<'move' | 'item' | 'cat'>('move');
   query = '';
   categoryFilter = '';
   lowOnly = false;
@@ -162,10 +204,12 @@ export class InventoryComponent implements OnInit {
     });
   }
 
+  private done(msg: string) { this.error.set(null); this.notice.set(msg); this.reload(); }
+
   saveCategory() {
     if (!this.ctx.schoolId || !this.categoryName.trim()) return;
     this.api.saveInventoryCategory(this.ctx.schoolId, { name: this.categoryName }).subscribe({
-      next: () => { this.categoryName = ''; this.reload(); },
+      next: () => { this.categoryName = ''; this.done('Category added.'); },
       error: e => this.error.set(e?.error?.error || 'Category could not be saved.')
     });
   }
@@ -173,7 +217,7 @@ export class InventoryComponent implements OnInit {
   saveItem() {
     if (!this.ctx.schoolId || !this.item.categoryId || !this.item.name.trim()) return;
     this.api.saveInventoryItem(this.ctx.schoolId, this.item).subscribe({
-      next: () => { this.item = { categoryId: '', name: '', sku: '', unit: 'Unit', openingStock: 0, reorderLevel: 0 }; this.reload(); },
+      next: () => { this.item = { categoryId: '', name: '', sku: '', unit: 'Unit', openingStock: 0, reorderLevel: 0 }; this.done('Item added.'); },
       error: e => this.error.set(e?.error?.error || 'Item could not be saved.')
     });
   }
@@ -181,7 +225,7 @@ export class InventoryComponent implements OnInit {
   saveMovement() {
     if (!this.ctx.schoolId || !this.movement.itemId) return;
     this.api.saveInventoryMovement(this.ctx.schoolId, this.movement).subscribe({
-      next: () => { this.movement = { itemId: '', movementType: 'In', quantity: 1, reference: '' }; this.reload(); },
+      next: () => { this.movement = { itemId: '', movementType: 'In', quantity: 1, reference: '' }; this.done('Stock movement recorded.'); },
       error: e => this.error.set(e?.error?.error || 'Movement could not be recorded.')
     });
   }
