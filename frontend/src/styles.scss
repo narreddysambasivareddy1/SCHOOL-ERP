@@ -857,3 +857,26 @@ html[data-theme="dark"] .p-select-option:hover {
 @media (max-width: 700px) {
   .main-content .page-header:not(.welcome) { padding: 18px 16px 18px 22px; }
 }
+
+/* Popups: PrimeNG ships no theme here, so its overlay surfaces have no background of their own.
+   Give every dialog and overlay a solid surface so the page never shows through. */
+.p-dialog-mask .p-dialog.p-component,
+.p-dialog.p-component {
+  display: flex; flex-direction: column; max-height: 90vh; max-width: 96vw;
+  background: var(--surface) !important; color: var(--ink);
+  border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 24px 70px rgba(0, 0, 0, .35);
+}
+.p-dialog.p-component .p-dialog-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--surface) !important; }
+.p-dialog.p-component .p-dialog-title { font-size: 17px; font-weight: 800; color: var(--navy); }
+.p-dialog.p-component .p-dialog-header-actions { display: flex; gap: 6px; }
+.p-dialog.p-component .p-dialog-content { background: var(--surface) !important; color: var(--ink); overflow: auto; flex: 1 1 auto; padding: 22px; }
+.p-dialog.p-component .p-dialog-footer { background: var(--surface) !important; display: flex; justify-content: flex-end; gap: 10px; }
+.p-select-overlay, .p-dropdown-panel, .p-datepicker-panel, .p-datepicker, .p-multiselect-overlay, .p-autocomplete-overlay,
+.p-menu, .p-menu-overlay, .p-contextmenu, .p-popover, .p-tieredmenu, .p-confirmpopup {
+  background: var(--surface) !important; color: var(--ink);
+  border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 16px 40px rgba(15, 39, 68, .22);
+}
+.p-select-overlay, .p-dropdown-panel { padding: 4px; }
+.p-select-option, .p-select-list .p-select-option { padding: 8px 12px; border-radius: 8px; cursor: pointer; }
+.p-select-option:hover, .p-select-option.p-focus, .p-select-option.p-select-option-selected { background: var(--primary-soft); }
+.p-toast-message { background: var(--surface) !important; color: var(--ink); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 30px rgba(15, 39, 68, .22); }
