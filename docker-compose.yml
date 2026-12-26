@@ -33,11 +33,18 @@ services:
       Jwt__Audience: ${JWT_AUDIENCE:-schoolerp-clients}
       Jwt__ExpiryMinutes: ${JWT_EXPIRY_MINUTES:-60}
       Integrations__Mode: ${INTEGRATIONS_MODE:-Sandbox}
+      # Where private uploads are kept inside the container. Mount any disk or share here.
+      Storage__Root: ${STORAGE_ROOT:-/app/private-uploads}
+      # Switch on only for demo or test servers. Lets an admin wipe data from Settings (a backup is taken first).
+      Maintenance__AllowReset: ${ALLOW_DATA_RESET:-false}
+      Maintenance__BackupDir: /app/backups
     volumes:
       # Persistent storage for diary scans and registration documents.
       # Files survive container restarts and recreations.
       # Never expose this volume via a public HTTP path.
       - uploads_data:/app/private-uploads
+      # Backups taken before a data reset. Download them from Settings and keep a copy off this machine.
+      - backups_data:/app/backups
     depends_on:
       db:
         condition: service_healthy
@@ -93,6 +100,7 @@ volumes:
   # Then after adding the volume, copy them back:
   #   docker cp ./backup-uploads/. <new_container_id>:/app/private-uploads
   uploads_data:
+  backups_data:
 
 networks:
   internal:
