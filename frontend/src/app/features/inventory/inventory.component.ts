@@ -10,42 +10,114 @@ import { AuthService } from '../../core/auth/auth.service';
   standalone: true,
   imports: [CommonModule, FormsModule],
   template: `
-    <div class="page-header"><div><div class="eyebrow">INVENTORY</div><h1>Inventory</h1><p>Products, stock, purchases, and movements.</p></div></div>
+    <div class="page-header">
+      <div><div class="eyebrow">OPERATIONS</div><h1>Inventory</h1><p>Stock levels, categories and stock movements. Items at or below their reorder level are flagged.</p></div>
+    </div>
     @if (error()) { <div class="alert" role="alert">{{ error() }}</div> }
-    <section class="card">
-      <div class="panel-head"><div><h2>Stock</h2><p>{{ items().length }} items</p></div></div>
-      @if (loading()) { <div class="empty">Loading inventory...</div> } @else if (items().length === 0) { <div class="empty">No inventory items have been added.</div> }
-      @for (item of items(); track item.id) {
-        <div class="row"><div><strong>{{ item.name }}</strong><small>{{ item.category }} · {{ item.sku || 'No SKU' }}</small></div><span [class.low]="item.stock <= item.reorderLevel">{{ item.stock }} {{ item.unit }}</span></div>
-      }
-      @if (canManage) {
-        <form class="form" (ngSubmit)="saveCategory()"><input name="categoryName" [(ngModel)]="categoryName" placeholder="New category" required><button type="submit">Add category</button></form>
-        <form class="form item-form" (ngSubmit)="saveItem()">
-          <select name="categoryId" [(ngModel)]="item.categoryId" required><option value="">Select category</option>@for (category of categories(); track category.id) { <option [value]="category.id">{{ category.name }}</option> }</select>
-          <input name="itemName" [(ngModel)]="item.name" placeholder="Item name" required>
-          <input name="openingStock" type="number" min="0" [(ngModel)]="item.openingStock" placeholder="Opening stock">
-          <input name="reorderLevel" type="number" min="0" [(ngModel)]="item.reorderLevel" placeholder="Reorder level">
-          <button type="submit">Add item</button>
-        </form>
-        <form class="form movement-form" (ngSubmit)="saveMovement()">
-          <select name="itemId" [(ngModel)]="movement.itemId" required><option value="">Select item</option>@for (stockItem of items(); track stockItem.id) { <option [value]="stockItem.id">{{ stockItem.name }}</option> }</select>
-          <select name="movementType" [(ngModel)]="movement.movementType"><option>In</option><option>Out</option></select>
-          <input name="quantity" type="number" min="0.01" step="0.01" [(ngModel)]="movement.quantity" required>
-          <input name="reference" [(ngModel)]="movement.reference" placeholder="Reference">
-          <button type="submit">Record movement</button>
-        </form>
-      }
-    </section>
+
+    <div class="tiles">
+      <div class="tile" style="--c:#4d7c0f"><i class="pi pi-box" aria-hidden="true"></i><span class="t-label">Items</span><strong>{{ items().length }}</strong></div>
+      <button type="button" class="tile" style="--c:#ef4444" [class.on]="lowOnly" (click)="lowOnly = !lowOnly"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i><span class="t-label">Low stock</span><strong>{{ lowCount() }}</strong></button>
+      <div class="tile" style="--c:#0369a1"><i class="pi pi-tags" aria-hidden="true"></i><span class="t-label">Categories</span><strong>{{ categories().length }}</strong></div>
+      <div class="tile" style="--c:#10b981"><i class="pi pi-check-circle" aria-hidden="true"></i><span class="t-label">Well stocked</span><strong>{{ items().length - lowCount() }}</strong></div>
+    </div>
+
+    <div class="cols">
+      <div>
+        <div class="bar">
+          <div class="search"><i class="pi pi-search" aria-hidden="true"></i><input type="search" [(ngModel)]="query" placeholder="Search item, category or SKU" aria-label="Search inventory" /></div>
+          <select [(ngModel)]="categoryFilter" aria-label="Category">
+            <option value="">All categories</option>
+            @for (c of categories(); track c.id) { <option [value]="c.name">{{ c.name }}</option> }
+          </select>
+          <button type="button" class="chip" [class.on]="lowOnly" (click)="lowOnly = !lowOnly">Low stock only</button>
+        </div>
+        <div class="list">
+          @if (loading()) { @for (n of [1,2,3]; track n) { <div class="skeleton"></div> } }
+          @else if (!shown().length) {
+            <div class="empty"><i class="pi pi-box" aria-hidden="true"></i><strong>{{ items().length ? 'No items match these filters' : 'No inventory items yet' }}</strong><p>{{ items().length ? 'Clear the search or filters.' : 'Add a category, then your first item.' }}</p></div>
+          }
+          @for (it of shown(); track it.id) {
+            <article class="rowc" [class.bad]="isLow(it)">
+              <span class="ico"><i class="pi pi-box" aria-hidden="true"></i></span>
+              <div class="who"><strong>{{ it.name }}</strong><small>{{ it.category }} · {{ it.sku || 'No SKU' }} · reorder at {{ it.reorderLevel }}</small></div>
+              <span class="pill" [class.bad]="isLow(it)">{{ it.stock }} {{ it.unit }}{{ isLow(it) ? ' · low' : '' }}</span>
+            </article>
+          }
+        </div>
+      </div>
+
+      <div>
+        @if (canManage) {
+          <section class="act">
+            <h2>Record stock in / out</h2>
+            <form (ngSubmit)="saveMovement()">
+              <select name="itemId" [(ngModel)]="movement.itemId" required aria-label="Item"><option value="">Select item</option>@for (s of items(); track s.id) { <option [value]="s.id">{{ s.name }}</option> }</select>
+              <select name="movementType" [(ngModel)]="movement.movementType" aria-label="Type"><option value="In">Stock in</option><option value="Out">Stock out</option></select>
+              <input name="quantity" type="number" min="0.01" step="0.01" [(ngModel)]="movement.quantity" required aria-label="Quantity">
+              <input name="reference" [(ngModel)]="movement.reference" placeholder="Reference (bill, class, person)" aria-label="Reference">
+              <button class="go" type="submit" [disabled]="!movement.itemId || !(movement.quantity > 0)">Record movement</button>
+            </form>
+          </section>
+          <section class="act">
+            <h2>Add an item</h2>
+            <form (ngSubmit)="saveItem()">
+              <select name="categoryId" [(ngModel)]="item.categoryId" required aria-label="Category"><option value="">Select category</option>@for (c of categories(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }</select>
+              <input name="itemName" [(ngModel)]="item.name" placeholder="Item name *" required aria-label="Item name">
+              <input name="openingStock" type="number" min="0" [(ngModel)]="item.openingStock" placeholder="Opening stock" aria-label="Opening stock">
+              <input name="reorderLevel" type="number" min="0" [(ngModel)]="item.reorderLevel" placeholder="Reorder level" aria-label="Reorder level">
+              <button class="go" type="submit" [disabled]="!item.categoryId || !item.name.trim()">Add item</button>
+            </form>
+          </section>
+          <section class="act">
+            <h2>Add a category</h2>
+            <form (ngSubmit)="saveCategory()">
+              <input name="categoryName" [(ngModel)]="categoryName" placeholder="e.g. Stationery, Sports" required aria-label="Category name">
+              <button class="go" type="submit" [disabled]="!categoryName.trim()">Add category</button>
+            </form>
+          </section>
+        }
+      </div>
+    </div>
   `,
   styles: [`
-    h1,h2,p { margin:0 } h1{color:var(--ink)} h2{color:var(--ink);font-size:16px} p{color:var(--muted)}
-    .card{border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:18px;box-shadow:var(--shadow-sm)}
-    .panel-head{margin-bottom:12px}.row{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);color:var(--ink)}
-    .row div{display:grid}.row small{color:var(--muted)}.row span.low{color:var(--error);font-weight:800}
-    .form{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
-    input,select{border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);padding:9px}
-    button{border:0;border-radius:8px;background:var(--primary);color:white;padding:9px 12px;cursor:pointer}
-    .empty,.alert{color:var(--muted);padding:16px 0}.alert{color:var(--error)}
+    :host { display: block; }
+    .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+    .tile { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; gap: 2px 10px; align-items: center; text-align: left; font: inherit; color: var(--ink);
+      background: var(--surface); border: 1px solid var(--line); border-left: 5px solid var(--c); border-radius: 14px; padding: 14px; box-shadow: var(--shadow-sm); }
+    button.tile { cursor: pointer; }
+    .tile.on { outline: 2px solid var(--c); background: color-mix(in srgb, var(--c) 8%, var(--surface)); }
+    .tile i { grid-row: span 2; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; font-size: 20px; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
+    .t-label { font-size: 12px; font-weight: 700; color: var(--muted); }
+    .tile strong { font-size: 26px; line-height: 1; }
+    .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; padding: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+    .search { position: relative; flex: 1 1 240px; }
+    .search i { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+    .search input { width: 100%; padding-left: 36px; }
+    .bar input, .bar select, .act input, .act select { height: 38px; border: 1px solid var(--line); border-radius: 10px; padding: 0 12px; background: var(--surface); color: var(--ink); min-width: 0; }
+    .chip { height: 34px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font-weight: 650; font-size: 12px; cursor: pointer; }
+    .chip.on { background: var(--page-accent, var(--primary)); border-color: var(--page-accent, var(--primary)); color: #fff; }
+    .cols { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+    .list { display: grid; gap: 10px; }
+    .rowc { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-left: 5px solid var(--c, #10b981); border-radius: 14px; padding: 12px 14px; box-shadow: var(--shadow-sm); }
+    .rowc.warn { --c: #f59e0b; } .rowc.bad { --c: #ef4444; }
+    .ico { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; color: #fff; font-size: 16px; background: var(--c, #10b981); }
+    .who { display: grid; gap: 2px; min-width: 0; } .who small { color: var(--muted); font-size: 12px; }
+    .pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; background: #d1fae5; color: #047857; white-space: nowrap; }
+    .pill.warn { background: #fef3c7; color: #b45309; } .pill.bad { background: #fee2e2; color: #b91c1c; }
+    .mini { height: 34px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font-weight: 650; cursor: pointer; }
+    .act { display: grid; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; box-shadow: var(--shadow-sm); margin-bottom: 14px; }
+    .act h2 { margin: 0; font-size: 14px; }
+    .act form { display: grid; gap: 8px; }
+    .go { height: 38px; border: 0; border-radius: 10px; background: var(--page-accent, var(--primary)); color: #fff; font-weight: 700; cursor: pointer; }
+    .go:disabled { opacity: .55; cursor: not-allowed; }
+    .empty { display: grid; justify-items: center; gap: 6px; padding: 32px 16px; text-align: center; color: var(--muted); background: var(--surface); border: 1px dashed var(--line); border-radius: 14px; }
+    .empty i { font-size: 26px; color: var(--page-accent, var(--primary)); } .empty strong { color: var(--ink); } .empty p { margin: 0; }
+    .skeleton { height: 64px; border-radius: 14px; background: linear-gradient(90deg, var(--line), var(--surface), var(--line)); background-size: 200% 100%; animation: shine 1.2s linear infinite; }
+    @keyframes shine { to { background-position: -100% 0; } }
+    .alert { background: var(--danger-soft); color: var(--danger); padding: 10px 14px; border-radius: 10px; margin-bottom: 12px; }
+    h3.sec { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+    @media (max-width: 1000px) { .tiles { grid-template-columns: 1fr 1fr; } .cols { grid-template-columns: 1fr; } }
   `]
 })
 export class InventoryComponent implements OnInit {
@@ -53,12 +125,24 @@ export class InventoryComponent implements OnInit {
   items = signal<any[]>([]);
   loading = signal(true);
   error = signal<string | null>(null);
+  query = '';
+  categoryFilter = '';
+  lowOnly = false;
   canManage = false;
   categoryName = '';
   item = { categoryId: '', name: '', sku: '', unit: 'Unit', openingStock: 0, reorderLevel: 0 };
   movement = { itemId: '', movementType: 'In', quantity: 1, reference: '' };
 
   constructor(private api: ApiService, private ctx: SchoolContextService, private auth: AuthService) {}
+
+  isLow(i: any) { return Number(i.stock) <= Number(i.reorderLevel); }
+  lowCount() { return this.items().filter(i => this.isLow(i)).length; }
+  shown() {
+    const q = this.query.trim().toLowerCase();
+    return this.items().filter(i =>
+      (!this.lowOnly || this.isLow(i)) && (!this.categoryFilter || i.category === this.categoryFilter) &&
+      (!q || [i.name, i.category, i.sku].some(v => (v ?? '').toString().toLowerCase().includes(q))));
+  }
 
   ngOnInit() {
     this.canManage = ['SchoolAdmin','OrganizationAdmin','CampusAdmin','PlatformSuperAdmin'].some(role => this.auth.hasRole(role));

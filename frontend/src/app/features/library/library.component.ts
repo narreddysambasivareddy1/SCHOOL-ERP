@@ -10,61 +10,123 @@ import { AuthService } from '../../core/auth/auth.service';
   standalone: true,
   imports: [CommonModule, FormsModule],
   template: `
-    <div class="page-header"><div><div class="eyebrow">LIBRARY</div><h1>Library</h1><p>Book inventory and issue records.</p></div></div>
+    <div class="page-header">
+      <div><div class="eyebrow">OPERATIONS</div><h1>Library</h1><p>Books, availability and who has what. Overdue issues are highlighted.</p></div>
+    </div>
     @if (error()) { <div class="alert" role="alert">{{ error() }}</div> }
-    <div class="grid">
-      <section class="card"><div class="panel-head"><div><h2>Books</h2><p>{{ books().length }} titles</p></div></div>
-        @if (loading()) { <div class="empty">Loading books...</div> } @else if (books().length === 0) { <div class="empty">No books have been added.</div> }
-        @for (book of books(); track book.id) {
-          <div class="row"><div><strong>{{ book.title }}</strong><small>{{ book.author || 'Unknown author' }}</small></div><span>{{ book.availableCopies }} / {{ book.totalCopies }} available</span></div>
-        }
+
+    <div class="tiles">
+      <div class="tile" style="--c:#0369a1"><i class="pi pi-book" aria-hidden="true"></i><span class="t-label">Titles</span><strong>{{ books().length }}</strong></div>
+      <div class="tile" style="--c:#10b981"><i class="pi pi-check-circle" aria-hidden="true"></i><span class="t-label">Copies available</span><strong>{{ availableCopies() }}</strong></div>
+      <button type="button" class="tile" style="--c:#8b5cf6" [class.on]="view === 'out'" (click)="view = view === 'out' ? 'all' : 'out'"><i class="pi pi-bookmark" aria-hidden="true"></i><span class="t-label">Currently issued</span><strong>{{ outCount() }}</strong></button>
+      <button type="button" class="tile" style="--c:#ef4444" [class.on]="view === 'overdue'" (click)="view = view === 'overdue' ? 'all' : 'overdue'"><i class="pi pi-exclamation-circle" aria-hidden="true"></i><span class="t-label">Overdue</span><strong>{{ overdueCount() }}</strong></button>
+    </div>
+
+    <div class="cols">
+      <div>
+        <div class="bar">
+          <div class="search"><i class="pi pi-search" aria-hidden="true"></i><input type="search" [(ngModel)]="query" placeholder="Search title, author or ISBN" aria-label="Search books" /></div>
+        </div>
+        <h3 class="sec">Books</h3>
+        <div class="list">
+          @if (loading()) { @for (n of [1,2,3]; track n) { <div class="skeleton"></div> } }
+          @else if (!shownBooks().length) {
+            <div class="empty"><i class="pi pi-book" aria-hidden="true"></i><strong>{{ books().length ? 'No books match your search' : 'No books have been added' }}</strong><p>{{ books().length ? 'Try another title or author.' : 'Add the first book using the form on the right.' }}</p></div>
+          }
+          @for (b of shownBooks(); track b.id) {
+            <article class="rowc" [class.warn]="b.availableCopies === 0">
+              <span class="ico"><i class="pi pi-book" aria-hidden="true"></i></span>
+              <div class="who"><strong>{{ b.title }}</strong><small>{{ b.author || 'Unknown author' }}</small></div>
+              <span class="pill" [class.bad]="b.availableCopies === 0">{{ b.availableCopies }} / {{ b.totalCopies }} available</span>
+            </article>
+          }
+        </div>
+      </div>
+
+      <div>
         @if (canManage) {
-          <form class="form" (ngSubmit)="saveBook()">
-            <input name="title" [(ngModel)]="book.title" placeholder="Book title" required>
-            <input name="author" [(ngModel)]="book.author" placeholder="Author">
-            <input name="isbn" [(ngModel)]="book.isbn" placeholder="ISBN">
-            <input name="copies" type="number" min="0" [(ngModel)]="book.totalCopies" required>
-            <button type="submit" [disabled]="saving()">Add book</button>
-          </form>
+          <section class="act">
+            <h2>Add a book</h2>
+            <form (ngSubmit)="saveBook()">
+              <input name="title" [(ngModel)]="book.title" placeholder="Book title *" required aria-label="Book title">
+              <input name="author" [(ngModel)]="book.author" placeholder="Author" aria-label="Author">
+              <input name="isbn" [(ngModel)]="book.isbn" placeholder="ISBN" aria-label="ISBN">
+              <input name="copies" type="number" min="1" [(ngModel)]="book.totalCopies" required aria-label="Copies">
+              <button class="go" type="submit" [disabled]="saving() || !book.title.trim()">{{ saving() ? 'Saving…' : 'Add book' }}</button>
+            </form>
+          </section>
+          <section class="act">
+            <h2>Issue a book</h2>
+            <form (ngSubmit)="issueBook()">
+              <select name="bookId" [(ngModel)]="issue.bookId" required aria-label="Book">
+                <option value="">Select book</option>
+                @for (b of books(); track b.id) { <option [value]="b.id" [disabled]="b.availableCopies === 0">{{ b.title }}{{ b.availableCopies === 0 ? ' (none left)' : '' }}</option> }
+              </select>
+              <select name="studentId" [(ngModel)]="issue.studentId" required aria-label="Student">
+                <option value="">Select student</option>
+                @for (st of students(); track st.id) { <option [value]="st.id">{{ st.firstName }} {{ st.lastName }} · {{ st.studentCode }}</option> }
+              </select>
+              <input name="dueOn" type="date" [(ngModel)]="issue.dueOn" required aria-label="Due date">
+              <button class="go" type="submit" [disabled]="!issue.bookId || !issue.studentId || !issue.dueOn">Issue book</button>
+            </form>
+          </section>
         }
-      </section>
-      <section class="card"><div class="panel-head"><div><h2>Issued books</h2><p>Outstanding and returned issues</p></div></div>
-        @if (issues().length === 0) { <div class="empty">No issue records are available.</div> }
-        @for (issue of issues(); track issue.id) {
-          <div class="row"><div><strong>{{ issue.bookTitle }}</strong><small>{{ issue.studentName }} · due {{ issue.dueOn }}</small></div>
-            @if (!issue.returnedOn && canManage) { <button type="button" (click)="returnBook(issue.id)">Return</button> } @else { <span>{{ issue.returnedOn ? 'Returned' : 'Issued' }}</span> }
-          </div>
-        }
-        @if (canManage) {
-          <form class="form issue-form" (ngSubmit)="issueBook()">
-            <select name="bookId" [(ngModel)]="issue.bookId" required>
-              <option value="">Select book</option>
-              @for (book of books(); track book.id) { <option [value]="book.id">{{ book.title }}</option> }
-            </select>
-            <select name="studentId" [(ngModel)]="issue.studentId" required>
-              <option value="">Select student</option>
-              @for (student of students(); track student.id) { <option [value]="student.id">{{ student.firstName }} {{ student.lastName }}</option> }
-            </select>
-            <input name="dueOn" type="date" [(ngModel)]="issue.dueOn" required>
-            <button type="submit">Issue book</button>
-          </form>
-        }
-      </section>
+
+        <h3 class="sec">Issue records</h3>
+        <div class="list">
+          @if (!shownIssues().length) {
+            <div class="empty"><i class="pi pi-bookmark" aria-hidden="true"></i><strong>{{ view === 'all' ? 'No issue records yet' : 'Nothing in this view' }}</strong></div>
+          }
+          @for (i of shownIssues(); track i.id) {
+            <article class="rowc" [class.bad]="isOverdue(i)" [class.warn]="!i.returnedOn && !isOverdue(i)" [style.--c]="i.returnedOn ? '#94a3b8' : null">
+              <span class="ico"><i [class]="i.returnedOn ? 'pi pi-check' : 'pi pi-user'" aria-hidden="true"></i></span>
+              <div class="who"><strong>{{ i.bookTitle }}</strong><small>{{ i.studentName }} · due {{ i.dueOn }}</small></div>
+              @if (!i.returnedOn && canManage) { <button type="button" class="mini" (click)="returnBook(i.id)">Return</button> }
+              @else { <span class="pill" [class.bad]="isOverdue(i)" [class.warn]="!i.returnedOn && !isOverdue(i)">{{ i.returnedOn ? 'Returned' : (isOverdue(i) ? 'Overdue' : 'Issued') }}</span> }
+            </article>
+          }
+        </div>
+      </div>
     </div>
   `,
   styles: [`
-    h1,h2,p { margin: 0 } h1 { color: var(--ink) } h2 { color: var(--ink); font-size: 16px } p { color: var(--muted) }
-    .grid { display:grid; grid-template-columns:1fr 1fr; gap:16px }
-    .card { border:1px solid var(--line); border-radius:14px; background:var(--surface); padding:18px; box-shadow:var(--shadow-sm) }
-    .panel-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px }
-    .row { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:10px 0; border-bottom:1px solid var(--line); color:var(--ink) }
-    .row div { display:grid } .row small { color:var(--muted) }
-    .row button,.form button { border:0; border-radius:8px; background:var(--primary); color:white; padding:8px 10px; cursor:pointer }
-    .form { display:grid; grid-template-columns:2fr 1fr 1fr 90px auto; gap:8px; margin-top:14px }
-    .issue-form { grid-template-columns:2fr 2fr 1fr auto }
-    input { min-width:0; border:1px solid var(--line); border-radius:8px; background:var(--surface); color:var(--ink); padding:9px }
-    .empty,.alert { color:var(--muted); padding:16px 0 }.alert { color:var(--error) }
-    @media(max-width:900px){.grid{grid-template-columns:1fr}.form{grid-template-columns:1fr 1fr}}
+    :host { display: block; }
+    .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+    .tile { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; gap: 2px 10px; align-items: center; text-align: left; font: inherit; color: var(--ink);
+      background: var(--surface); border: 1px solid var(--line); border-left: 5px solid var(--c); border-radius: 14px; padding: 14px; box-shadow: var(--shadow-sm); }
+    button.tile { cursor: pointer; }
+    .tile.on { outline: 2px solid var(--c); background: color-mix(in srgb, var(--c) 8%, var(--surface)); }
+    .tile i { grid-row: span 2; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; font-size: 20px; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
+    .t-label { font-size: 12px; font-weight: 700; color: var(--muted); }
+    .tile strong { font-size: 26px; line-height: 1; }
+    .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; padding: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+    .search { position: relative; flex: 1 1 240px; }
+    .search i { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+    .search input { width: 100%; padding-left: 36px; }
+    .bar input, .bar select, .act input, .act select { height: 38px; border: 1px solid var(--line); border-radius: 10px; padding: 0 12px; background: var(--surface); color: var(--ink); min-width: 0; }
+    .chip { height: 34px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font-weight: 650; font-size: 12px; cursor: pointer; }
+    .chip.on { background: var(--page-accent, var(--primary)); border-color: var(--page-accent, var(--primary)); color: #fff; }
+    .cols { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+    .list { display: grid; gap: 10px; }
+    .rowc { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-left: 5px solid var(--c, #10b981); border-radius: 14px; padding: 12px 14px; box-shadow: var(--shadow-sm); }
+    .rowc.warn { --c: #f59e0b; } .rowc.bad { --c: #ef4444; }
+    .ico { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; color: #fff; font-size: 16px; background: var(--c, #10b981); }
+    .who { display: grid; gap: 2px; min-width: 0; } .who small { color: var(--muted); font-size: 12px; }
+    .pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; background: #d1fae5; color: #047857; white-space: nowrap; }
+    .pill.warn { background: #fef3c7; color: #b45309; } .pill.bad { background: #fee2e2; color: #b91c1c; }
+    .mini { height: 34px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font-weight: 650; cursor: pointer; }
+    .act { display: grid; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; box-shadow: var(--shadow-sm); margin-bottom: 14px; }
+    .act h2 { margin: 0; font-size: 14px; }
+    .act form { display: grid; gap: 8px; }
+    .go { height: 38px; border: 0; border-radius: 10px; background: var(--page-accent, var(--primary)); color: #fff; font-weight: 700; cursor: pointer; }
+    .go:disabled { opacity: .55; cursor: not-allowed; }
+    .empty { display: grid; justify-items: center; gap: 6px; padding: 32px 16px; text-align: center; color: var(--muted); background: var(--surface); border: 1px dashed var(--line); border-radius: 14px; }
+    .empty i { font-size: 26px; color: var(--page-accent, var(--primary)); } .empty strong { color: var(--ink); } .empty p { margin: 0; }
+    .skeleton { height: 64px; border-radius: 14px; background: linear-gradient(90deg, var(--line), var(--surface), var(--line)); background-size: 200% 100%; animation: shine 1.2s linear infinite; }
+    @keyframes shine { to { background-position: -100% 0; } }
+    .alert { background: var(--danger-soft); color: var(--danger); padding: 10px 14px; border-radius: 10px; margin-bottom: 12px; }
+    h3.sec { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+    @media (max-width: 1000px) { .tiles { grid-template-columns: 1fr 1fr; } .cols { grid-template-columns: 1fr; } }
   `]
 })
 export class LibraryComponent implements OnInit {
@@ -74,11 +136,26 @@ export class LibraryComponent implements OnInit {
   loading = signal(true);
   saving = signal(false);
   error = signal<string | null>(null);
+  view: 'all' | 'out' | 'overdue' = 'all';
+  query = '';
   canManage = false;
   book = { title: '', author: '', isbn: '', totalCopies: 1 };
   issue = { bookId: '', studentId: '', dueOn: '' };
 
   constructor(private api: ApiService, private ctx: SchoolContextService, private auth: AuthService) {}
+
+  private today() { return new Date().toISOString().slice(0, 10); }
+  isOverdue(i: any) { return !i.returnedOn && !!i.dueOn && String(i.dueOn).slice(0, 10) < this.today(); }
+  availableCopies() { return this.books().reduce((n, b) => n + (b.availableCopies ?? 0), 0); }
+  outCount() { return this.issues().filter(i => !i.returnedOn).length; }
+  overdueCount() { return this.issues().filter(i => this.isOverdue(i)).length; }
+  shownBooks() {
+    const q = this.query.trim().toLowerCase();
+    return this.books().filter(b => !q || [b.title, b.author, b.isbn].some(v => (v ?? '').toString().toLowerCase().includes(q)));
+  }
+  shownIssues() {
+    return this.issues().filter(i => this.view === 'all' || (this.view === 'out' ? !i.returnedOn : this.isOverdue(i)));
+  }
 
   ngOnInit() {
     this.canManage = ['SchoolAdmin','OrganizationAdmin','CampusAdmin','PlatformSuperAdmin'].some(role => this.auth.hasRole(role));
