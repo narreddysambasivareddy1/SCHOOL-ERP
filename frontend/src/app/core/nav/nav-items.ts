@@ -47,6 +47,7 @@ export const ALL_NAV: NavItem[] = [
   { label: 'Analytics', icon: 'pi pi-chart-bar', route: '/analytics', group: 'Administration', roles: Roles.leadership },
   { label: 'Audit', icon: 'pi pi-history', route: '/audit', group: 'Administration', roles: Roles.schoolControl },
   { label: 'Organization & campuses', icon: 'pi pi-sitemap', route: '/organization', group: 'Administration', roles: Roles.leadership },
+  { label: 'Data import', icon: 'pi pi-upload', route: '/data-import', group: 'Administration', roles: Roles.leadership },
   { label: 'Settings', icon: 'pi pi-cog', route: '/settings', group: 'Administration', roles: Roles.leadership },
   { label: 'Integrations', icon: 'pi pi-link', route: '/integrations', group: 'Administration', roles: Roles.schoolControl },
 ];

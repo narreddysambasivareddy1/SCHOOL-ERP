@@ -28,6 +28,9 @@ export class ApiService {
   updateOrganizationSchool(id: string, body: any) { return this.http.put<any>(`${this.base}/org/schools/${id}`, body); }
   deleteOrganizationSchool(id: string) { return this.http.delete<any>(`${this.base}/org/schools/${id}`); }
   getOrganizationDashboard() { return this.http.get<any>(`${this.base}/org/dashboard`); }
+  getImportDatasets(schoolId: string) { return this.http.get<any[]>(`${this.base}/schools/${schoolId}/import/datasets`); }
+  downloadImportTemplate(schoolId: string, key: string) { return this.http.get(`${this.base}/schools/${schoolId}/import/templates/${key}`, { responseType: 'blob' }); }
+  runImport(schoolId: string, key: string, body: any) { return this.http.post<any>(`${this.base}/schools/${schoolId}/import/${key}`, body); }
   getOrganizationOverview() { return this.http.get<any>(`${this.base}/org/overview`); }
   getOrganizationProfile() { return this.http.get<any>(`${this.base}/org/profile`); }
   getOrganizationUsers(schoolId?: string) {

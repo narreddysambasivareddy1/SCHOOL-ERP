@@ -51,3 +51,9 @@ Built: Principal (`OrganizationAdmin`) overview page, branch switcher, org-admin
 Not built: pre-school observation assessment, cloud object storage adapters, licence-driven feature switches, many databases in one instance.
 
 Not verified: the backend was not compiled and no backend tests were run in this environment. The Docker build and `scripts\verify-backend.ps1` are the first real check. The new migration and seed run when the API starts, so take a database backup first.
+
+## Bulk import and migration tool
+
+Added Administration → Data import (`ImportController`, `ImportCatalog`, `features/import/data-import.component.ts`). Twelve kinds of master data, sample CSVs (`docs/import-samples/`), column matching with legacy-name guessing, check-before-save, all-or-nothing by default, audit entry per import. Guide: `docs/DATA-IMPORT.md`.
+
+Not verified: the backend code was not compiled and has no tests; the frontend builds. Excel files, historical transactions and one-click undo are not included.

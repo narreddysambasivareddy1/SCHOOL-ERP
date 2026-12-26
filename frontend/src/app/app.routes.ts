@@ -66,6 +66,7 @@ export const routes: Routes = [
       { path: 'examinations', canActivate: [roleGuard(Roles.academics)], loadComponent: () => import('./features/examinations/examinations.component').then(m => m.ExaminationsComponent) },
       { path: 'leave', canActivate: [roleGuard(Roles.leave)], loadComponent: () => import('./features/leave/leave.component').then(m => m.LeaveComponent) },
       { path: 'org-overview', canActivate: [roleGuard(['OrganizationAdmin'])], loadComponent: () => import('./features/organization/organization-overview.component').then(m => m.OrganizationOverviewComponent) },
+      { path: 'data-import', canActivate: [roleGuard(Roles.leadership)], loadComponent: () => import('./features/import/data-import.component').then(m => m.DataImportComponent) },
       { path: 'organization', canActivate: [roleGuard(Roles.leadership)], loadComponent: () => import('./features/organization/organization-admin.component').then(m => m.OrganizationAdminComponent) },
       { path: 'cms', canActivate: [roleGuard(Roles.leadership)], loadComponent: () => import('./features/cms/cms-admin.component').then(m => m.CmsAdminComponent) },
       { path: 'settings', canActivate: [roleGuard(Roles.leadership)], loadComponent: () => import('./features/settings/settings.component').then(m => m.SettingsComponent) },
