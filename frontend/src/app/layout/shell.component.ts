@@ -379,7 +379,13 @@ export class ShellComponent implements OnInit {
   ngOnInit() {
     this.currentRoute.set(this.router.url.split('?')[0]);
     this.router.events.pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd))
-      .subscribe(event => this.currentRoute.set(event.urlAfterRedirects.split('?')[0]));
+      .subscribe(event => {
+        const path = event.urlAfterRedirects.split('?')[0];
+        const changed = path !== this.currentRoute();
+        this.currentRoute.set(path);
+        // The page scrolls inside <main>, so start every new page at the top.
+        if (changed) document.querySelector<HTMLElement>('main.main-content')?.scrollTo({ top: 0, left: 0 });
+      });
     this.enquiryAlerts.start();
     if (!this.ctx.schoolId) return;
     this.api.getAcademicYears(this.ctx.schoolId).subscribe({
