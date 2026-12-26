@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using SchoolERP.API.Authorization;
 using SchoolERP.Application.DTOs;
 using SchoolERP.Application.Interfaces;
+using SchoolERP.Domain.Entities;
 using SchoolERP.Infrastructure.Data;
 
 namespace SchoolERP.API.Controllers;
