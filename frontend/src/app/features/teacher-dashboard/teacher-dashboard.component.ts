@@ -38,6 +38,31 @@ import { SchoolContextService } from '../../core/services/school-context.service
       </article>
     </section>
 
+    <section class="panel today-panel" aria-label="Registers today">
+      <div class="panel-heading">
+        <div><span class="eyebrow">TODAY</span><h2>Attendance registers</h2><p>{{ todayLabel }} · sections you take attendance for.</p></div>
+        <a routerLink="/attendance" class="text-link">Open attendance <i class="pi pi-arrow-up-right"></i></a>
+      </div>
+      @if (regLoading()) {
+        <div class="empty">Checking today's registers…</div>
+      } @else if (!registers().length) {
+        <div class="empty"><i class="pi pi-calendar"></i><strong>No registers assigned</strong><span>You are not assigned to take attendance for any section this year.</span></div>
+      } @else {
+        <div class="reg-summary">
+          <span class="reg-count" [class.done]="pendingCount === 0">{{ registers().length - pendingCount }} of {{ registers().length }} submitted</span>
+        </div>
+        <div class="reg-grid">
+          @for (r of registers(); track r.sectionId) {
+            <a routerLink="/attendance" class="reg-card" [class.done]="r.marked">
+              <strong>{{ r.className }} · {{ r.sectionName }}</strong>
+              <small>{{ r.enrolled }} students</small>
+              <span class="reg-state">{{ r.marked ? (r.present + ' present, ' + r.absent + ' absent') : 'Not marked yet' }}</span>
+            </a>
+          }
+        </div>
+      }
+    </section>
+
     <section class="dashboard-grid">
       <article class="panel assignments-panel">
         <div class="panel-heading">
@@ -123,11 +148,24 @@ import { SchoolContextService } from '../../core/services/school-context.service
     @media (max-width: 900px) { .dashboard-grid { grid-template-columns: 1fr; } }
     @media (max-width: 650px) { .welcome { align-items: flex-start; flex-direction: column; padding: 22px; } .stats-row { grid-template-columns: 1fr; gap: 10px; } .assignments-grid { grid-template-columns: 1fr; } .panel-heading { align-items: flex-start; flex-direction: column; } }
     @media (prefers-reduced-motion: reduce) { .action-row { transition: none; } }
+    .today-panel { margin-bottom: 18px; }
+    .reg-summary { padding: 12px 22px 0; }
+    .reg-count { display: inline-block; padding: 4px 12px; border-radius: 999px; background: #fef3c7; color: #92400e; font-size: 12px; font-weight: 800; }
+    .reg-count.done { background: #dcfce7; color: #166534; }
+    .reg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; padding: 14px 22px 20px; }
+    .reg-card { display: grid; gap: 3px; padding: 12px 14px; border: 1px solid var(--line); border-left: 5px solid #f59e0b; border-radius: 12px; background: var(--surface); color: inherit; text-decoration: none; }
+    .reg-card.done { border-left-color: #10b981; }
+    .reg-card strong { color: var(--navy); font-size: 13px; } .reg-card small { color: var(--muted); font-size: 11px; }
+    .reg-state { font-size: 12px; font-weight: 700; color: #b45309; } .reg-card.done .reg-state { color: #166534; }
   `]
 })
 export class TeacherDashboardComponent implements OnInit {
   assignments = signal<any[]>([]);
   loading = signal(true);
+  registers = signal<any[]>([]);
+  regLoading = signal(true);
+  todayLabel = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+  get pendingCount(): number { return this.registers().filter((r: any) => !r.marked).length; }
   error = signal<string | null>(null);
   greeting = new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 17 ? 'afternoon' : 'evening';
 
@@ -137,7 +175,12 @@ export class TeacherDashboardComponent implements OnInit {
   constructor(public auth: AuthService, public ctx: SchoolContextService, private api: ApiService) {}
 
   ngOnInit() {
-    if (!this.ctx.schoolId || !this.ctx.academicYearId) { this.loading.set(false); return; }
+    if (!this.ctx.schoolId || !this.ctx.academicYearId) { this.loading.set(false); this.regLoading.set(false); return; }
+    const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    this.api.getAttendanceOverview(this.ctx.schoolId, this.ctx.academicYearId, today).subscribe({
+      next: rows => { this.registers.set(rows ?? []); this.regLoading.set(false); },
+      error: () => { this.registers.set([]); this.regLoading.set(false); }
+    });
     this.api.getTeacherAssignments(this.ctx.schoolId, this.ctx.academicYearId).subscribe({
       next: (data) => { this.assignments.set(data); this.loading.set(false); },
       error: () => { this.error.set('Could not load your teaching assignments. Please try again later.'); this.loading.set(false); }

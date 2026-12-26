@@ -85,10 +85,17 @@ interface AttendanceBreakdown {
               </div>
               <div class="dsh-attendance-summary">
                 <div><span>Today</span><strong>{{ loading() ? '—' : (attendanceMarked() ? attendancePct() + '%' : '—') }}</strong></div>
-                <span class="dsh-status-pill" [class.dsh-pending]="!attendanceMarked()">
-                  <i [class]="attendanceMarked() ? 'pi pi-check-circle' : 'pi pi-clock'"></i>
-                  {{ attendanceMarked() ? 'Register submitted' : 'Awaiting register' }}
-                </span>
+                @if (registers(); as r) {
+                  <span class="dsh-status-pill" [class.dsh-pending]="r.marked < r.total">
+                    <i [class]="r.total > 0 && r.marked >= r.total ? 'pi pi-check-circle' : 'pi pi-clock'"></i>
+                    {{ r.marked }} of {{ r.total }} registers submitted
+                  </span>
+                } @else {
+                  <span class="dsh-status-pill" [class.dsh-pending]="!attendanceMarked()">
+                    <i [class]="attendanceMarked() ? 'pi pi-check-circle' : 'pi pi-clock'"></i>
+                    {{ attendanceMarked() ? 'Register submitted' : 'Awaiting register' }}
+                  </span>
+                }
               </div>
               @if (loading()) {
                 <div class="chart-skeleton" aria-label="Loading attendance trend"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
@@ -114,6 +121,19 @@ interface AttendanceBreakdown {
                   <span><i class="dot rose"></i>Absent <b>{{ attendanceBreakdown().absent }}</b></span>
                   <span><i class="dot dsh-blue"></i>Leave <b>{{ attendanceBreakdown().leave }}</b></span>
                 </div>
+              }
+              @if (registers(); as r) {
+                @if (r.pending.length) {
+                  <div class="pending-registers">
+                    <span class="pr-title">Registers still to submit</span>
+                    <div class="pr-chips">
+                      @for (b of r.pending.slice(0, 8); track b.sectionId) {
+                        <a routerLink="/attendance" class="pr-chip">{{ b.className }} · {{ b.sectionName }}</a>
+                      }
+                      @if (r.pending.length > 8) { <a routerLink="/attendance" class="pr-chip more">+{{ r.pending.length - 8 }} more</a> }
+                    </div>
+                  </div>
+                }
               }
             </section>
 
@@ -489,6 +509,11 @@ interface AttendanceBreakdown {
     .dsh-side-column { order: -1; grid-template-columns: minmax(0, 1fr); }
     .insights-grid, .records-grid { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
     .queue { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); column-gap: 24px; }
+    .pending-registers { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); }
+    .pr-title { display: block; margin-bottom: 8px; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+    .pr-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .pr-chip { padding: 4px 10px; border-radius: 999px; background: #fef3c7; color: #92400e; font-size: 12px; font-weight: 700; text-decoration: none; }
+    .pr-chip:hover { background: #fde68a; } .pr-chip.more { background: var(--primary-soft, #e6f4f1); color: var(--primary); }
   `]
 })
 
@@ -506,6 +531,7 @@ export class DashboardComponent implements OnInit {
   feeTotal = signal(0);
   attendancePct = signal(0);
   attendanceMarked = signal(false);
+  registers = signal<{ total: number; marked: number; pending: any[] } | null>(null);
   attendanceTrend = signal<{ date: string; pct: number }[]>([]);
   attendanceBreakdown = signal<AttendanceBreakdown>({ present: 0, late: 0, absent: 0, leave: 0 });
   attendanceBreakdownAvailable = signal(false);
@@ -583,6 +609,16 @@ export class DashboardComponent implements OnInit {
       this.distributionLoading.set(false);
       return;
     }
+
+    // Which class registers are still open today. Roles without attendance access get a 403 and keep the simple pill.
+    const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    this.api.getAttendanceOverview(this.ctx.schoolId, this.ctx.academicYearId, today).subscribe({
+      next: rows => {
+        const all = rows ?? [];
+        this.registers.set({ total: all.length, marked: all.filter((x: any) => x.marked).length, pending: all.filter((x: any) => !x.marked) });
+      },
+      error: () => this.registers.set(null)
+    });
 
     this.api.getDashboardStats(this.ctx.schoolId, this.ctx.academicYearId).subscribe({
       next: data => {
