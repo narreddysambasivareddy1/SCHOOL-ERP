@@ -126,7 +126,7 @@ export class HomeworkComponent implements OnInit {
   submitting = signal<string | null>(null);
 
   constructor(private api: ApiService, public ctx: SchoolContextService, private auth: AuthService) {
-    this.canCreate = this.auth.hasRole('SchoolAdmin') || this.auth.hasRole('PlatformSuperAdmin') || this.auth.hasRole('Teacher');
+    this.canCreate = ['SchoolAdmin', 'OrganizationAdmin', 'PlatformSuperAdmin'].some(r => this.auth.hasRole(r)) || this.auth.hasRole('Teacher');
     this.isStudent = this.auth.hasRole('Student') && !this.canCreate;
   }
 

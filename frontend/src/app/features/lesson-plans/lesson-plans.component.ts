@@ -209,8 +209,8 @@ export class LessonPlansComponent implements OnInit {
   error = signal<string | null>(null);
 
   constructor(private api: ApiService, public ctx: SchoolContextService, auth: AuthService) {
-    this.canEdit = auth.hasRole('SchoolAdmin') || auth.hasRole('Teacher');
-    this.isAdmin = auth.hasRole('SchoolAdmin');
+    this.canEdit = ['SchoolAdmin', 'OrganizationAdmin', 'PlatformSuperAdmin'].some(r => auth.hasRole(r)) || auth.hasRole('Teacher');
+    this.isAdmin = ['SchoolAdmin', 'OrganizationAdmin', 'PlatformSuperAdmin'].some(r => auth.hasRole(r));
     const d = new Date();
     const iso = d.getDay() === 0 ? 7 : d.getDay();
     d.setDate(d.getDate() - (iso - 1) + (auth.hasRole('Parent') || auth.hasRole('Student') ? 7 : 0));

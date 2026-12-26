@@ -31,7 +31,7 @@ import { SchoolContextService } from '../../core/services/school-context.service
       @if (!error()) { <div class="empty">No announcements yet this term.</div> }
     }
     }
-    @if (auth.hasRole('SchoolAdmin') || auth.hasRole('Teacher')) {
+    @if (canCompose) {
       <p><a routerLink="/communications">Compose a message</a></p>
     }
   `,
@@ -45,10 +45,12 @@ import { SchoolContextService } from '../../core/services/school-context.service
 })
 export class AnnouncementsComponent implements OnInit {
   items = signal<any[]>([]);
+  canCompose = false;
   loading = signal(true);
   error = signal<string | null>(null);
   constructor(public auth: AuthService, private api: ApiService, private ctx: SchoolContextService) {}
   ngOnInit() {
+    this.canCompose = ['SchoolAdmin', 'OrganizationAdmin', 'PlatformSuperAdmin', 'Teacher'].some(r => this.auth.hasRole(r));
     if (!this.ctx.schoolId) { this.loading.set(false); return; }
     this.loading.set(true);
     this.error.set(null);

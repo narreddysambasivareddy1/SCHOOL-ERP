@@ -123,7 +123,7 @@ export class DiaryComponent implements OnInit {
   error = signal<string | null>(null);
 
   constructor(private api: ApiService, public ctx: SchoolContextService, auth: AuthService) {
-    this.admin = auth.hasRole('SchoolAdmin');
+    this.admin = ['SchoolAdmin', 'OrganizationAdmin', 'PlatformSuperAdmin'].some(r => auth.hasRole(r));
     this.canEdit = this.admin || auth.hasRole('Teacher');
   }
 

@@ -617,7 +617,7 @@ export class RegistrationsComponent implements OnInit, OnDestroy {
   form: any = this.blank();
 
   constructor(private api: ApiService, public ctx: SchoolContextService, auth: AuthService, private route: ActivatedRoute) {
-    this.canDecide = auth.hasRole('SchoolAdmin') || auth.hasRole('PlatformSuperAdmin') || auth.hasRole('AdmissionOfficer');
+    this.canDecide = ['SchoolAdmin', 'OrganizationAdmin', 'PlatformSuperAdmin'].some(r => auth.hasRole(r)) || auth.hasRole('AdmissionOfficer');
   }
 
   ngOnInit() {

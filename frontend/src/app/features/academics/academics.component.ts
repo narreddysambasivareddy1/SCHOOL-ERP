@@ -250,7 +250,7 @@ export class AcademicsComponent implements OnInit {
   subject = { name: '', code: '', isLanguage: false };
 
   constructor(private api: ApiService, public ctx: SchoolContextService, auth: AuthService) {
-    this.isAdmin = auth.hasRole('SchoolAdmin') || auth.hasRole('PlatformSuperAdmin');
+    this.isAdmin = ['SchoolAdmin', 'OrganizationAdmin', 'PlatformSuperAdmin'].some(r => auth.hasRole(r));
   }
 
   ngOnInit() {

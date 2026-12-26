@@ -300,10 +300,10 @@ export class AttendanceComponent implements OnInit {
   corrections = signal<any[]>([]);
   correctionCode: Record<string, string> = {};
   correctionReason: Record<string, string> = {};
-  get canApprove() { return this.auth.hasRole('SchoolAdmin') || this.auth.hasRole('PlatformSuperAdmin') || this.auth.hasRole('AttendanceOfficer'); }
+  get canApprove() { return ['SchoolAdmin', 'OrganizationAdmin', 'PlatformSuperAdmin'].some(r => this.auth.hasRole(r)) || this.auth.hasRole('AttendanceOfficer'); }
 
   get canLoad() { return this.selectedClassId && this.selectedSectionId && this.selectedDate; }
-  get canMark() { return this.auth.hasRole('SchoolAdmin') || this.auth.hasRole('PlatformSuperAdmin') || this.auth.hasRole('Teacher') || this.auth.hasRole('AttendanceOfficer'); }
+  get canMark() { return ['SchoolAdmin', 'OrganizationAdmin', 'PlatformSuperAdmin'].some(r => this.auth.hasRole(r)) || this.auth.hasRole('Teacher') || this.auth.hasRole('AttendanceOfficer'); }
   get isViewer() { return this.auth.hasRole('Student') || this.auth.hasRole('Parent'); }
   get presentCount() { return this.markRows().filter(r => r.code === 'Present').length; }
   get absentCount() { return this.markRows().filter(r => r.code === 'Absent').length; }

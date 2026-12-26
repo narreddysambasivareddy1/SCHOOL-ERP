@@ -218,7 +218,7 @@ export class TimetableComponent implements OnInit {
     { name: 'M1', sortOrder: 1, startTime: '08:00', endTime: '08:45', band: 'Morning' };
 
   constructor(private api: ApiService, public ctx: SchoolContextService, auth: AuthService) {
-    this.admin = auth.hasRole('SchoolAdmin') || auth.hasRole('PlatformSuperAdmin');
+    this.admin = ['SchoolAdmin', 'OrganizationAdmin', 'PlatformSuperAdmin'].some(r => auth.hasRole(r));
   }
 
   ngOnInit() {

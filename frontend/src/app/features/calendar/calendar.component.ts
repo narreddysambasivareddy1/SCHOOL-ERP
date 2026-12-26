@@ -75,7 +75,7 @@ export class CalendarComponent implements OnInit {
   constructor(private api: ApiService, public ctx: SchoolContextService, private auth: AuthService) {}
 
   ngOnInit() {
-    this.canPublish = this.auth.hasRole('SchoolAdmin') || this.auth.hasRole('PlatformSuperAdmin') || this.auth.hasRole('Teacher');
+    this.canPublish = ['SchoolAdmin', 'OrganizationAdmin', 'PlatformSuperAdmin'].some(r => this.auth.hasRole(r)) || this.auth.hasRole('Teacher');
     if (!this.ctx.schoolId) { this.loading.set(false); return; }
     this.api.getAcademicYears(this.ctx.schoolId).subscribe({
       next: list => {

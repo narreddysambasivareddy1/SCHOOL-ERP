@@ -162,7 +162,7 @@ export class TransportComponent implements OnInit {
   constructor(private http: HttpClient, private api: ApiService, private ctx: SchoolContextService, private auth: AuthService) {}
 
   ngOnInit() {
-    this.canManage = this.auth.hasRole('SchoolAdmin') || this.auth.hasRole('PlatformSuperAdmin') || this.auth.hasRole('TransportManager');
+    this.canManage = ['SchoolAdmin', 'OrganizationAdmin', 'PlatformSuperAdmin'].some(r => this.auth.hasRole(r)) || this.auth.hasRole('TransportManager');
     this.reload();
   }
 
