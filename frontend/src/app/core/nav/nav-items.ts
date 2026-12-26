@@ -69,3 +69,13 @@ export function navGroupsFor(userRoles: string[]): { name: string; items: NavIte
   }
   return groups.sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
 }
+
+/** Stronger shades of the group colours, used for headings, accents and buttons on the page itself. */
+export const GROUP_ACCENTS: Record<string, string> = {
+  'Home': '#d97706', 'Admissions': '#0e7490', 'People': '#0369a1', 'Academics': '#047857',
+  'Finance': '#c2410c', 'Communication': '#be185d', 'Operations': '#4d7c0f', 'Administration': '#6d28d9'
+};
+
+export function groupAccent(name: string): string {
+  return GROUP_ACCENTS[name] ?? '#17365d';
+}

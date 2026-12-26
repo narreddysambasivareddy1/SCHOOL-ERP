@@ -8,7 +8,7 @@ import { ApiService } from '../core/services/api.service';
 import { EnquiryAlertService } from '../core/services/enquiry-alert.service';
 import { ThemeService } from '../core/services/theme.service';
 import { filter } from 'rxjs';
-import { ALL_NAV, NavItem, groupColor, navGroupsFor } from '../core/nav/nav-items';
+import { ALL_NAV, NavItem, groupColor, navGroupsFor, groupAccent } from '../core/nav/nav-items';
 
 
 @Component({
@@ -137,7 +137,7 @@ import { ALL_NAV, NavItem, groupColor, navGroupsFor } from '../core/nav/nav-item
           <div class="sidebar-footer">EduCampus</div>
         </aside>
 
-        <main class="main-content">
+        <main class="main-content" [style.--page-accent]="pageAccent()" [attr.data-group]="currentGroup()">
           <router-outlet />
         </main>
       </div>
@@ -344,6 +344,7 @@ export class ShellComponent implements OnInit {
   );
   currentPage = computed(() => this.currentNavItem()?.label ?? 'Workspace');
   currentGroup = computed(() => this.currentNavItem()?.group ?? 'School ERP');
+  pageAccent = computed(() => groupAccent(this.currentGroup()));
 
   primaryRole = computed(() => {
     const roles = this.auth.user()?.roles ?? [];

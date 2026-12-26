@@ -772,3 +772,88 @@ html[data-theme="dark"] .p-select-option:hover {
   .main-content :is(input:not([type=checkbox]):not([type=radio]), select, textarea) { max-width: 100%; }
   .main-content :is(.row, .actions, .foot) > :is(button, a, p-button) { flex: 1 1 auto; }
 }
+
+/* ───────────────────────────────────────────────────────────────
+   One look for every screen (modelled on the Enquiry desk).
+   --page-accent is set by the shell from the menu group of the page.
+   ─────────────────────────────────────────────────────────────── */
+.main-content { --page-accent: #17365d; --accent-soft: color-mix(in srgb, var(--page-accent) 9%, var(--surface)); --accent-line: color-mix(in srgb, var(--page-accent) 28%, var(--line)); }
+
+/* Page header: soft tint, coloured stripe, coloured eyebrow */
+.main-content .page-header:not(.welcome) {
+  position: relative;
+  padding-left: 30px;
+  border-color: var(--accent-line);
+  background: linear-gradient(100deg, var(--accent-soft), var(--surface) 62%);
+  box-shadow: var(--shadow-sm);
+}
+.main-content .page-header:not(.welcome)::before {
+  content: ''; position: absolute; left: 0; top: 14px; bottom: 14px; width: 6px;
+  border-radius: 0 6px 6px 0; background: var(--page-accent);
+}
+.main-content .page-header .eyebrow { color: var(--page-accent) !important; font-weight: 800; letter-spacing: .12em; }
+.main-content .page-header:not(.welcome) h1 { color: var(--ink); }
+
+/* Summary tiles: every "kpis / stats / nums" strip gets the coloured-edge tile look */
+.main-content :is(.kpis, .stats-row, .nums, .summary, .totals) > :is(div, article, a, button) {
+  border: 1px solid var(--accent-line);
+  border-left: 5px solid var(--page-accent);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+.main-content :is(.kpis, .stats-row, .nums, .summary, .totals) strong { color: var(--ink); font-weight: 800; }
+
+/* Cards, panels, list items */
+.main-content :is(.card, .panel, .item, .kpi-card, .report-card, .plan-card) {
+  border: 1px solid var(--accent-line);
+  border-radius: 14px;
+  box-shadow: var(--shadow-sm);
+}
+.main-content .item { border-left: 5px solid color-mix(in srgb, var(--page-accent) 55%, var(--line)); background: var(--surface); }
+.main-content :is(.card, .panel) > :is(strong, h2, h3):first-child { color: var(--ink); }
+.main-content :is(.card, .panel) > :is(h2, h3):first-child { font-size: 14px; letter-spacing: .02em; }
+.main-content :is(.card, .panel, .item):hover { border-color: color-mix(in srgb, var(--page-accent) 55%, var(--line)); }
+
+/* Tables: tinted header, tinted hover, soft rows */
+.main-content table:not(.att-table) { border-color: var(--accent-line); }
+.main-content table:not(.att-table) th,
+.main-content .p-datatable .p-datatable-thead > tr > th {
+  background: var(--accent-soft) !important;
+  color: color-mix(in srgb, var(--page-accent) 80%, #334155) !important;
+  border-bottom: 1px solid var(--accent-line) !important;
+}
+.main-content table:not(.att-table) tbody tr:hover,
+.main-content .p-datatable .p-datatable-tbody > tr:hover { background: var(--accent-soft) !important; }
+.main-content table:not(.att-table) td:first-child { font-weight: 650; }
+
+/* Filter bars and fields */
+.main-content :is(.toolbar, .filter-bar, .filters) { border: 1px solid var(--accent-line); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow-sm); }
+.main-content :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), select) { min-height: 38px; border-radius: 10px; }
+.main-content :is(input, select, textarea):focus { border-color: var(--page-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--page-accent) 22%, transparent); outline: none; }
+.main-content :is(input[type=checkbox], input[type=radio]) { accent-color: var(--page-accent); }
+
+/* Buttons: primary ones take the page colour */
+.main-content :is(.btn-primary, .p-button:not(.p-button-outlined):not(.p-button-text):not(.p-button-secondary)) {
+  background: var(--page-accent) !important; border-color: var(--page-accent) !important; color: #fff !important; border-radius: 10px; font-weight: 700;
+}
+.main-content :is(.btn-primary, .p-button:not(.p-button-outlined):not(.p-button-text):not(.p-button-secondary)):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--page-accent) 85%, #000) !important;
+}
+.main-content :is(.btn-ghost, .ghost, .secondary, .p-button-outlined) { border-radius: 10px; font-weight: 650; }
+
+/* Pills / status tags */
+.main-content :is(.pill, .badge, .tag, .p-tag) { border-radius: 999px; font-weight: 800; }
+.main-content .pill:not(.done):not(.bad):not(.wait):not(.on) { background: var(--accent-soft); color: var(--page-accent); }
+
+/* Empty, loading, notices */
+.main-content .empty { border: 1px dashed var(--accent-line); border-radius: 14px; background: var(--surface); }
+.main-content .empty i { color: var(--page-accent); }
+.main-content :is(.ok, .alert, .notice) { border-radius: 12px; }
+
+/* Links */
+.main-content a:not(.p-button):not(.rb):not(.menu-item) { color: var(--page-accent); }
+
+@media (max-width: 700px) {
+  .main-content .page-header:not(.welcome) { padding: 18px 16px 18px 22px; }
+}
