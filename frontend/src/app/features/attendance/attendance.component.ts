@@ -59,39 +59,85 @@ interface AttendanceRow { studentId: string; studentName: string; code: string; 
         </div>
       }
     } @else {
-    <!-- Filters -->
-    <div class="filter-bar">
-      <div class="filter-group">
-        <label>Class</label>
-        <select [(ngModel)]="selectedClassId" (ngModelChange)="onClassChange($event)">
-          <option value="">Select class</option>
-          @for (c of classes(); track c.id) {
-            <option [value]="c.id">{{ c.name }}</option>
-          }
-        </select>
+    @if (view() === 'boxes') {
+      <div class="tiles">
+        <div class="tile t-all"><i class="pi pi-th-large" aria-hidden="true"></i><span>Sections</span><strong>{{ boxes().length }}</strong></div>
+        <div class="tile t-done"><i class="pi pi-check-circle" aria-hidden="true"></i><span>Marked</span><strong>{{ markedCount() }}</strong></div>
+        <div class="tile t-open"><i class="pi pi-clock" aria-hidden="true"></i><span>Not marked yet</span><strong>{{ boxes().length - markedCount() }}</strong></div>
+        <div class="tile t-pct"><i class="pi pi-percentage" aria-hidden="true"></i><span>Present in marked sections</span><strong>{{ presentPct() }}</strong></div>
       </div>
-      <div class="filter-group">
-        <label>Section</label>
-        <select [(ngModel)]="selectedSectionId" [disabled]="!selectedClassId">
-          <option value="">Select section</option>
-          @for (s of sections(); track s.id) {
-            <option [value]="s.id">{{ s.name }}</option>
-          }
-        </select>
+
+      <div class="filter-bar">
+        <div class="filter-group">
+          <label>Date</label>
+          <input type="date" [(ngModel)]="selectedDate" [max]="todayStr" (ngModelChange)="loadOverview()" />
+        </div>
+        <div class="filter-group">
+          <label>Class</label>
+          <select [ngModel]="classFilter()" (ngModelChange)="classFilter.set($event)">
+            <option value="">All classes</option>
+            @for (c of classes(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }
+          </select>
+        </div>
+        <div class="chips" role="group" aria-label="Filter by status">
+          <button type="button" [class.on]="statusFilter() === 'all'" (click)="statusFilter.set('all')">All</button>
+          <button type="button" [class.on]="statusFilter() === 'pending'" (click)="statusFilter.set('pending')">Not marked</button>
+          <button type="button" [class.on]="statusFilter() === 'marked'" (click)="statusFilter.set('marked')">Marked</button>
+        </div>
+        <button type="button" class="btn-ghost" (click)="loadOverview()" [disabled]="overviewLoading()"><i class="pi pi-refresh" aria-hidden="true"></i> Refresh</button>
       </div>
-      <div class="filter-group">
-        <label>Date</label>
-        <input type="date" [(ngModel)]="selectedDate" [max]="todayStr" />
+
+      @if (overviewError()) {
+        <div class="alert-error" role="alert">{{ overviewError() }} <button type="button" (click)="loadOverview()">Try again</button></div>
+      } @else if (overviewLoading()) {
+        <div class="skeleton" aria-busy="true" aria-label="Loading classes">@for (row of [1, 2, 3]; track row) { <span class="tall"></span> }</div>
+      } @else {
+        @for (g of groups(); track g.classId) {
+          <section class="cls-group">
+            <h2>{{ g.className }} @if (g.stage) { <em>{{ g.stage }}</em> }</h2>
+            <div class="boxes">
+              @for (b of g.boxes; track b.sectionId) {
+                <button type="button" class="box" [class.done]="b.marked" (click)="openBox(b)"
+                        [attr.aria-label]="g.className + ' section ' + b.sectionName + (b.marked ? ', marked' : ', not marked')">
+                  <div class="box-top">
+                    <strong>Section {{ b.sectionName }}</strong>
+                    <span class="state" [class.on]="b.marked">{{ b.marked ? 'Marked' : 'Not marked' }}</span>
+                  </div>
+                  <small>{{ b.enrolled }} students</small>
+                  @if (b.marked) {
+                    <div class="bar"><span [style.width.%]="pct(b)"></span></div>
+                    <div class="counts"><b class="p">{{ b.present }}</b> present <b class="a">{{ b.absent }}</b> absent <b class="l">{{ b.late }}</b> late</div>
+                    <small class="by">by {{ b.markedBy }}</small>
+                  } @else {
+                    <div class="cta">{{ canMark ? 'Tap to mark attendance' : 'Tap to view' }} <i class="pi pi-arrow-right" aria-hidden="true"></i></div>
+                  }
+                </button>
+              }
+            </div>
+          </section>
+        } @empty {
+          <div class="empty-state">
+            <i class="pi pi-th-large empty-icon" aria-hidden="true"></i>
+            <p>{{ boxes().length ? 'No sections match these filters.' : 'No sections to show. Add classes and sections, or ask an admin to assign you to a section.' }}</p>
+          </div>
+        }
+      }
+    } @else {
+      <div class="filter-bar">
+        <button type="button" class="btn-ghost" (click)="backToBoxes()"><i class="pi pi-arrow-left" aria-hidden="true"></i> All classes</button>
+        <div class="filter-group"><label>Register</label><div class="session-title">{{ sessionClass }} · Section {{ sessionSection }}</div></div>
+        <div class="filter-group">
+          <label>Date</label>
+          <input type="date" [(ngModel)]="selectedDate" [max]="todayStr" (ngModelChange)="loadAttendance()" />
+        </div>
       </div>
-      <button class="btn-primary" (click)="loadAttendance()" [disabled]="!canLoad || loadingSession()">
-        {{ loadingSession() ? 'Loading…' : 'View' }}
-      </button>
-    </div>
+    }
 
     @if (apiError()) {
       <div class="alert-error" role="alert">{{ apiError() }} <button type="button" (click)="retry()">Try again</button></div>
     }
 
+    @if (view() === 'register') {
     @if (loadingSession()) {
       <div class="skeleton" aria-busy="true" aria-label="Loading register">
         @for (row of [1, 2, 3, 4]; track row) { <span></span> }
@@ -200,11 +246,6 @@ interface AttendanceRow { studentId: string; studentName: string; code: string; 
       </div>
     }
 
-    @if (!session() && !notMarked() && !markingMode() && !loadingSession() && !apiError()) {
-      <div class="empty-state">
-        <i class="pi pi-check-square empty-icon" aria-hidden="true"></i>
-        <p>Select a class, section and date, then choose View.</p>
-      </div>
     }
     @if (canApprove && corrections().length) {
       <div class="session-card">
@@ -270,6 +311,33 @@ interface AttendanceRow { studentId: string; studentName: string; code: string; 
     .empty-state { display: grid; justify-items: center; text-align: center; padding: 48px 20px; color: var(--muted); }
     .empty-icon { font-size: 28px; color: var(--primary); margin-bottom: 8px; }
     .empty-state p { font-size: 13px; margin: 0 0 16px; }
+    .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+    .tile { --c: #047857; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; gap: 2px 10px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-left: 5px solid var(--c); border-radius: 14px; padding: 14px; box-shadow: var(--shadow-sm); }
+    .tile i { grid-row: span 2; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; font-size: 19px; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
+    .tile span { font-size: 12px; font-weight: 700; color: var(--muted); } .tile strong { font-size: 26px; line-height: 1; }
+    .t-all { --c: #0369a1; } .t-done { --c: #10b981; } .t-open { --c: #f59e0b; } .t-pct { --c: #7c3aed; }
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+    .chips button { height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--muted); font-weight: 650; font-size: 13px; cursor: pointer; }
+    .chips button.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .cls-group { margin-bottom: 18px; }
+    .cls-group h2 { margin: 0 0 8px; font-size: 15px; color: var(--navy); display: flex; gap: 8px; align-items: center; }
+    .cls-group h2 em { font-style: normal; font-size: 11px; font-weight: 800; padding: 2px 9px; border-radius: 999px; background: var(--primary-soft); color: var(--primary); }
+    .boxes { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+    .box { display: grid; gap: 6px; text-align: left; font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-left: 5px solid #f59e0b; border-radius: 14px; padding: 14px; box-shadow: var(--shadow-sm); cursor: pointer; transition: transform .12s, box-shadow .12s; }
+    .box:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+    .box:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+    .box.done { border-left-color: #10b981; }
+    .box-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .box small { color: var(--muted); }
+    .state { padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 800; background: #fef3c7; color: #b45309; white-space: nowrap; }
+    .state.on { background: var(--success-soft); color: var(--success); }
+    .bar { height: 8px; border-radius: 999px; background: var(--danger-soft); overflow: hidden; } .bar span { display: block; height: 100%; background: #10b981; }
+    .counts { font-size: 12px; color: var(--muted); } .counts b { margin-left: 4px; } .counts b:first-child { margin-left: 0; }
+    .counts .p { color: var(--success); } .counts .a { color: var(--danger); } .counts .l { color: var(--warn); }
+    .by { font-size: 11px; }
+    .cta { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 700; color: var(--primary); }
+    .skeleton .tall { height: 96px; }
+    @media (max-width: 800px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   `]
 })
 export class AttendanceComponent implements OnInit {
@@ -289,10 +357,41 @@ export class AttendanceComponent implements OnInit {
   children = signal<any[]>([]);
   selectedChild = '';
 
+  view = signal<'boxes' | 'register'>('boxes');
+  boxes = signal<any[]>([]);
+  overviewLoading = signal(false);
+  overviewError = signal<string | null>(null);
+  classFilter = signal('');
+  statusFilter = signal<'all' | 'pending' | 'marked'>('all');
+  private autoMark = false;
+
+  markedCount = computed(() => this.boxes().filter(b => b.marked).length);
+  presentPct = computed(() => {
+    const done = this.boxes().filter(b => b.marked && b.total > 0);
+    const total = done.reduce((n, b) => n + b.total, 0);
+    const present = done.reduce((n, b) => n + b.present, 0);
+    return total ? Math.round((present / total) * 100) + '%' : '—';
+  });
+  groups = computed(() => {
+    const cf = this.classFilter();
+    const sf = this.statusFilter();
+    const out: { classId: string; className: string; stage: string | null; boxes: any[] }[] = [];
+    for (const b of this.boxes()) {
+      if (cf && b.classId !== cf) continue;
+      if (sf === 'pending' && b.marked) continue;
+      if (sf === 'marked' && !b.marked) continue;
+      let g = out.find(x => x.classId === b.classId);
+      if (!g) { g = { classId: b.classId, className: b.className, stage: b.stage ?? null, boxes: [] }; out.push(g); }
+      g.boxes.push(b);
+    }
+    return out;
+  });
+
   selectedClassId = '';
   selectedSectionId = '';
-  selectedDate = new Date().toISOString().split('T')[0];
-  todayStr = new Date().toISOString().split('T')[0];
+  // Local date, so early-morning India time does not show yesterday.
+  todayStr = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  selectedDate = this.todayStr;
   sessionClass = '';
   sessionSection = '';
 
@@ -360,6 +459,42 @@ export class AttendanceComponent implements OnInit {
       return;
     }
     this.api.getClasses(this.ctx.schoolId).subscribe(c => this.classes.set(c));
+    this.loadOverview();
+  }
+
+  loadOverview() {
+    if (!this.ctx.schoolId) return;
+    this.overviewLoading.set(true);
+    this.overviewError.set(null);
+    this.api.getAttendanceOverview(this.ctx.schoolId, this.ctx.academicYearId, this.selectedDate).subscribe({
+      next: rows => { this.boxes.set(rows ?? []); this.overviewLoading.set(false); },
+      error: e => {
+        this.overviewLoading.set(false);
+        this.overviewError.set(e?.status === 403 ? 'Your role cannot open the class registers.' : 'Could not load the classes.');
+      }
+    });
+  }
+
+  pct(b: any): number { return b.total ? Math.round((b.present / b.total) * 100) : 0; }
+
+  openBox(b: any) {
+    this.selectedClassId = b.classId;
+    this.onClassChange(b.classId);
+    this.selectedSectionId = b.sectionId;
+    this.sessionClass = b.className;
+    this.sessionSection = b.sectionName;
+    this.autoMark = !b.marked && this.canMark;
+    this.view.set('register');
+    this.loadAttendance();
+  }
+
+  backToBoxes() {
+    this.view.set('boxes');
+    this.session.set(null);
+    this.notMarked.set(false);
+    this.markingMode.set(false);
+    this.apiError.set(null);
+    this.loadOverview();
   }
 
   loadOwn(studentId: string) {
@@ -412,7 +547,10 @@ export class AttendanceComponent implements OnInit {
         next: (s) => { this.session.set(s); this.loadingSession.set(false); },
         error: (e) => {
           this.loadingSession.set(false);
-          if (e.status === 404) { this.notMarked.set(true); }
+          if (e.status === 404) {
+            this.notMarked.set(true);
+            if (this.autoMark) { this.autoMark = false; this.startMarking(); }
+          }
           else { this.apiError.set(e?.error?.error ?? 'Failed to load attendance.'); }
         }
       });

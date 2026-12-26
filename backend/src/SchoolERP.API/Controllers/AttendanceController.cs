@@ -125,6 +125,75 @@ public class AttendanceController(AppDbContext db, Application.Interfaces.IAudit
         return Ok(students);
     }
 
+    /// <summary>
+    /// One row per section with its attendance state for a date: how many students, whether the register
+    /// was taken, and the present/absent/late counts. Teachers see only the sections they are assigned to.
+    /// </summary>
+    [HttpGet("overview")]
+    [Authorize(Roles = RoleNames.AttendanceStaff)]
+    public async Task<IActionResult> Overview(Guid schoolId, [FromQuery] Guid academicYearId,
+        [FromQuery] DateOnly date, CancellationToken ct)
+    {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
+        var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
+
+        var sections = await db.Sections
+            .Where(s => s.TenantId == tenantId && s.Class!.SchoolId == schoolId && s.Class.TenantId == tenantId)
+            .Select(s => new { s.Id, s.Name, s.ClassId, ClassName = s.Class!.Name, s.Class.SortOrder, s.Class.Stage })
+            .ToListAsync(ct);
+
+        if (!(StudentAccess.IsLeadership(User) || StudentAccess.InRole(User, "AttendanceOfficer")))
+        {
+            var userId = StudentAccess.UserId(User);
+            var allowed = userId is null
+                ? new List<Guid>()
+                : await db.TeacherAssignments
+                    .Where(a => a.TenantId == tenantId && a.IsActive && a.CanTakeAttendance
+                        && a.AcademicYearId == academicYearId && a.Employee!.UserId == userId
+                        && a.Employee.SchoolId == schoolId)
+                    .Select(a => a.SectionId).Distinct().ToListAsync(ct);
+            sections = sections.Where(s => allowed.Contains(s.Id)).ToList();
+        }
+
+        var enrolled = await db.StudentEnrollments
+            .Where(e => e.TenantId == tenantId && e.EffectiveTo == null && e.AcademicYearId == academicYearId
+                && e.Student!.SchoolId == schoolId && !e.Student.IsDeleted)
+            .GroupBy(e => e.SectionId)
+            .Select(g => new { SectionId = g.Key, Count = g.Count() })
+            .ToListAsync(ct);
+
+        var sessions = await db.AttendanceSessions
+            .Where(x => x.TenantId == tenantId && x.SchoolId == schoolId && x.Date == date)
+            .Select(x => new
+            {
+                x.SectionId, x.MarkedBy,
+                Total = x.Records.Count(),
+                Present = x.Records.Count(r => r.Code == AttendanceCode.Present),
+                Absent = x.Records.Count(r => r.Code == AttendanceCode.Absent),
+                Late = x.Records.Count(r => r.Code == AttendanceCode.Late)
+            })
+            .ToListAsync(ct);
+
+        var rows = sections
+            .OrderBy(s => s.SortOrder).ThenBy(s => s.ClassName).ThenBy(s => s.Name)
+            .Select(s =>
+            {
+                var done = sessions.FirstOrDefault(x => x.SectionId == s.Id);
+                return new
+                {
+                    classId = s.ClassId, className = s.ClassName, stage = s.Stage,
+                    sectionId = s.Id, sectionName = s.Name,
+                    enrolled = enrolled.FirstOrDefault(e => e.SectionId == s.Id)?.Count ?? 0,
+                    marked = done is not null,
+                    markedBy = done?.MarkedBy,
+                    total = done?.Total ?? 0, present = done?.Present ?? 0,
+                    absent = done?.Absent ?? 0, late = done?.Late ?? 0
+                };
+            }).ToList();
+        return Ok(rows);
+    }
+
     [HttpGet]
     [Authorize(Roles = RoleNames.AttendanceStaff)]
     public async Task<IActionResult> Get(Guid schoolId, [FromQuery] Guid classId,

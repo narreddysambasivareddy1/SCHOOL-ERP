@@ -202,6 +202,9 @@ export class ApiService {
   getAttendance(schoolId: string, classId: string, sectionId: string, date: string) {
     return this.http.get<any>(`${this.base}/schools/${schoolId}/attendance`, { params: { classId, sectionId, date } });
   }
+  getAttendanceOverview(schoolId: string, academicYearId: string, date: string) {
+    return this.http.get<any[]>(`${this.base}/schools/${schoolId}/attendance/overview`, { params: { academicYearId, date } });
+  }
   getAttendanceRoster(schoolId: string, academicYearId: string, classId: string, sectionId: string) {
     return this.http.get<{ studentId: string; studentCode: string; firstName: string; lastName: string }[]>(
       `${this.base}/schools/${schoolId}/attendance/roster`, { params: { academicYearId, classId, sectionId } });
