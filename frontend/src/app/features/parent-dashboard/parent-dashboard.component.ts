@@ -164,6 +164,14 @@ const CHILD_KEY = 'erp_active_child';
     @media (max-width: 900px) { .content-grid { grid-template-columns: 1fr; } .stats-row { grid-template-columns: 1fr; } }
     @media (max-width: 650px) { .welcome { align-items: flex-start; flex-direction: column; padding: 22px; } .shortcuts { grid-template-columns: repeat(2,minmax(0,1fr)); } .child-chip { flex-basis: 100%; } .panel-heading { align-items: flex-start; } }
     @media (prefers-reduced-motion: reduce) { .child-chip { transition: none; } }
+    .welcome { margin-bottom: 14px; padding: 16px 22px; border: 1px solid var(--line); border-left: 5px solid var(--primary); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow-sm); }
+    .welcome h1 { margin: 2px 0 4px; font-size: clamp(22px, 2.4vw, 28px); }
+    .primary-action { height: 38px; padding: 0 16px; border-radius: 999px; box-shadow: none; }
+    .stat-card { border-left: 5px solid var(--sc, var(--primary)); border-radius: 14px; }
+    .stat-card:nth-child(1) { --sc: #2563eb; } .stat-card:nth-child(2) { --sc: #059669; } .stat-card:nth-child(3) { --sc: #7c3aed; } .stat-card:nth-child(4) { --sc: #d97706; }
+    .stat-card > span:last-child small, .stat-card small { font-size: 12px; }
+    .panel { border-radius: 14px; }
+    .shortcuts a { border-radius: 999px; }
   `]
 })
 export class ParentDashboardComponent implements OnInit {

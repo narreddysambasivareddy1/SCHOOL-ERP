@@ -157,6 +157,14 @@ import { SchoolContextService } from '../../core/services/school-context.service
     .reg-card.done { border-left-color: #10b981; }
     .reg-card strong { color: var(--navy); font-size: 13px; } .reg-card small { color: var(--muted); font-size: 11px; }
     .reg-state { font-size: 12px; font-weight: 700; color: #b45309; } .reg-card.done .reg-state { color: #166534; }
+    .welcome { margin-bottom: 14px; padding: 16px 22px; border: 1px solid var(--line); border-left: 5px solid var(--primary); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow-sm); }
+    .welcome h1 { margin: 2px 0 4px; font-size: clamp(22px, 2.4vw, 28px); }
+    .primary-action { height: 38px; padding: 0 16px; border-radius: 999px; box-shadow: none; }
+    .stat-card { border-left: 5px solid var(--sc, var(--primary)); border-radius: 14px; }
+    .stat-card:nth-child(1) { --sc: #2563eb; } .stat-card:nth-child(2) { --sc: #059669; } .stat-card:nth-child(3) { --sc: #7c3aed; } .stat-card:nth-child(4) { --sc: #d97706; }
+    .stat-card > span:last-child small, .stat-card small { font-size: 12px; }
+    .panel { border-radius: 14px; }
+    .shortcuts a { border-radius: 999px; }
   `]
 })
 export class TeacherDashboardComponent implements OnInit {
