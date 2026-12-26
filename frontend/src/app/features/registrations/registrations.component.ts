@@ -561,6 +561,30 @@ type Section = 'dashboard' | 'register' | 'list' | 'documents' | 'fees' | 'confi
     .row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
     @media (max-width: 1100px) { .workspace, .metrics, .insight, .stepper { grid-template-columns: 1fr 1fr; } .rail { position: static; } }
     @media (max-width: 720px) { .hero, .workspace, .metrics, .insight, .stepper { display: flex; flex-direction: column; } .drawer { justify-content: stretch; } .bar-row { grid-template-columns: 1fr; } }
+    /* Enquiry-desk look */
+    .hero { border-left: 6px solid #0e7490; background: var(--surface); backdrop-filter: none; }
+    .hero h1 { font-size: 28px; }
+    .workspace { grid-template-columns: 1fr; }
+    .rail { position: static; flex-direction: row; flex-wrap: wrap; gap: 8px; padding: 10px; border-radius: 14px; background: var(--surface); backdrop-filter: none; box-shadow: var(--shadow-sm); }
+    .rail-label { display: none; }
+    .rail button { width: auto; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line); font-weight: 650; font-size: 13px; }
+    .rail button:hover { background: var(--primary-soft); }
+    .rail button.on { background: #0e7490; border-color: #0e7490; color: #fff; box-shadow: none; }
+    .metric { --c: #0e7490; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; gap: 2px 10px; align-items: center; border-left: 5px solid var(--c); border-radius: 14px; background: var(--surface); }
+    .metric::before { display: none; }
+    .metric i { grid-row: span 2; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; font-size: 19px; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
+    .metric span { font-size: 12px; font-weight: 700; }
+    .metric strong { font-size: 26px; line-height: 1; }
+    .metric:nth-child(2) { --c: #0369a1; } .metric:nth-child(3) { --c: #f59e0b; } .metric:nth-child(4) { --c: #c2410c; }
+    .metric:nth-child(5) { --c: #10b981; } .metric:nth-child(6) { --c: #ef4444; }
+    .metric:hover { box-shadow: 0 6px 18px rgba(15, 39, 68, .10); }
+    .panel { border-radius: 14px; backdrop-filter: none; background: var(--surface); box-shadow: var(--shadow-sm); border-left: 5px solid #0e7490; }
+    .lead { padding: 12px 14px; margin-bottom: 8px; border: 1px solid var(--line); border-left: 5px solid #0e7490; border-radius: 14px; background: var(--surface); }
+    .lead:hover { border-color: #0e7490; box-shadow: 0 6px 18px rgba(15, 39, 68, .10); }
+    .lead .avatar { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; flex: none; background: #cffafe; color: #0e7490; font-weight: 800; font-size: 12px; }
+    .track li.now { outline-color: #0e7490; }
+    .panel table tbody tr:hover { background: color-mix(in srgb, #0e7490 6%, transparent); }
+    @media (max-width: 1100px) { .metrics { grid-template-columns: 1fr 1fr; } }
   `]
 })
 export class RegistrationsComponent implements OnInit, OnDestroy {
