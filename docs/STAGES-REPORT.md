@@ -57,3 +57,6 @@ Not verified: the backend was not compiled and no backend tests were run in this
 Added Administration → Data import (`ImportController`, `ImportCatalog`, `features/import/data-import.component.ts`). Twelve kinds of master data, sample CSVs (`docs/import-samples/`), column matching with legacy-name guessing, check-before-save, all-or-nothing by default, audit entry per import. Guide: `docs/DATA-IMPORT.md`.
 
 Not verified: the backend code was not compiled and has no tests; the frontend builds. Excel files, historical transactions and one-click undo are not included.
+
+## Demo and data reset
+Settings → Demo and data reset (`MaintenanceController`, `data-reset.component.ts`). Backs up with pg_dump first (API image now installs postgresql-client; new `backups_data` volume), then either reloads the sample data or clears all school data keeping logins. Off unless `ALLOW_DATA_RESET=true`. Not compiled or run here; test on a copy first.

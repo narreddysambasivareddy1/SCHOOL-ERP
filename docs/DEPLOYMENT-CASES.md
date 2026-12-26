@@ -29,3 +29,12 @@ One code base serves every case below. What changes is the `.env` file, the data
 - Direct cloud object storage adapters.
 - Offline licence file and licence-driven feature switches. The branch menu hides by actual branch count, not by licence.
 - Hosting many separate databases from one running instance.
+
+## Resetting a demo server
+Settings → "Demo and data reset" (school and organization admins only).
+- Off by default. Add `ALLOW_DATA_RESET=true` to `.env` and run `docker compose up -d api` on a demo or test server. Leave it `false` on a live school.
+- Refused when the database holds more than one organization.
+- Needs a typed phrase. A `pg_dump` backup is taken first and saved in the `backups_data` volume (download it from the same screen). If the backup fails, nothing is changed.
+- **Reset to fresh sample data**: clears everything, including schools, users and changed passwords, and loads the standard demo school again. You are signed out.
+- **Clear all school data**: clears students, staff, classes, fees and every other record. Keeps the school, branches, academic years, integration keys and administrator logins. Uploaded files are not deleted.
+- Restore a backup: copy it into the db container, then run `pg_restore --clean --if-exists --no-owner -U <user> -d <db>` on it, then restart the API. `scripts/deploy.sh restore <file>` does this on Linux.

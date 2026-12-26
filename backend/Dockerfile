@@ -15,7 +15,9 @@ COPY --from=build /app/publish .
 # Create the uploads directory with correct ownership before dropping privileges.
 # The named Docker volume will be mounted here; creating it in the image ensures
 # the directory exists even on first run before the volume is populated.
-RUN mkdir -p /app/private-uploads && chown -R appuser:appgroup /app
+# pg_dump is used for the automatic backup before a data reset (Settings > Demo and data reset).
+RUN apt-get update && apt-get install -y --no-install-recommends postgresql-client && rm -rf /var/lib/apt/lists/*
+RUN mkdir -p /app/private-uploads /app/backups && chown -R appuser:appgroup /app
 USER appuser
 EXPOSE 8080
 ENV ASPNETCORE_URLS=http://+:8080

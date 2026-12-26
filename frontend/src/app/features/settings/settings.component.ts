@@ -5,11 +5,12 @@ import { RouterLink } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
 import { SchoolContextService } from '../../core/services/school-context.service';
 import { ThemeService } from '../../core/services/theme.service';
+import { DataResetComponent } from './data-reset.component';
 
 @Component({
   selector: 'app-settings',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, DataResetComponent],
   template: `
     <div class="page-header">
       <div class="eyebrow">ADMINISTRATION</div>
@@ -60,6 +61,7 @@ import { ThemeService } from '../../core/services/theme.service';
       </form>
       <p><a routerLink="/integrations">Open integrations</a></p>
     }
+    <app-data-reset />
   `,
   styles: [`
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; margin-bottom: 16px; }
