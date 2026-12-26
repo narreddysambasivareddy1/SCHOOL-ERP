@@ -384,7 +384,11 @@ export class ShellComponent implements OnInit {
         const changed = path !== this.currentRoute();
         this.currentRoute.set(path);
         // The page scrolls inside <main>, so start every new page at the top.
-        if (changed) document.querySelector<HTMLElement>('main.main-content')?.scrollTo({ top: 0, left: 0 });
+        if (changed) {
+          document.querySelector<HTMLElement>('main.main-content')?.scrollTo({ top: 0, left: 0 });
+          window.scrollTo({ top: 0, left: 0 });
+          document.scrollingElement?.scrollTo({ top: 0, left: 0 });
+        }
       });
     this.enquiryAlerts.start();
     if (!this.ctx.schoolId) return;
