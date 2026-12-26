@@ -795,14 +795,14 @@ html[data-theme="dark"] .p-select-option:hover {
 .main-content .page-header:not(.welcome) h1 { color: var(--ink); }
 
 /* Summary tiles: every "kpis / stats / nums" strip gets the coloured-edge tile look */
-.main-content :is(.kpis, .stats-row, .nums, .summary, .totals) > :is(div, article, a, button) {
+.main-content :is(.kpis, .stats-row, .nums, .summary, .totals, .metrics) > :is(div, article, a, button) {
   border: 1px solid var(--accent-line);
   border-left: 5px solid var(--page-accent);
   border-radius: 14px;
   background: var(--surface);
   box-shadow: var(--shadow-sm);
 }
-.main-content :is(.kpis, .stats-row, .nums, .summary, .totals) strong { color: var(--ink); font-weight: 800; }
+.main-content :is(.kpis, .stats-row, .nums, .summary, .totals, .metrics) strong { color: var(--ink); font-weight: 800; }
 
 /* Cards, panels, list items */
 .main-content :is(.card, .panel, .item, .kpi-card, .report-card, .plan-card) {
