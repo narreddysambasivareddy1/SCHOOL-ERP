@@ -75,6 +75,12 @@ interface Assignment {
             <div class="fg">
               <label>Class name *<input [(ngModel)]="klass.name" name="className" required placeholder="e.g. Grade 5" /></label>
               <label>Sort order<input type="number" [(ngModel)]="klass.sortOrder" name="classSort" /></label>
+              <label class="full">Stage
+                <select [(ngModel)]="klass.stage" name="classStage">
+                  <option value="">Not set</option>
+                  @for (st of stages; track st) { <option [value]="st">{{ st }}</option> }
+                </select>
+              </label>
             </div>
             <div class="actions">
               @if (editingClassId) { <button type="button" class="ghost" (click)="clearClass()">Cancel</button> }
@@ -103,7 +109,7 @@ interface Assignment {
           <h2>Classes and their sections</h2>
           @for (row of classes(); track row.id) {
             <div class="cls">
-              <div class="cls-head"><strong>{{ row.name }}</strong><button type="button" class="chip-edit" (click)="editClass(row)"><i class="pi pi-pencil" aria-hidden="true"></i> Edit</button></div>
+              <div class="cls-head"><strong>{{ row.name }}@if (row.stage) { <em class="stage">{{ row.stage }}</em> }</strong><button type="button" class="chip-edit" (click)="editClass(row)"><i class="pi pi-pencil" aria-hidden="true"></i> Edit</button></div>
               <div class="chips">
                 @for (sec of row.sections || []; track sec.id) {
                   <button type="button" class="chip-edit" (click)="editSection(row.id, sec)">Section {{ sec.name }} <em>{{ sec.capacity }}</em></button>
@@ -311,6 +317,7 @@ interface Assignment {
     .chip-edit { display: inline-flex; gap: 6px; align-items: center; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; font-size: 12px; font-weight: 650; cursor: pointer; }
     .chip-edit:hover { border-color: var(--page-accent, #047857); }
     .chip-edit em { font-style: normal; font-size: 11px; color: var(--muted); }
+    .stage { margin-left: 8px; padding: 2px 8px; border-radius: 999px; font-style: normal; font-size: 11px; font-weight: 800; background: var(--primary-soft); color: var(--primary); }
     .cls { padding: 10px 0; border-bottom: 1px solid var(--line); }
     .cls:last-child { border-bottom: 0; }
     .cls-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
@@ -343,7 +350,8 @@ export class AcademicsComponent implements OnInit {
   editingSectionId = '';
   editingSubjectId = '';
   year = { name: '', startDate: '', endDate: '', isCurrent: false };
-  klass = { name: '', sortOrder: 0 };
+  klass = { name: '', sortOrder: 0, stage: '' };
+  stages = ['Pre-primary', 'Primary', 'Middle', 'High', 'Senior secondary'];
   section = { classId: '', name: '', capacity: 40 };
   subject = { name: '', code: '', isLanguage: false };
 
@@ -376,8 +384,8 @@ export class AcademicsComponent implements OnInit {
     this.year = { name: row.name, startDate: String(row.startDate).slice(0, 10), endDate: String(row.endDate).slice(0, 10), isCurrent: !!row.isCurrent };
   }
   clearYear() { this.editingYearId = ''; this.year = { name: '', startDate: '', endDate: '', isCurrent: false }; }
-  editClass(row: any) { this.editingClassId = row.id; this.klass = { name: row.name, sortOrder: row.sortOrder }; }
-  clearClass() { this.editingClassId = ''; this.klass = { name: '', sortOrder: 0 }; }
+  editClass(row: any) { this.editingClassId = row.id; this.klass = { name: row.name, sortOrder: row.sortOrder, stage: row.stage ?? '' }; }
+  clearClass() { this.editingClassId = ''; this.klass = { name: '', sortOrder: 0, stage: '' }; }
   editSection(classId: string, row: any) {
     this.editingSectionId = row.id;
     this.section = { classId, name: row.name, capacity: row.capacity };

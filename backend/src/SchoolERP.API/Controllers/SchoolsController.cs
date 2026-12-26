@@ -11,7 +11,7 @@ namespace SchoolERP.API.Controllers;
 
 public record UpdateSchoolRequest(string Name, string? PrimaryColor, string TimeZone, string DefaultLanguage, string Locale, string Currency);
 public record SaveAcademicYearRequest(string Name, DateOnly StartDate, DateOnly EndDate, bool IsCurrent);
-public record SaveClassRequest(string Name, int SortOrder);
+public record SaveClassRequest(string Name, int SortOrder, string? Stage = null);
 public record SaveSectionRequest(string Name, int Capacity);
 public record SaveSubjectRequest(string Name, string Code, bool IsLanguage);
 
@@ -110,6 +110,17 @@ public class SchoolsController(AppDbContext db) : Controller
         return Ok(new { year.Id, year.Name, year.StartDate, year.EndDate, year.IsCurrent });
     }
 
+    private static readonly string[] Stages = ["Pre-primary", "Primary", "Middle", "High", "Senior secondary"];
+
+    private static string? NormalizeStage(string? value, out string? error)
+    {
+        error = null;
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        var match = Stages.FirstOrDefault(x => string.Equals(x, value.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (match is null) error = $"Stage must be one of: {string.Join(", ", Stages)}.";
+        return match;
+    }
+
     [HttpPost("{schoolId}/classes")]
     [Authorize(Roles = RoleNames.Leadership)]
     public async Task<IActionResult> CreateClass(Guid schoolId, [FromBody] SaveClassRequest req, CancellationToken ct)
@@ -117,10 +128,12 @@ public class SchoolsController(AppDbContext db) : Controller
         if (string.IsNullOrWhiteSpace(req.Name)) return BadRequest(new { error = "Class name is required." });
         var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         if (!await SchoolExists(schoolId, tenantId, ct)) return NotFound();
-        var row = new Class { TenantId = tenantId, SchoolId = schoolId, Name = req.Name.Trim(), SortOrder = req.SortOrder };
+        var stage = NormalizeStage(req.Stage, out var stageError);
+        if (stageError is not null) return BadRequest(new { error = stageError });
+        var row = new Class { TenantId = tenantId, SchoolId = schoolId, Name = req.Name.Trim(), SortOrder = req.SortOrder, Stage = stage };
         db.Classes.Add(row);
         await db.SaveChangesAsync(ct);
-        return Ok(new { row.Id, row.Name, row.SortOrder });
+        return Ok(new { row.Id, row.Name, row.SortOrder, row.Stage });
     }
 
     [HttpPut("{schoolId}/classes/{id:guid}")]
@@ -131,10 +144,13 @@ public class SchoolsController(AppDbContext db) : Controller
         var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         var row = await db.Classes.FirstOrDefaultAsync(c => c.Id == id && c.SchoolId == schoolId && c.TenantId == tenantId, ct);
         if (row is null) return NotFound();
+        var stage = NormalizeStage(req.Stage, out var stageError);
+        if (stageError is not null) return BadRequest(new { error = stageError });
         row.Name = req.Name.Trim();
         row.SortOrder = req.SortOrder;
+        row.Stage = stage;
         await db.SaveChangesAsync(ct);
-        return Ok(new { row.Id, row.Name, row.SortOrder });
+        return Ok(new { row.Id, row.Name, row.SortOrder, row.Stage });
     }
 
     [HttpPost("{schoolId}/classes/{classId:guid}/sections")]
@@ -235,7 +251,7 @@ public class SchoolsController(AppDbContext db) : Controller
             .Include(c => c.Sections)
             .Select(c => new
             {
-                c.Id, c.Name, c.SortOrder,
+                c.Id, c.Name, c.SortOrder, c.Stage,
                 sections = c.Sections.OrderBy(s => s.Name).Select(s => new { s.Id, s.Name, s.Capacity })
             })
             .ToListAsync(ct);

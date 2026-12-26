@@ -60,8 +60,9 @@ export function groupColor(name: string): string {
   return GROUP_COLORS[name] ?? '#c7d2fe';
 }
 
-export function navGroupsFor(userRoles: string[]): { name: string; items: NavItem[] }[] {
-  const items = ALL_NAV.filter(i => !i.roles || i.roles.some(r => userRoles.includes(r)));
+export function navGroupsFor(userRoles: string[], multiBranch = true): { name: string; items: NavItem[] }[] {
+  const items = ALL_NAV.filter(i => (multiBranch || i.route !== '/org-overview')
+    && (!i.roles || i.roles.some(r => userRoles.includes(r))));
   const order = ['Home','Admissions','People','Academics','Finance','Communication','Operations','Administration'];
   const groups: { name: string; items: NavItem[] }[] = [];
   for (const item of items) {

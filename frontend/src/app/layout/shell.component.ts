@@ -334,11 +334,14 @@ export class ShellComponent implements OnInit {
 
   visibleNav = computed(() => {
     const roles = this.auth.user()?.roles ?? [];
-    return ALL_NAV.filter(item => !item.roles || item.roles.some(r => roles.includes(r)));
+    // A single-school organization has nothing to compare, so the all-branches page is hidden.
+    const multiBranch = this.branches().length > 1;
+    return ALL_NAV.filter(item => (multiBranch || item.route !== '/org-overview')
+      && (!item.roles || item.roles.some(r => roles.includes(r))));
   });
   canOpenAnnouncements = computed(() => this.visibleNav().some(item => item.route === '/announcements'));
 
-  navGroups = computed(() => navGroupsFor(this.auth.user()?.roles ?? []));
+  navGroups = computed(() => navGroupsFor(this.auth.user()?.roles ?? [], this.branches().length > 1));
 
   filteredNav = computed(() => {
     const q = this.query().trim().toLowerCase();

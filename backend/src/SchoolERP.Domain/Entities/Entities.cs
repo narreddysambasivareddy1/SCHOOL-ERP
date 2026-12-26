@@ -154,6 +154,8 @@ public class Class : TenantEntity
     public School? School { get; set; }
     public string Name { get; set; } = string.Empty;
     public int SortOrder { get; set; }
+    /// <summary>Optional school stage: Pre-primary, Primary, Middle, High or Senior secondary.</summary>
+    public string? Stage { get; set; }
     public ICollection<Section> Sections { get; set; } = [];
 }
 
