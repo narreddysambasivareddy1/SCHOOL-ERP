@@ -144,7 +144,7 @@ public class AcademicDeskController(AcademicOpsService ops, AppDbContext db, IWe
         if (extension is not (".pdf" or ".png" or ".jpg" or ".jpeg" or ".webp") ||
             !await HasAllowedFileSignatureAsync(file, extension, ct))
             return BadRequest(new { error = "Only valid PDF, PNG, JPEG, or WebP diary scans are allowed." });
-        var dir = Path.Combine(env.ContentRootPath, "private-uploads", Tenant().ToString(), schoolId.ToString(), "diaries");
+        var dir = Path.Combine(PrivateStorage.Root(env), Tenant().ToString(), schoolId.ToString(), "diaries");
         Directory.CreateDirectory(dir);
         var safe = $"diary-{Guid.NewGuid():N}{extension}";
         var filePath = Path.Combine(dir, safe);
@@ -177,7 +177,7 @@ public class AcademicDeskController(AcademicOpsService ops, AppDbContext db, IWe
         var sections = await VisibleSectionsAsync(schoolId, diary.Date, ct);
         if (sections is not null && !sections.Contains(diary.SectionId)) return Forbid();
 
-        var root = Path.GetFullPath(Path.Combine(env.ContentRootPath, "private-uploads"));
+        var root = Path.GetFullPath(PrivateStorage.Root(env));
         var path = Path.GetFullPath(Path.Combine(root, diary.RelativePath));
         if (!path.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
             return BadRequest(new { error = "Invalid diary scan path." });

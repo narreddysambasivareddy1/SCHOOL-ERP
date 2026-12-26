@@ -43,3 +43,11 @@ Rebuild: `docker compose up -d --build` then `docker compose restart nginx`, har
 - Leave: see balances, apply twice for the same dates (second is refused).
 - Audit trail: do any change, the Actor column shows your email.
 - Integrations: edit a field, leave secret blank, Save, secret stays.
+
+## Multi-branch and deployment work (after Stage 8)
+
+Built: Principal (`OrganizationAdmin`) overview page, branch switcher, org-admin school session fix, demo branch "Bright Future Riverside Branch" and `principal@school.edu`, class Stage field (new migration `AddClassStage`), "All branches" hidden when there is one school, `STORAGE_ROOT` setting for uploads, `scripts/deploy.sh`, `docs/DEPLOYMENT-CASES.md`.
+
+Not built: pre-school observation assessment, cloud object storage adapters, licence-driven feature switches, many databases in one instance.
+
+Not verified: the backend was not compiled and no backend tests were run in this environment. The Docker build and `scripts\verify-backend.ps1` are the first real check. The new migration and seed run when the API starts, so take a database backup first.

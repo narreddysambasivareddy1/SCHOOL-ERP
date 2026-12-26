@@ -155,7 +155,7 @@ public class RegistrationsController(RegistrationService registrations, AppDbCon
         if (extension is not (".pdf" or ".png" or ".jpg" or ".jpeg" or ".webp")
             || !await HasAllowedFileSignatureAsync(file, extension, ct))
             return BadRequest(new { error = "Only valid PDF, PNG, JPEG, or WebP documents are allowed." });
-        var dir = Path.Combine(env.ContentRootPath, "private-uploads", Tenant().ToString(), schoolId.ToString(), id.ToString());
+        var dir = Path.Combine(PrivateStorage.Root(env), Tenant().ToString(), schoolId.ToString(), id.ToString());
         Directory.CreateDirectory(dir);
         var safe = $"{k}-{Guid.NewGuid():N}{extension}";
         var full = Path.Combine(dir, safe);
@@ -242,9 +242,9 @@ public class RegistrationsController(RegistrationService registrations, AppDbCon
 
     private string? ResolvePrivateFile(string relativePath)
     {
-        foreach (var folder in new[] { "private-uploads", "uploads" })
+        foreach (var rootPath in new[] { PrivateStorage.Root(env), Path.Combine(env.ContentRootPath, "uploads") })
         {
-            var root = Path.GetFullPath(Path.Combine(env.ContentRootPath, folder));
+            var root = Path.GetFullPath(rootPath);
             var path = Path.GetFullPath(Path.Combine(root, relativePath));
             var prefix = root.EndsWith(Path.DirectorySeparatorChar) ? root : root + Path.DirectorySeparatorChar;
             if (!path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return null;
