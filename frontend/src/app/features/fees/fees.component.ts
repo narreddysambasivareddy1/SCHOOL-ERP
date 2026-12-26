@@ -32,9 +32,9 @@ type Tab = 'collect' | 'dues' | 'structure';
 
     @if (canCollect) {
       <div class="fee-tabs" role="tablist">
-        <button type="button" role="tab" [class.on]="tab() === 'collect'" [attr.aria-selected]="tab() === 'collect'" (click)="tab.set('collect')">Collect payment</button>
-        <button type="button" role="tab" [class.on]="tab() === 'dues'" [attr.aria-selected]="tab() === 'dues'" (click)="openDues()">Dues</button>
-        <button type="button" role="tab" [class.on]="tab() === 'structure'" [attr.aria-selected]="tab() === 'structure'" (click)="openStructure()">Fee structure</button>
+        <button type="button" role="tab" [class.on]="tab() === 'collect'" [attr.aria-selected]="tab() === 'collect'" (click)="tab.set('collect')"><i class="pi pi-wallet" aria-hidden="true"></i> Collect payment</button>
+        <button type="button" role="tab" [class.on]="tab() === 'dues'" [attr.aria-selected]="tab() === 'dues'" (click)="openDues()"><i class="pi pi-exclamation-circle" aria-hidden="true"></i> Dues</button>
+        <button type="button" role="tab" [class.on]="tab() === 'structure'" [attr.aria-selected]="tab() === 'structure'" (click)="openStructure()"><i class="pi pi-sitemap" aria-hidden="true"></i> Fee structure</button>
       </div>
     } @else if (children().length > 1) {
       <div class="fee-toolbar">
@@ -72,6 +72,7 @@ type Tab = 'collect' | 'dues' | 'structure';
               @for (s of students(); track s.id) {
                 <li>
                   <button type="button" role="option" [attr.aria-selected]="s.id === studentId" [class.on]="s.id === studentId" (click)="choose(s)">
+                    <b class="av">{{ (s.firstName || '?').charAt(0) }}{{ (s.lastName || '').charAt(0) }}</b>
                     <strong>{{ s.firstName }} {{ s.lastName }}</strong>
                     <span>{{ s.studentCode }}@if (s.className) { · {{ s.className }} {{ s.sectionName }} }</span>
                   </button>
@@ -98,10 +99,10 @@ type Tab = 'collect' | 'dues' | 'structure';
               <p class="muted">No class fee amounts are saved for this academic year, so no balance can be shown.</p>
             } @else {
               <div class="fee-sums">
-                <div><small>Scheduled</small><strong>{{ schedule()!.total | money }}</strong></div>
-                <div><small>Paid</small><strong>{{ schedule()!.paid | money }}</strong></div>
-                <div [class.due]="schedule()!.outstanding > 0" [class.clear]="schedule()!.outstanding <= 0">
-                  <small>Outstanding</small><strong>{{ schedule()!.outstanding | money }}</strong>
+                <div class="ft ft-blue"><i class="pi pi-list" aria-hidden="true"></i><small>Scheduled</small><strong>{{ schedule()!.total | money }}</strong></div>
+                <div class="ft ft-green"><i class="pi pi-check-circle" aria-hidden="true"></i><small>Paid</small><strong>{{ schedule()!.paid | money }}</strong></div>
+                <div class="ft" [class.ft-amber]="schedule()!.outstanding > 0" [class.ft-green]="schedule()!.outstanding <= 0">
+                  <i class="pi pi-wallet" aria-hidden="true"></i><small>Outstanding</small><strong>{{ schedule()!.outstanding | money }}</strong>
                 </div>
               </div>
               <div class="fee-lines">
@@ -195,9 +196,9 @@ type Tab = 'collect' | 'dues' | 'structure';
           </div>
         } @else if (dues()) {
           <div class="fee-sums">
-            <div><small>Students with dues</small><strong>{{ dues()!.students.length }}</strong></div>
-            <div><small>Scheduled</small><strong>{{ dues()!.totalScheduled | money }}</strong></div>
-            <div class="due"><small>Outstanding</small><strong>{{ dues()!.totalOutstanding | money }}</strong></div>
+            <div class="ft ft-violet"><i class="pi pi-users" aria-hidden="true"></i><small>Students with dues</small><strong>{{ dues()!.students.length }}</strong></div>
+            <div class="ft ft-blue"><i class="pi pi-list" aria-hidden="true"></i><small>Scheduled</small><strong>{{ dues()!.totalScheduled | money }}</strong></div>
+            <div class="ft ft-amber"><i class="pi pi-exclamation-circle" aria-hidden="true"></i><small>Outstanding</small><strong>{{ dues()!.totalOutstanding | money }}</strong></div>
           </div>
           @if (!dues()!.students.length) {
             <div class="empty">
@@ -218,7 +219,7 @@ type Tab = 'collect' | 'dues' | 'structure';
                     <td class="num">{{ d.scheduled | money }}</td>
                     <td class="num">{{ d.paid | money }}</td>
                     <td class="num due-text">{{ d.outstanding | money }}</td>
-                    <td><button type="button" class="btn-ghost" (click)="collectFor(d)">Collect</button></td>
+                    <td><button type="button" class="btn-primary sm" (click)="collectFor(d)"><i class="pi pi-wallet" aria-hidden="true"></i> Collect</button></td>
                   </tr>
                 </ng-template>
               </p-table>
@@ -270,10 +271,10 @@ type Tab = 'collect' | 'dues' | 'structure';
   `,
   styles: [`
     :host { display: block; }
-    .fee-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
-    .fee-tabs button { border: 0; border-bottom: 3px solid transparent; background: transparent; color: var(--muted); padding: 10px 14px; font: inherit; font-weight: 650; cursor: pointer; }
-    .fee-tabs button.on { color: var(--primary); border-bottom-color: var(--primary); }
-    .fee-card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 14px; display: grid; gap: 12px; }
+    .fee-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .fee-tabs button { display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; box-shadow: var(--shadow-sm); }
+    .fee-tabs button.on { background: var(--page-accent, var(--primary)); border-color: var(--page-accent, var(--primary)); color: #fff; }
+    .fee-card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow-sm); padding: 16px; margin-bottom: 14px; display: grid; gap: 12px; }
     .fee-label, label { display: grid; gap: 4px; font-size: 12px; font-weight: 650; color: var(--muted); }
     .fee-input, select.fee-input { height: 38px; border: 1px solid var(--line); border-radius: 8px; padding: 0 10px; background: var(--surface); color: var(--ink); min-width: 0; font: inherit; font-size: 13px; }
     .fee-input.wide { width: 100%; max-width: 520px; }
@@ -285,13 +286,14 @@ type Tab = 'collect' | 'dues' | 'structure';
     .fee-student { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; }
     .fee-student strong { font-size: 16px; }
     .fee-sums { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
-    .fee-sums > div { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: grid; gap: 2px; }
-    .fee-sums small { color: var(--muted); font-size: 11px; font-weight: 650; }
-    .fee-sums strong { font-size: 18px; }
-    .fee-sums .due { border-color: var(--warn); background: var(--warn-soft); }
-    .fee-sums .due strong { color: var(--warn); }
-    .fee-sums .clear { border-color: var(--success); background: var(--success-soft); }
-    .fee-sums .clear strong { color: var(--success); }
+    .ft { --c: var(--primary); display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; gap: 2px 10px; align-items: center; padding: 14px; border: 1px solid var(--line); border-left: 5px solid var(--c); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow-sm); }
+    .ft i { grid-row: span 2; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; font-size: 18px; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
+    .ft small { color: var(--muted); font-size: 12px; font-weight: 700; }
+    .ft strong { font-size: 22px; line-height: 1.1; }
+    .ft-blue { --c: #2563eb; } .ft-green { --c: #059669; } .ft-amber { --c: #d97706; } .ft-violet { --c: #7c3aed; }
+    .av { display: inline-grid; place-items: center; flex: 0 0 auto; width: 32px; height: 32px; border-radius: 50%; background: var(--primary-soft); color: var(--primary); font-size: 12px; font-weight: 800; text-transform: uppercase; }
+    .fee-results button { align-items: center; }
+    .btn-primary.sm { height: 32px; padding: 0 12px; font-size: 12px; display: inline-flex; align-items: center; gap: 6px; }
     .fee-lines .line, .line { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
     .fee-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
     .btn-primary, .btn-ghost { height: 38px; border-radius: 8px; padding: 0 14px; font: inherit; font-weight: 650; cursor: pointer; }

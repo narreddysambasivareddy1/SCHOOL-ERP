@@ -53,9 +53,14 @@ interface StudentHit { id: string; firstName: string; lastName: string; studentC
         }
       </div>
     } @else if (exams().length) {
+      <div class="xtiles">
+        <div class="xt xt-blue"><i class="pi pi-file-edit" aria-hidden="true"></i><small>Examinations</small><strong>{{ visibleExams().length }}</strong></div>
+        <div class="xt xt-green"><i class="pi pi-check-circle" aria-hidden="true"></i><small>Published</small><strong>{{ publishedCount() }}</strong></div>
+        <div class="xt xt-amber"><i class="pi pi-pencil" aria-hidden="true"></i><small>Drafts</small><strong>{{ visibleExams().length - publishedCount() }}</strong></div>
+      </div>
       <div class="list">
         @for (e of visibleExams(); track e.id) {
-          <div class="item">
+          <div class="item" [class.pub]="e.isPublished">
             <div>
               <strong>{{ e.name }}</strong>
               <small>
@@ -239,7 +244,13 @@ interface StudentHit { id: string; firstName: string; lastName: string; studentC
     .btn-primary { border: 0; background: var(--primary); color: #fff; }
     .btn-primary:disabled, .btn-ghost:disabled { opacity: .55; cursor: not-allowed; }
     .btn-ghost { border: 1px solid var(--line); background: transparent; color: var(--ink); }
-    .list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+    .xtiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 14px; }
+    .xt { --c: var(--primary); display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; gap: 2px 10px; align-items: center; padding: 14px; border: 1px solid var(--line); border-left: 5px solid var(--c); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow-sm); }
+    .xt i { grid-row: span 2; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; font-size: 18px; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
+    .xt small { color: var(--muted); font-size: 12px; font-weight: 700; } .xt strong { font-size: 24px; line-height: 1.1; }
+    .xt-blue { --c: #2563eb; } .xt-green { --c: #059669; } .xt-amber { --c: #d97706; }
+    .item { border-left: 5px solid #d97706 !important; border-radius: 14px !important; } .item.pub { border-left-color: #059669 !important; }
+    .list flex-direction: column; gap: 8px; margin-bottom: 16px; }
     .item { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; box-shadow: var(--shadow-sm); }
     .actions { display: flex; gap: 8px; flex-wrap: wrap; }
     .item small { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; margin-top: 4px; }
@@ -327,6 +338,8 @@ export class ExaminationsComponent implements OnInit, OnDestroy {
   }
 
   enteredCount = computed(() => this.rows().filter(r => r.absent || (r.marks !== null && r.marks !== undefined && (r.marks as any) !== '')).length);
+
+  publishedCount(): number { return this.visibleExams().filter((e: any) => e.isPublished).length; }
 
   visibleExams() {
     const all = this.exams();
