@@ -20,6 +20,13 @@ import { AuthService } from '../../core/auth/auth.service';
       <div class="alert" role="alert">{{ error() }} <button type="button" class="retry" (click)="reload()">Try again</button></div>
     }
 
+    <div class="tiles">
+      <button type="button" class="tile" style="--c:#f59e0b" [class.on]="filter === 'Pending'" (click)="setFilter('Pending')"><i class="pi pi-clock" aria-hidden="true"></i><span class="t-label">Pending</span><strong>{{ countBy('Pending') }}</strong></button>
+      <button type="button" class="tile" style="--c:#10b981" [class.on]="filter === 'Approved'" (click)="setFilter('Approved')"><i class="pi pi-check-circle" aria-hidden="true"></i><span class="t-label">Approved</span><strong>{{ countBy('Approved') }}</strong></button>
+      <button type="button" class="tile" style="--c:#ef4444" [class.on]="filter === 'Rejected'" (click)="setFilter('Rejected')"><i class="pi pi-times-circle" aria-hidden="true"></i><span class="t-label">Rejected</span><strong>{{ countBy('Rejected') }}</strong></button>
+      <button type="button" class="tile" style="--c:#0369a1" [class.on]="filter === ''" (click)="setFilter('')"><i class="pi pi-list" aria-hidden="true"></i><span class="t-label">All requests</span><strong>{{ requests().length }}</strong></button>
+    </div>
+
     <div class="card">
       <strong>Leave balance {{ balance()?.year ?? '' }}</strong>
       @if (loading() && !balance() && !types().length) {
@@ -93,15 +100,13 @@ import { AuthService } from '../../core/auth/auth.service';
             <p>{{ canApprove ? 'Staff requests will show up here with a status you can approve or reject.' : 'After you submit leave, the request will show up here with its status.' }}</p>
           </div>
         }
-        @for (r of requests(); track r.id) {
-          <div class="item">
-            <div>
+        @for (r of shownRequests(); track r.id) {
+          <article class="req" [ngClass]="'s-' + r.status.toLowerCase()">
+            <span class="av">{{ initials(r.employee) }}</span>
+            <div class="rw">
               <div class="title-row">
                 <strong>{{ r.employee }}</strong>
-                <span [class]="'pill ' + leaveClass(r.status)">
-                  <i [class]="leaveIcon(r.status)" aria-hidden="true"></i>
-                  {{ r.status }}
-                </span>
+                <span [class]="'pill ' + leaveClass(r.status)"><i [class]="leaveIcon(r.status)" aria-hidden="true"></i> {{ r.status }}</span>
               </div>
               <small>{{ r.leaveType }} · {{ r.fromDate }} → {{ r.toDate }} · {{ dayCount(r) }} day(s){{ r.reason ? ' · ' + r.reason : '' }}</small>
             </div>
@@ -111,12 +116,26 @@ import { AuthService } from '../../core/auth/auth.service';
                 <button type="button" class="ghost" (click)="act(r.id, false)">Reject</button>
               </div>
             }
-          </div>
+          </article>
+        } @empty {
+          @if (requests().length) { <p class="muted">No {{ filter.toLowerCase() }} requests.</p> }
         }
       </div>
     }
   `,
   styles: [`
+    .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+    .tile { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; gap: 2px 10px; align-items: center; text-align: left; font: inherit; color: var(--ink); cursor: pointer; margin: 0;
+      background: var(--surface); border: 1px solid var(--line); border-left: 5px solid var(--c); border-radius: 14px; padding: 14px; box-shadow: var(--shadow-sm); }
+    .tile.on { outline: 2px solid var(--c); background: color-mix(in srgb, var(--c) 8%, var(--surface)); }
+    .tile i { grid-row: span 2; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; font-size: 20px; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
+    .t-label { font-size: 12px; font-weight: 700; color: var(--muted); }
+    .tile strong { font-size: 26px; line-height: 1; }
+    .req { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: center; margin-top: 10px; padding: 12px 14px; border: 1px solid var(--line); border-left: 5px solid #f59e0b; border-radius: 14px; background: var(--surface); }
+    .req.s-approved { border-left-color: #10b981; } .req.s-rejected { border-left-color: #ef4444; }
+    .av { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 13px; background: var(--page-accent, var(--primary)); }
+    .rw small { display: block; color: var(--muted); font-size: 12px; margin-top: 4px; }
+    @media (max-width: 900px) { .tiles { grid-template-columns: 1fr 1fr; } .req { grid-template-columns: 44px minmax(0, 1fr); } .req .actions { grid-column: 2; } }
     .muted { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
     .err { color: var(--danger); font-size: 12px; margin: 8px 0 0; }
     .bal { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-top: 10px; }
@@ -151,6 +170,11 @@ import { AuthService } from '../../core/auth/auth.service';
 export class LeaveComponent implements OnInit {
   types = signal<any[]>([]);
   balance = signal<any>(null);
+  filter = '';
+  countBy(status: string) { return this.requests().filter(r => r.status === status).length; }
+  setFilter(f: string) { this.filter = this.filter === f ? '' : f; }
+  shownRequests() { return this.filter ? this.requests().filter(r => r.status === this.filter) : this.requests(); }
+  initials(name: string) { return (name || '?').trim().split(/\s+/).slice(0, 2).map(p => p[0]?.toUpperCase()).join(''); }
   requests = signal<any[]>([]);
   error = signal<string | null>(null);
   notice = signal<string | null>(null);
