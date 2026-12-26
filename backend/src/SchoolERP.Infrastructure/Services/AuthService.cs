@@ -58,12 +58,37 @@ public class AuthService(AppDbContext db, IConfiguration config) : IAuthService
         await db.SaveChangesAsync(ct);
 
         var roles = activeAssignments.Select(r => r.Role!.Name).Distinct().ToList();
-        var token = GenerateToken(user.Id, user.Email, resolvedTenantId, roles, session);
+        // An organization-wide administrator (principal) works inside one school at a time, but the
+        // token carries no school claim, so every school of the organization stays reachable.
+        var organizationWide = activeAssignments.Any(r => r.Role!.Name == "OrganizationAdmin" && !r.SchoolId.HasValue && !r.CampusId.HasValue);
+        var token = GenerateToken(user.Id, user.Email, resolvedTenantId, roles, organizationWide ? null : session);
         var expiry = int.Parse(config["Jwt:ExpiryMinutes"] ?? "60");
 
         return new LoginResponse(token, "Bearer", expiry * 60,
             new UserDto(user.Id, user.Email, user.FirstName, user.LastName, roles),
             session);
+    }
+
+    public async Task<LoginResponse?> SwitchSchoolAsync(Guid userId, Guid tenantId, Guid schoolId, CancellationToken ct = default)
+    {
+        var user = await db.Users
+            .Include(u => u.UserRoles).ThenInclude(ur => ur.Role)
+            .FirstOrDefaultAsync(u => u.Id == userId && u.TenantId == tenantId && u.IsActive, ct);
+        if (user is null) return null;
+
+        var active = user.UserRoles.Where(r => r.ExpiresAt is null || r.ExpiresAt > DateTime.UtcNow).ToList();
+        var organizationWide = active.Any(r => r.Role!.Name == "OrganizationAdmin" && !r.SchoolId.HasValue && !r.CampusId.HasValue);
+        if (!organizationWide) return null;
+
+        var session = await BuildSchoolSessionAsync(user, tenantId, schoolId, null, ct);
+        if (session is null || session.SchoolId != schoolId) return null;
+
+        var roles = active.Where(r => !r.SchoolId.HasValue && !r.CampusId.HasValue)
+            .Select(r => r.Role!.Name).Distinct().ToList();
+        var token = GenerateToken(user.Id, user.Email, tenantId, roles, null);
+        var expiry = int.Parse(config["Jwt:ExpiryMinutes"] ?? "60");
+        return new LoginResponse(token, "Bearer", expiry * 60,
+            new UserDto(user.Id, user.Email, user.FirstName, user.LastName, roles), session);
     }
 
     private async Task<SchoolSessionDto?> BuildSchoolSessionAsync(
@@ -73,9 +98,9 @@ public class AuthService(AppDbContext db, IConfiguration config) : IAuthService
             .Where(r => r.ExpiresAt is null || r.ExpiresAt > DateTime.UtcNow)
             .ToList();
 
-        // Organization-wide administrators and provider administrators are not constrained
-        // to one school/campus session. School/campus roles receive a concrete session.
-        if (assignments.Any(r => r.Role!.Name is "OrganizationAdmin" or "PlatformSuperAdmin"))
+        // Provider administrators are not constrained to one school/campus session.
+        // Everyone else, including organization administrators, works inside one school at a time.
+        if (assignments.Any(r => r.Role!.Name is "PlatformSuperAdmin"))
             return null;
 
         var schoolQuery = db.Schools.Where(s => s.TenantId == tenantId && !s.IsDeleted);

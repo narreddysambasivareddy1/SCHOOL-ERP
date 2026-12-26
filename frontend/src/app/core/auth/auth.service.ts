@@ -89,6 +89,21 @@ export class AuthService {
     );
   }
 
+  /** Principal (organization administrator) moves to another school of the same organization. */
+  switchSchool(schoolId: string) {
+    return this.http.post<LoginResponse>(`${environment.apiUrl}/auth/switch-school`, { schoolId }).pipe(
+      tap(res => {
+        sessionStorage.setItem(TOKEN_KEY, res.accessToken);
+        sessionStorage.setItem(USER_KEY, JSON.stringify(res.user));
+        this._user.set(res.user);
+        if (res.school) {
+          sessionStorage.setItem(TENANT_KEY, res.school.tenantId);
+          this.school.set(this.toContext(res.school));
+        }
+      })
+    );
+  }
+
   dashboardRoute(): string {
     const roles = this._user()?.roles ?? [];
     if (roles.includes('Parent')) return '/parent/dashboard';

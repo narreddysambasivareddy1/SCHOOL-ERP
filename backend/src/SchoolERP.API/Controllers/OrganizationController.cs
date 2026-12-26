@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SchoolERP.API.Authorization;
 using SchoolERP.Domain.Entities;
+using SchoolERP.Domain.Enums;
 using SchoolERP.Application.Interfaces;
 using SchoolERP.Infrastructure.Data;
 
@@ -62,6 +63,86 @@ public class OrganizationController(
             userCount = await db.Users.CountAsync(u => u.TenantId == TenantId && !u.IsDeleted, ct),
             studentCount = await db.Students.CountAsync(s => s.TenantId == TenantId && schoolIds.Contains(s.SchoolId) && !s.IsDeleted, ct),
             staffCount = await db.Employees.CountAsync(e => e.TenantId == TenantId && schoolIds.Contains(e.SchoolId) && !e.IsDeleted, ct)
+        });
+    }
+
+    /// <summary>One row per school the caller may see, with the figures a principal compares across branches.</summary>
+    [HttpGet("overview")]
+    [Authorize(Roles = RoleNames.Leadership)]
+    public async Task<IActionResult> GetOverview(CancellationToken ct)
+    {
+        var schoolQuery = db.Schools.Where(s => s.TenantId == TenantId && !s.IsDeleted);
+        if (!IsOrganizationWide && SessionSchoolId.HasValue)
+            schoolQuery = schoolQuery.Where(s => s.Id == SessionSchoolId.Value);
+
+        var schools = await schoolQuery.OrderBy(s => s.Name)
+            .Select(s => new { s.Id, s.Name, s.PrimaryColor })
+            .ToListAsync(ct);
+        var schoolIds = schools.Select(s => s.Id).ToList();
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow.AddMinutes(330)); // school day in India time
+        var now = DateTime.UtcNow;
+        var monthStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+
+        var students = await db.Students
+            .Where(s => s.TenantId == TenantId && !s.IsDeleted && s.Status == StudentStatus.Active && schoolIds.Contains(s.SchoolId))
+            .GroupBy(s => s.SchoolId).Select(g => new { SchoolId = g.Key, Count = g.Count() }).ToListAsync(ct);
+        var staff = await db.Employees
+            .Where(e => e.TenantId == TenantId && !e.IsDeleted && e.Status == EmployeeStatus.Active && schoolIds.Contains(e.SchoolId))
+            .GroupBy(e => e.SchoolId).Select(g => new { SchoolId = g.Key, Count = g.Count() }).ToListAsync(ct);
+        var campuses = await db.Campuses
+            .Where(c => c.TenantId == TenantId && !c.IsDeleted && schoolIds.Contains(c.SchoolId))
+            .GroupBy(c => c.SchoolId).Select(g => new { SchoolId = g.Key, Count = g.Count() }).ToListAsync(ct);
+        var attendance = await db.StudentAttendances
+            .Where(a => a.TenantId == TenantId && !a.IsDeleted && a.Session!.Date == today && schoolIds.Contains(a.Session.SchoolId))
+            .GroupBy(a => a.Session!.SchoolId)
+            .Select(g => new
+            {
+                SchoolId = g.Key,
+                Marked = g.Count(),
+                Present = g.Count(x => x.Code == AttendanceCode.Present || x.Code == AttendanceCode.Late)
+            }).ToListAsync(ct);
+        var fees = await db.Payments
+            .Where(p => p.TenantId == TenantId && !p.IsDeleted && p.Status == PaymentStatus.Successful
+                        && p.PaidAt >= monthStart && schoolIds.Contains(p.SchoolId))
+            .GroupBy(p => p.SchoolId).Select(g => new { SchoolId = g.Key, Total = g.Sum(x => x.Amount) }).ToListAsync(ct);
+        var enquiries = await db.Enquiries
+            .Where(e => e.TenantId == TenantId && !e.IsDeleted && schoolIds.Contains(e.SchoolId)
+                        && (e.Status == EnquiryStatus.New || e.Status == EnquiryStatus.Contacted || e.Status == EnquiryStatus.SiteVisit))
+            .GroupBy(e => e.SchoolId).Select(g => new { SchoolId = g.Key, Count = g.Count() }).ToListAsync(ct);
+
+        var rows = schools.Select(s =>
+        {
+            var att = attendance.FirstOrDefault(a => a.SchoolId == s.Id);
+            return new
+            {
+                s.Id,
+                s.Name,
+                s.PrimaryColor,
+                campuses = campuses.FirstOrDefault(x => x.SchoolId == s.Id)?.Count ?? 0,
+                students = students.FirstOrDefault(x => x.SchoolId == s.Id)?.Count ?? 0,
+                staff = staff.FirstOrDefault(x => x.SchoolId == s.Id)?.Count ?? 0,
+                attendanceMarked = att?.Marked ?? 0,
+                attendancePresent = att?.Present ?? 0,
+                attendancePercent = att is { Marked: > 0 } ? Math.Round(att.Present * 100.0 / att.Marked, 1) : (double?)null,
+                feesCollectedThisMonth = fees.FirstOrDefault(x => x.SchoolId == s.Id)?.Total ?? 0m,
+                openEnquiries = enquiries.FirstOrDefault(x => x.SchoolId == s.Id)?.Count ?? 0
+            };
+        }).ToList();
+
+        return Ok(new
+        {
+            asOf = today,
+            organizationWide = IsOrganizationWide,
+            totals = new
+            {
+                schools = rows.Count,
+                students = rows.Sum(r => r.students),
+                staff = rows.Sum(r => r.staff),
+                feesCollectedThisMonth = rows.Sum(r => r.feesCollectedThisMonth),
+                openEnquiries = rows.Sum(r => r.openEnquiries)
+            },
+            schools = rows
         });
     }
 

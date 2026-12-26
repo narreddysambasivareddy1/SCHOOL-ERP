@@ -6,6 +6,9 @@ namespace SchoolERP.Application.Interfaces;
 public interface IAuthService
 {
     Task<LoginResponse?> LoginAsync(LoginRequest request, Guid? tenantId = null, CancellationToken ct = default);
+
+    /// <summary>Lets an organization-wide administrator (principal) move to another school of the same organization.</summary>
+    Task<LoginResponse?> SwitchSchoolAsync(Guid userId, Guid tenantId, Guid schoolId, CancellationToken ct = default);
 }
 
 public interface IStudentService

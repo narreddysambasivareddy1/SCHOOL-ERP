@@ -28,6 +28,7 @@ export class ApiService {
   updateOrganizationSchool(id: string, body: any) { return this.http.put<any>(`${this.base}/org/schools/${id}`, body); }
   deleteOrganizationSchool(id: string) { return this.http.delete<any>(`${this.base}/org/schools/${id}`); }
   getOrganizationDashboard() { return this.http.get<any>(`${this.base}/org/dashboard`); }
+  getOrganizationOverview() { return this.http.get<any>(`${this.base}/org/overview`); }
   getOrganizationProfile() { return this.http.get<any>(`${this.base}/org/profile`); }
   getOrganizationUsers(schoolId?: string) {
     const params = schoolId ? new HttpParams().set('schoolId', schoolId) : undefined;

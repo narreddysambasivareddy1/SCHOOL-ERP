@@ -51,6 +51,13 @@ import { ALL_NAV, NavItem, groupColor, navGroupsFor, groupAccent } from '../core
         </div>
 
         <div class="topbar-right">
+          @if (branches().length > 1) {
+            <select class="year-select branch-select" [ngModel]="ctx.schoolId" (ngModelChange)="onBranchChange($event)" aria-label="Branch" title="Switch branch">
+              @for (b of branches(); track b.id) {
+                <option [value]="b.id">{{ b.name }}</option>
+              }
+            </select>
+          }
           @if (years().length) {
             <select class="year-select" [ngModel]="ctx.academicYearId" (ngModelChange)="onYearChange($event)" aria-label="Academic year">
               @for (y of years(); track y.id) {
@@ -183,6 +190,7 @@ import { ALL_NAV, NavItem, groupColor, navGroupsFor, groupAccent } from '../core
     .route-context span { color: var(--muted); font-size: 10px; }
     .route-context strong { overflow: hidden; color: var(--navy); font-size: 13px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
     .topbar-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+    .branch-select { max-width: 220px; font-weight: 700; }
     .year-select { height: 40px; border: 1px solid var(--line); border-radius: 10px; padding: 0 10px; font-size: 14px; background: var(--surface); color: var(--ink); }
     .user-wrap { position: relative; }
     .user-btn { height: 40px; display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 0 10px 0 4px; cursor: pointer; }
@@ -322,6 +330,7 @@ export class ShellComponent implements OnInit {
   query = signal('');
   currentRoute = signal('');
   years = signal<{ id: string; name: string }[]>([]);
+  branches = signal<{ id: string; name: string }[]>([]);
 
   visibleNav = computed(() => {
     const roles = this.auth.user()?.roles ?? [];
@@ -391,10 +400,25 @@ export class ShellComponent implements OnInit {
         }
       });
     this.enquiryAlerts.start();
+    if (this.auth.hasRole('OrganizationAdmin')) {
+      this.api.getOrganizationSchools().subscribe({
+        next: list => this.branches.set((list ?? []).map((x: any) => ({ id: x.id, name: x.name }))),
+        error: () => this.branches.set([])
+      });
+    }
     if (!this.ctx.schoolId) return;
     this.api.getAcademicYears(this.ctx.schoolId).subscribe({
       next: (list) => this.years.set((list ?? []).map((y: any) => ({ id: y.id ?? y.Id, name: y.name ?? y.Name }))),
       error: () => this.years.set([])
+    });
+  }
+
+  onBranchChange(schoolId: string) {
+    if (!schoolId || schoolId === this.ctx.schoolId) return;
+    this.auth.switchSchool(schoolId).subscribe({
+      // Reload so every screen starts again from the chosen branch.
+      next: () => window.location.assign('/dashboard'),
+      error: () => this.branches.set([...this.branches()])
     });
   }
 

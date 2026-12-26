@@ -11,6 +11,7 @@ export interface NavItem {
 /** Single source of truth for the sidebar. Roles mirror the route guards. */
 export const ALL_NAV: NavItem[] = [
   { label: 'Dashboard', icon: 'pi pi-th-large', route: '/dashboard', group: 'Home', roles: Roles.officeDashboard },
+  { label: 'All branches', icon: 'pi pi-building', route: '/org-overview', group: 'Home', roles: ['OrganizationAdmin'] },
   { label: 'My dashboard', icon: 'pi pi-th-large', route: '/teacher/dashboard', group: 'Home', roles: Roles.teach },
   { label: 'My dashboard', icon: 'pi pi-th-large', route: '/student/dashboard', group: 'Home', roles: ['Student'] },
   { label: 'Family', icon: 'pi pi-home', route: '/parent/dashboard', group: 'Home', roles: ['Parent'] },

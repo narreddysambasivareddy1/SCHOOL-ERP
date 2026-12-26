@@ -112,6 +112,7 @@ public static partial class DbSeeder
         await SeedRichDemoAsync(db, tenantId, schoolId);
 
         await db.SaveChangesAsync();
+        await SeedBranchDemoAsync(db, tenantId, roles.ToList());
 
         Console.WriteLine("=== SEED COMPLETE ===");
         Console.WriteLine("School code: bright-future");
@@ -121,6 +122,7 @@ public static partial class DbSeeder
         Console.WriteLine("Teacher   : teacher@school.edu / Admin@1234");
         Console.WriteLine("Student   : student@school.edu / Admin@1234");
         Console.WriteLine("Parent    : parent@school.edu / Admin@1234");
+        Console.WriteLine("Principal : principal@school.edu / Admin@1234 (all branches)");
         Console.WriteLine("=====================");
     }
 
@@ -154,6 +156,61 @@ public static partial class DbSeeder
         }
 
         await AddPortalUsersAsync(db, tenant.Id, school.Id, ay.Id, roles, cls, section);
+        await db.SaveChangesAsync();
+        await SeedBranchDemoAsync(db, tenant.Id, roles);
+    }
+
+    /// <summary>
+    /// Demo for organizations with several branches: a second school (branch) and a principal
+    /// (organization administrator) who can see and switch between both. Safe to run on every start.
+    /// </summary>
+    private static async Task SeedBranchDemoAsync(AppDbContext db, Guid tenantId, List<Role> roles)
+    {
+        const string branchName = "Bright Future Riverside Branch";
+        var branch = await db.Schools.FirstOrDefaultAsync(s => s.TenantId == tenantId && s.Name == branchName);
+        if (branch is null)
+        {
+            branch = new School
+            {
+                Id = Guid.NewGuid(), TenantId = tenantId, Name = branchName,
+                PrimaryColor = "#0E7490", TimeZone = "Asia/Kolkata", DefaultLanguage = "en",
+                Locale = "en-IN", Currency = "INR"
+            };
+            db.Schools.Add(branch);
+            db.AcademicYears.Add(new AcademicYear
+            {
+                Id = Guid.NewGuid(), TenantId = tenantId, SchoolId = branch.Id,
+                Name = "2026-27", StartDate = new DateOnly(2026, 6, 1),
+                EndDate = new DateOnly(2027, 3, 31), IsCurrent = true
+            });
+            var grade = new Class { Id = Guid.NewGuid(), TenantId = tenantId, SchoolId = branch.Id, Name = "Grade 1", SortOrder = 1 };
+            db.Classes.Add(grade);
+            db.Sections.Add(new Section { Id = Guid.NewGuid(), TenantId = tenantId, ClassId = grade.Id, Name = "A", Capacity = 40 });
+        }
+
+        var principalRole = roles.FirstOrDefault(r => r.Name == "OrganizationAdmin");
+        if (principalRole is null)
+        {
+            principalRole = new Role { Id = Guid.NewGuid(), Name = "OrganizationAdmin", Description = "Organization-wide school and campus administrator" };
+            db.Roles.Add(principalRole);
+        }
+
+        if (!await db.Users.AnyAsync(u => u.TenantId == tenantId && u.Email == "principal@school.edu"))
+        {
+            var principal = new User
+            {
+                Id = Guid.NewGuid(), TenantId = tenantId, Email = "principal@school.edu",
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword("Admin@1234"),
+                FirstName = "Rohan", LastName = "Verma", IsActive = true
+            };
+            // No school or campus on the assignment: it applies to every branch of the organization.
+            principal.UserRoles.Add(new UserRole
+            {
+                Id = Guid.NewGuid(), UserId = principal.Id, RoleId = principalRole.Id, GrantedBy = "seed"
+            });
+            db.Users.Add(principal);
+        }
+
         await db.SaveChangesAsync();
     }
 
