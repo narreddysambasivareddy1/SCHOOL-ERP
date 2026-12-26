@@ -2,7 +2,6 @@ import { Component, ElementRef, OnDestroy, OnInit, signal, viewChild } from '@an
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
-import { TableLazyLoadEvent, TableModule } from 'primeng/table';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { TagModule } from 'primeng/tag';
@@ -20,19 +19,45 @@ interface EmployeeListDto {
 @Component({
   selector: 'app-staff-list',
   standalone: true,
-  imports: [CommonModule, FormsModule, TableModule, ButtonModule, InputTextModule, TagModule, DialogModule],
+  imports: [CommonModule, FormsModule, ButtonModule, InputTextModule, TagModule, DialogModule],
   template: `
     <div class="page-header">
       <div>
         <div class="eyebrow">HUMAN RESOURCES</div>
         <h1>Staff & HR</h1>
-        <p>Teachers and staff. Open a name to see the saved record and photo.</p>
+        <p>Teachers and staff. Open a person to see the full record, photo and salary.</p>
       </div>
       <p-button label="+ Add staff" (onClick)="openCreate()" [disabled]="!ctx.schoolId" />
     </div>
-    <div class="toolbar">
-      <input pInputText [(ngModel)]="search" placeholder="Search employee or department..." (input)="load()" />
+
+    <div class="tiles">
+      <button type="button" class="tile t-all" [class.on]="statusFilter === ''" (click)="setStatus('')">
+        <i class="pi pi-users" aria-hidden="true"></i><span class="t-label">All staff</span><strong>{{ summary().total }}</strong>
+      </button>
+      <button type="button" class="tile t-active" [class.on]="statusFilter === 'Active'" (click)="setStatus('Active')">
+        <i class="pi pi-check-circle" aria-hidden="true"></i><span class="t-label">Active</span><strong>{{ summary().active }}</strong>
+      </button>
+      <button type="button" class="tile t-inactive" [class.on]="statusFilter === 'Inactive'" (click)="setStatus('Inactive')">
+        <i class="pi pi-pause-circle" aria-hidden="true"></i><span class="t-label">Inactive</span><strong>{{ summary().inactive }}</strong>
+      </button>
+      <div class="tile t-dept">
+        <i class="pi pi-sitemap" aria-hidden="true"></i><span class="t-label">Departments</span><strong>{{ summary().departments }}</strong>
+      </div>
     </div>
+    @if (summary().partial) { <p class="hint">Counts cover the first 100 staff records.</p> }
+
+    <div class="toolbar2">
+      <div class="search">
+        <i class="pi pi-search" aria-hidden="true"></i>
+        <input type="search" [(ngModel)]="search" placeholder="Search name, employee code or department" aria-label="Search staff" (input)="onSearch()" />
+      </div>
+      <select [(ngModel)]="deptFilter" aria-label="Department">
+        <option value="">All departments</option>
+        @for (d of departments(); track d.id) { <option [value]="d.name">{{ d.name }}</option> }
+      </select>
+      <button type="button" class="ghost-btn" (click)="load()" [disabled]="loading()"><i class="pi pi-refresh" aria-hidden="true"></i> Refresh</button>
+    </div>
+
     @if (error()) {
       <div class="alert" role="alert">
         <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
@@ -42,43 +67,47 @@ interface EmployeeListDto {
         }
       </div>
     }
-    <p-table [value]="employees()" [loading]="loading()" [lazy]="true"
-             (onLazyLoad)="onLazy($event)" [totalRecords]="total()"
-             [rows]="25" [paginator]="true" [rowHover]="true" styleClass="p-datatable-sm">
-      <ng-template pTemplate="header">
-        <tr><th>Employee</th><th>Department</th><th>Designation</th><th>Status</th><th></th></tr>
-      </ng-template>
-      <ng-template pTemplate="body" let-e>
-        <tr class="staff-row">
-          <td>
-            <button type="button" class="person person-btn" (click)="openProfile(e)">
-              @if (e.photoUrl) {
-                <img class="avatar" [src]="e.photoUrl" alt="" />
-              } @else {
-                <div class="avatar">{{ e.firstName[0] }}{{ e.lastName[0] }}</div>
-              }
-              <div><strong>{{ e.firstName }} {{ e.lastName }}</strong><br><small>{{ e.employeeCode }}</small></div>
-            </button>
-          </td>
-          <td>{{ e.department ?? '—' }}</td>
-          <td>{{ e.designation ?? '—' }}</td>
-          <td><p-tag [value]="e.status" [severity]="e.status === 'Active' ? 'success' : 'warn'" [icon]="e.status === 'Active' ? 'pi pi-check' : 'pi pi-pause'" /></td>
-          <td class="row-action">
-            <p-button [label]="e.status === 'Active' ? 'Set inactive' : 'Set active'" [outlined]="true" size="small"
-              (onClick)="toggle(e)" />
-          </td>
-        </tr>
-      </ng-template>
-      <ng-template pTemplate="emptymessage">
-        <tr><td colspan="5">
-          <div class="empty">
-            <i class="pi pi-id-card" aria-hidden="true"></i>
-            <strong>{{ emptyTitle }}</strong>
-            <p>{{ emptyHint }}</p>
+
+    <div class="people">
+      @if (loading() && !employees().length) {
+        @for (n of [1,2,3]; track n) { <div class="skeleton"></div> }
+      } @else if (!shown().length) {
+        <div class="empty">
+          <i class="pi pi-id-card" aria-hidden="true"></i>
+          <strong>{{ emptyTitle }}</strong>
+          <p>{{ emptyHint }}</p>
+        </div>
+      } @else {
+        @for (e of shown(); track e.id) {
+          <article class="person-card" [class.off]="e.status !== 'Active'" tabindex="0" (click)="openProfile(e)" (keydown.enter)="openProfile(e)">
+            @if (e.photoUrl) { <img class="avatar" [src]="e.photoUrl" alt="" /> }
+            @else { <div class="avatar">{{ e.firstName[0] }}{{ e.lastName[0] }}</div> }
+            <div class="who">
+              <strong>{{ e.firstName }} {{ e.lastName }}</strong>
+              <span class="sub">{{ e.designation || 'No designation' }} · {{ e.department || 'No department' }}</span>
+              <span class="sub code">{{ e.employeeCode }}@if (e.joiningDate) { · Joined {{ e.joiningDate | date:'mediumDate' }} }</span>
+            </div>
+            <div class="status">
+              <span class="pill" [class.on]="e.status === 'Active'">{{ e.status }}</span>
+            </div>
+            <div class="reach" (click)="$event.stopPropagation()">
+              @if (e.phone) { <a class="rb" [href]="'tel:' + e.phone" [attr.aria-label]="'Call ' + e.firstName" title="Call"><i class="pi pi-phone"></i></a> }
+              @if (e.email) { <a class="rb" [href]="'mailto:' + e.email" [attr.aria-label]="'Email ' + e.firstName" title="Email"><i class="pi pi-envelope"></i></a> }
+              <button type="button" class="rb" (click)="openProfile(e); openEdit()" [attr.aria-label]="'Edit ' + e.firstName" title="Edit"><i class="pi pi-pencil"></i></button>
+              <button type="button" class="rb" (click)="toggle(e)" [attr.aria-label]="(e.status === 'Active' ? 'Set inactive ' : 'Set active ') + e.firstName"
+                [title]="e.status === 'Active' ? 'Set inactive' : 'Set active'"><i [class]="e.status === 'Active' ? 'pi pi-pause' : 'pi pi-play'"></i></button>
+            </div>
+          </article>
+        }
+        <div class="pager">
+          <span>{{ rangeLabel() }}</span>
+          <div>
+            <button type="button" class="ghost-btn" (click)="goPage(-1)" [disabled]="page <= 1 || loading()">Previous</button>
+            <button type="button" class="ghost-btn" (click)="goPage(1)" [disabled]="page * pageSize >= total() || loading()">Next</button>
           </div>
-        </td></tr>
-      </ng-template>
-    </p-table>
+        </div>
+      }
+    </div>
 
     <p-dialog header="Add staff" [(visible)]="showCreate" [modal]="true" appendTo="body" [style]="{width:'520px'}" [draggable]="false" (onHide)="stopCamera()">
       <form class="form-grid" (ngSubmit)="create()">
@@ -246,6 +275,43 @@ interface EmployeeListDto {
     :host ::ng-deep .p-dialog { overflow: hidden; border: 1px solid var(--line); border-radius: 15px; box-shadow: var(--shadow-sm); }
     :host ::ng-deep .p-dialog .p-dialog-header { padding: 18px 20px; border-bottom: 1px solid var(--line); background: var(--surface); color: var(--ink); font-size: 15px; font-weight: 700; }
     :host ::ng-deep .p-dialog .p-dialog-content { padding: 20px; background: var(--surface); color: var(--ink); }
+    .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+    .tile { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; gap: 2px 10px; align-items: center; text-align: left; font: inherit; color: var(--ink);
+      background: var(--surface); border: 1px solid var(--line); border-left: 5px solid var(--c); border-radius: 14px; padding: 14px; box-shadow: var(--shadow-sm); cursor: pointer; }
+    .tile.t-dept { cursor: default; }
+    .tile.on { outline: 2px solid var(--c); background: color-mix(in srgb, var(--c) 8%, var(--surface)); }
+    .tile i { grid-row: span 2; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; font-size: 20px; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
+    .t-label { font-size: 12px; font-weight: 700; color: var(--muted); }
+    .tile strong { font-size: 26px; line-height: 1; }
+    .t-all { --c: #0369a1; } .t-active { --c: #10b981; } .t-inactive { --c: #f59e0b; } .t-dept { --c: #8b5cf6; }
+    .hint { margin: 0 0 10px; color: var(--muted); font-size: 12px; }
+    .toolbar2 { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; padding: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+    .search { position: relative; flex: 1 1 260px; }
+    .search i { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+    .search input { width: 100%; height: 38px; padding: 0 12px 0 36px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); }
+    .toolbar2 select { height: 38px; border: 1px solid var(--line); border-radius: 10px; padding: 0 12px; background: var(--surface); color: var(--ink); }
+    .ghost-btn { height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font-weight: 650; cursor: pointer; }
+    .ghost-btn:disabled { opacity: .55; cursor: not-allowed; }
+    .people { display: grid; gap: 10px; }
+    .person-card { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto auto; gap: 14px; align-items: center; padding: 12px 14px; cursor: pointer;
+      background: var(--surface); border: 1px solid var(--line); border-left: 5px solid #10b981; border-radius: 14px; box-shadow: var(--shadow-sm); }
+    .person-card.off { border-left-color: #f59e0b; opacity: .92; }
+    .person-card:hover, .person-card:focus-visible { border-color: #0369a1; outline: none; box-shadow: 0 6px 18px rgba(15, 39, 68, .10); }
+    .person-card .avatar { width: 46px; height: 46px; border-radius: 14px; font-size: 13px; }
+    .who { display: grid; gap: 2px; min-width: 0; }
+    .who strong { font-size: 15px; }
+    .sub { font-size: 12px; color: var(--muted); }
+    .sub.code { font-size: 11px; }
+    .pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; background: #fef3c7; color: #b45309; }
+    .pill.on { background: #d1fae5; color: #047857; }
+    .reach { display: flex; gap: 6px; }
+    .rb { width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: #0369a1; text-decoration: none; cursor: pointer; }
+    .rb:hover { background: var(--primary-soft); }
+    .skeleton { height: 72px; border-radius: 14px; background: linear-gradient(90deg, var(--line), var(--surface), var(--line)); background-size: 200% 100%; animation: shine 1.2s linear infinite; }
+    @keyframes shine { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+    .pager { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 12px; }
+    .pager div { display: flex; gap: 8px; }
+    @media (max-width: 900px) { .tiles { grid-template-columns: 1fr 1fr; } .person-card { grid-template-columns: 48px minmax(0, 1fr); } .status, .reach { grid-column: 2; } }
     @media (max-width: 650px) {
       .page-header { align-items: flex-start; flex-direction: column; }
       h1 { font-size: 25px; }
@@ -277,15 +343,52 @@ export class StaffListComponent implements OnInit, OnDestroy {
   private stream: MediaStream | null = null;
   draft = { firstName: '', lastName: '', email: '', phone: '', departmentId: '', joiningDate: '', basicSalary: 0, photoUrl: '' };
   edit = { firstName: '', lastName: '', email: '', phone: '', departmentId: '', designationId: '', joiningDate: '', basicSalary: 0 };
-  private page = 1;
-  private pageSize = 25;
+  page = 1;
+  pageSize = 12;
+  statusFilter = '';
+  deptFilter = '';
+  summary = signal({ total: 0, active: 0, inactive: 0, departments: 0, partial: false });
+  private searchTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(private http: HttpClient, public ctx: SchoolContextService, private api: ApiService) {}
 
-  ngOnDestroy() { this.stopCamera(); }
+  ngOnDestroy() { this.stopCamera(); if (this.searchTimer) clearTimeout(this.searchTimer); }
+
+  shown() {
+    return this.employees().filter(e =>
+      (!this.statusFilter || e.status === this.statusFilter) && (!this.deptFilter || e.department === this.deptFilter));
+  }
+
+  setStatus(value: string) { this.statusFilter = this.statusFilter === value ? '' : value; }
+
+  onSearch() {
+    if (this.searchTimer) clearTimeout(this.searchTimer);
+    this.searchTimer = setTimeout(() => { this.page = 1; this.load(); }, 300);
+  }
+
+  goPage(step: number) { this.page = Math.max(1, this.page + step); this.load(); }
+
+  rangeLabel() {
+    const from = this.total() ? (this.page - 1) * this.pageSize + 1 : 0;
+    return `${from}–${Math.min(this.page * this.pageSize, this.total())} of ${this.total()}`;
+  }
+
+  private loadSummary() {
+    if (!this.ctx.schoolId) return;
+    this.http.get<{ items: EmployeeListDto[]; totalCount: number }>(`${environment.apiUrl}/schools/${this.ctx.schoolId}/employees?page=1&pageSize=100`).subscribe({
+      next: r => this.summary.set({
+        total: r.totalCount,
+        active: r.items.filter(x => x.status === 'Active').length,
+        inactive: r.items.filter(x => x.status !== 'Active').length,
+        departments: new Set(r.items.map(x => x.department).filter(Boolean)).size,
+        partial: r.totalCount > 100
+      })
+    });
+  }
 
   ngOnInit() {
     this.load();
+    this.loadSummary();
     if (this.ctx.schoolId) {
       this.api.getDepartments(this.ctx.schoolId).subscribe(rows => this.departments.set(rows));
       this.api.getDesignations(this.ctx.schoolId).subscribe(rows => this.designations.set(rows ?? []));
@@ -466,17 +569,9 @@ export class StaffListComponent implements OnInit, OnDestroy {
     });
   }
 
-  onLazy(event: TableLazyLoadEvent) {
-    const first = event.first ?? 0;
-    const rows = event.rows ?? this.pageSize;
-    this.page = Math.floor(first / rows) + 1;
-    this.pageSize = rows;
-    this.load();
-  }
-
   toggle(e: EmployeeListDto) {
     const next = e.status === 'Active' ? 'Inactive' : 'Active';
-    this.api.setEmployeeStatus(this.ctx.schoolId, e.id, next).subscribe({ next: () => this.load() });
+    this.api.setEmployeeStatus(this.ctx.schoolId, e.id, next).subscribe({ next: () => { this.load(); this.loadSummary(); } });
   }
 
   get emptyTitle() {
@@ -502,7 +597,7 @@ export class StaffListComponent implements OnInit, OnDestroy {
     const params = new URLSearchParams({ page: String(this.page), pageSize: String(this.pageSize), ...(this.search ? { search: this.search } : {}) });
     this.http.get<{ items: EmployeeListDto[]; totalCount: number }>(`${environment.apiUrl}/schools/${this.ctx.schoolId}/employees?${params}`)
       .subscribe({
-        next: r => { this.employees.set(r.items); this.total.set(r.totalCount); this.loading.set(false); },
+        next: r => { this.employees.set(r.items); this.total.set(r.totalCount); this.loading.set(false); if (!this.search && this.page === 1) this.loadSummary(); },
         error: () => { this.loading.set(false); this.error.set(this.loadErrorMessage); }
       });
   }
