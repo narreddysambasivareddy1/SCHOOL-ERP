@@ -29,6 +29,11 @@ import { AuthService } from '../../core/auth/auth.service';
             <div class="alert" role="status">This database holds more than one organization, so a reset is refused to protect the other customers' data.</div>
           } @else {
             <div class="modes">
+              <label class="mode ok-mode" [class.on]="mode === 'sample'">
+                <input type="radio" name="mode" value="sample" [(ngModel)]="mode" (ngModelChange)="confirm = ''" />
+                <span><strong>Add the sample school (Nursery to Class 10)</strong>
+                  <small>Adds invented demo data next to what you already have: classes, students, guardians, staff, attendance, timetable, homework, exams and marks, fees and payments, payroll, library, inventory, transport, enquiries, leave, calendar and website pages. Nothing is deleted. Sample students and staff have codes starting SMP-.</small></span>
+              </label>
               <label class="mode" [class.on]="mode === 'demo'">
                 <input type="radio" name="mode" value="demo" [(ngModel)]="mode" (ngModelChange)="confirm = ''" />
                 <span><strong>Reset to fresh sample data</strong>
@@ -41,11 +46,11 @@ import { AuthService } from '../../core/auth/auth.service';
               </label>
             </div>
 
-            <label class="confirm">Type <code>{{ mode === 'demo' ? s.demoPhrase : s.emptyPhrase }}</code> to confirm
+            <label class="confirm">Type <code>{{ phrase(s) }}</code> to confirm
               <input type="text" [(ngModel)]="confirm" name="confirm" autocomplete="off" />
             </label>
-            <button type="button" class="go" (click)="run(s)" [disabled]="busy() || confirm.trim() !== (mode === 'demo' ? s.demoPhrase : s.emptyPhrase)">
-              {{ busy() ? 'Taking backup and clearing…' : (mode === 'demo' ? 'Back up, then reset to sample data' : 'Back up, then clear all data') }}
+            <button type="button" class="go" (click)="run(s)" [disabled]="busy() || confirm.trim() !== phrase(s)">
+              {{ busy() ? 'Taking backup and working…' : (mode === 'sample' ? 'Back up, then add sample school' : mode === 'demo' ? 'Back up, then reset to sample data' : 'Back up, then clear all data') }}
             </button>
             @if (error()) { <div class="alert" role="alert">{{ error() }}</div> }
             @if (done()) { <div class="ok" role="status">{{ done() }}</div> }
@@ -74,6 +79,7 @@ import { AuthService } from '../../core/auth/auth.service';
     .modes { display: grid; gap: 10px; margin-bottom: 14px; }
     .mode { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
     .mode.on { border-color: #dc2626; background: #fef2f2; }
+    .mode.ok-mode.on { border-color: #059669; background: #ecfdf5; }
     .mode small { display: block; color: var(--muted); font-weight: 400; margin-top: 2px; }
     .confirm { display: grid; gap: 6px; font-size: 13px; font-weight: 650; max-width: 360px; margin-bottom: 12px; }
     .confirm input { font: inherit; height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; }
@@ -95,12 +101,14 @@ export class DataResetComponent implements OnInit {
   busy = signal(false);
   error = signal<string | null>(null);
   done = signal<string | null>(null);
-  mode: 'demo' | 'empty' = 'demo';
+  mode: 'sample' | 'demo' | 'empty' = 'sample';
   confirm = '';
 
   constructor(private api: ApiService, public auth: AuthService) {}
 
   ngOnInit() { this.load(); }
+
+  phrase(s: any): string { return this.mode === 'sample' ? s.samplePhrase : this.mode === 'demo' ? s.demoPhrase : s.emptyPhrase; }
 
   load() {
     this.loading.set(true);
@@ -115,7 +123,10 @@ export class DataResetComponent implements OnInit {
     this.busy.set(true);
     this.error.set(null);
     this.done.set(null);
-    this.api.resetData({ mode: this.mode, confirm: this.confirm.trim() }).subscribe({
+    const call = this.mode === 'sample'
+      ? this.api.loadSampleSchool({ confirm: this.confirm.trim() })
+      : this.api.resetData({ mode: this.mode, confirm: this.confirm.trim() });
+    call.subscribe({
       next: res => {
         this.busy.set(false);
         this.confirm = '';

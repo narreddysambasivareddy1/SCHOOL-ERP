@@ -307,19 +307,20 @@ import { ALL_NAV, NavItem, groupColor, navGroupsFor, groupAccent } from '../core
     :host-context(html[data-theme="dark"]) .nav-item.active{background:rgba(255,255,255,.14);color:#fff;box-shadow:inset 3px 0 0 var(--gold)}
     :host-context(html[data-theme="dark"]) .nav-item.active .nav-icon{color:#fff}
     :host-context(html[data-theme="dark"]) .main-content{background:var(--canvas)}
-    /* Colourful sidebar */
-    .app-shell .layout .sidebar { background: linear-gradient(180deg, #1e1b4b, #312e81 55%, #4c1d95); color: #fff; border: 0; }
+    /* Sidebar: deep teal with a gold active item */
+    .app-shell .layout .sidebar { background: linear-gradient(180deg, #08333a, #0a4147 60%, #0b4d4f); color: #fff; border: 0; }
     .app-shell .layout .sidebar .sidebar-heading { color: #fff; }
     .app-shell .layout .sidebar .collapse-btn { color: #fff; border-color: rgba(255,255,255,.25); }
-    .app-shell .layout .sidebar .nav-label { display: flex; width: 100%; justify-content: space-between; align-items: center; border: 0; background: transparent; color: #c7d2fe; cursor: pointer; text-align: left; }
-    .app-shell .layout .sidebar .nav-item { color: #eef2ff; font-size: 14px; }
-    .app-shell .layout .sidebar .nav-item:hover { background: rgba(255,255,255,.12); color: #fff; }
-    .app-shell .layout .sidebar .nav-item.active { background: linear-gradient(90deg, #c2410c, #be185d); color: #fff; box-shadow: 0 6px 16px rgba(0,0,0,.25); }
-    .app-shell .layout .sidebar .nav-item.active .nav-icon { color: #fff !important; }
-    .app-shell .layout .sidebar .sidebar-footer { color: #c7d2fe; }
+    .app-shell .layout .sidebar .nav-label { display: flex; width: 100%; justify-content: space-between; align-items: center; border: 0; background: transparent; color: #9fd8d2; font-size: 11px; font-weight: 800; letter-spacing: .08em; cursor: pointer; text-align: left; }
+    .app-shell .layout .sidebar .nav-item { color: #e6f4f2; font-size: 14px; }
+    .app-shell .layout .sidebar .nav-item .nav-icon { color: #7fd1c8; }
+    .app-shell .layout .sidebar .nav-item:hover { background: rgba(255,255,255,.1); color: #fff; }
+    .app-shell .layout .sidebar .nav-item.active { background: #f4b942; color: #1b2b2e; font-weight: 800; box-shadow: 0 6px 16px rgba(0,0,0,.25); }
+    .app-shell .layout .sidebar .nav-item.active .nav-icon { color: #1b2b2e !important; }
+    .app-shell .layout .sidebar .sidebar-footer { color: #9fd8d2; }
     @media (min-width: 769px) { .app-shell .layout .sidebar.collapsed .nav-label { display: none; } }
-    .app-shell .topbar { border-bottom: 3px solid #4f46e5; }
-    .app-shell .logo { background: linear-gradient(135deg, #4f46e5, #9333ea); }
+    .app-shell .topbar { border-bottom: 3px solid #0e7c7b; }
+    .app-shell .logo { background: linear-gradient(135deg, #0e7c7b, #f4b942); }
   `]
 })
 export class ShellComponent implements OnInit {

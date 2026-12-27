@@ -21,6 +21,9 @@ public static partial class DbSeeder
             {
                 await SeedOpsPackAsync(db, existingTenant.Id, existingSchool.Id);
                 await SeedRichDemoAsync(db, existingTenant.Id, existingSchool.Id);
+                await db.SaveChangesAsync();
+                if (SampleSchoolRequestedAtStartup())
+                    Console.WriteLine("[sample] " + await SeedSampleSchoolAsync(db, existingTenant.Id, existingSchool.Id, false));
             }
             return;
         }
@@ -113,6 +116,8 @@ public static partial class DbSeeder
 
         await db.SaveChangesAsync();
         await SeedBranchDemoAsync(db, tenantId, roles.ToList());
+        if (SampleSchoolRequestedAtStartup())
+            Console.WriteLine("[sample] " + await SeedSampleSchoolAsync(db, tenantId, schoolId, false));
 
         Console.WriteLine("=== SEED COMPLETE ===");
         Console.WriteLine("School code: bright-future");

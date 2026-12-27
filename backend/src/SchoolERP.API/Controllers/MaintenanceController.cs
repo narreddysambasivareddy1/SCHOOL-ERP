@@ -12,6 +12,7 @@ using SchoolERP.Infrastructure.Data;
 namespace SchoolERP.API.Controllers;
 
 public record ResetRequest(string? Mode, string? Confirm);
+public record SampleSchoolRequest(string? Confirm);
 
 /// <summary>
 /// Wipes sample data so the system can be shown fresh, or cleared for a real school.
@@ -27,6 +28,7 @@ public partial class MaintenanceController(
 {
     private const string DemoPhrase = "RESET DEMO DATA";
     private const string EmptyPhrase = "CLEAR ALL DATA";
+    private const string SamplePhrase = "LOAD SAMPLE SCHOOL";
 
     // Tables that stay when the data is cleared but the school, branches and admin logins are kept.
     private static readonly string[] KeepWhenEmpty =
@@ -49,6 +51,7 @@ public partial class MaintenanceController(
             singleOrganization = tenants == 1,
             demoPhrase = DemoPhrase,
             emptyPhrase = EmptyPhrase,
+            samplePhrase = SamplePhrase,
             backups = ListBackups()
         });
     }
@@ -154,6 +157,52 @@ public partial class MaintenanceController(
 
         await audit.LogAsync(tenantId, actor, "DataCleared", "Database", null, newValues: new { mode, backup });
         return Ok(new { mode, backup, logout = false, message = "All school data was cleared. The school, branches and administrator logins were kept." });
+    }
+
+    /// <summary>
+    /// Adds invented sample data for Nursery to Grade 10 (students, staff, attendance, exams, fees and so on) next to
+    /// whatever already exists. Nothing is deleted. A backup is taken first; if it fails nothing is changed.
+    /// </summary>
+    [HttpPost("sample-school")]
+    public async Task<IActionResult> LoadSampleSchool([FromBody] SampleSchoolRequest req, CancellationToken ct)
+    {
+        if (!Enabled)
+            return StatusCode(403, new { error = "This is switched off on this server. Set ALLOW_DATA_RESET=true in the .env file and restart the API to allow it." });
+        if (!string.Equals(req.Confirm?.Trim(), SamplePhrase, StringComparison.Ordinal))
+            return BadRequest(new { error = $"Type {SamplePhrase} exactly to confirm." });
+        if (await db.Tenants.IgnoreQueryFilters().CountAsync(ct) != 1)
+            return BadRequest(new { error = "This database holds more than one organization, so sample data is refused." });
+
+        var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
+        var actor = User.FindFirstValue(ClaimTypes.Email) ?? "unknown";
+        var schoolId = Guid.TryParse(User.FindFirstValue("sid"), out var sid)
+            ? sid
+            : await db.Schools.Where(s => s.TenantId == tenantId).OrderBy(s => s.CreatedAt).Select(s => s.Id).FirstOrDefaultAsync(ct);
+        if (schoolId == Guid.Empty) return BadRequest(new { error = "No school was found." });
+
+        string backup;
+        try { backup = await BackupAsync(ct); }
+        catch (Win32Exception)
+        {
+            return StatusCode(500, new { error = "The backup tool (pg_dump) is not installed in the API container, so nothing was changed. Rebuild the API image: docker compose up -d --build api" });
+        }
+        catch (Exception ex)
+        {
+            log.LogError(ex, "Backup before loading sample school failed");
+            return StatusCode(500, new { error = "The backup failed, so nothing was changed. See the API log for the reason." });
+        }
+
+        string summary;
+        try { summary = await DbSeeder.SeedSampleSchoolAsync(db, tenantId, schoolId, force: true); }
+        catch (Exception ex)
+        {
+            db.ChangeTracker.Clear();
+            log.LogError(ex, "Loading sample school failed");
+            return StatusCode(500, new { error = "The sample school could not be loaded. Your backup is kept.", backup });
+        }
+
+        await audit.LogAsync(tenantId, actor, "SampleSchoolLoaded", "Database", null, newValues: new { backup, summary });
+        return Ok(new { backup, message = summary });
     }
 
     private async Task<string> BackupAsync(CancellationToken ct)
