@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -18,10 +19,11 @@ try
 
     builder.Host.UseSerilog((ctx, lc) => lc
         .ReadFrom.Configuration(ctx.Configuration)
-        .WriteTo.Console());
+        .WriteTo.Console(), preserveStaticLogger: true);
 
     builder.Services.AddInfrastructure(builder.Configuration);
-    builder.Services.AddControllers();
+    builder.Services.AddControllers()
+        .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
     builder.Services.AddSignalR();
     builder.Services.AddEndpointsApiExplorer();
 
@@ -46,11 +48,21 @@ try
                 ValidIssuer = builder.Configuration["Jwt:Issuer"],
                 ValidAudience = builder.Configuration["Jwt:Audience"],
                 IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
-                RoleClaimType = System.Security.Claims.ClaimTypes.Role,
+                RoleClaimType = "role",
                 NameClaimType = System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Sub
             };
             opts.Events = new JwtBearerEvents
             {
+                // Tokens carry the address in the short "email" claim (inbound claim mapping is off), but audit and
+                // CreatedBy code reads ClaimTypes.Email. Expose it under that name too so actors are never "unknown".
+                OnTokenValidated = ctx =>
+                {
+                    if (ctx.Principal?.Identity is System.Security.Claims.ClaimsIdentity identity
+                        && identity.FindFirst(System.Security.Claims.ClaimTypes.Email) is null
+                        && identity.FindFirst("email") is { } email)
+                        identity.AddClaim(new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.Email, email.Value));
+                    return Task.CompletedTask;
+                },
                 OnMessageReceived = ctx =>
                 {
                     var access = ctx.Request.Query["access_token"];
@@ -60,7 +72,11 @@ try
                 }
             };
         });
-    builder.Services.AddAuthorization();
+    builder.Services.AddAuthorization(opts =>
+    {
+        opts.AddPolicy("PlatformAdmin", policy =>
+            policy.RequireClaim("platform_admin", "true"));
+    });
 
     // Swagger
     builder.Services.AddSwaggerGen(c =>
@@ -99,17 +115,21 @@ try
     }
 
     app.UseSerilogRequestLogging();
-    var uploadRoot = Path.Combine(app.Environment.ContentRootPath, "uploads");
-    Directory.CreateDirectory(uploadRoot);
     app.UseStaticFiles();
-    app.UseStaticFiles(new StaticFileOptions
-    {
-        FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(uploadRoot),
-        RequestPath = "/uploads"
-    });
     app.UseCors("Frontend");
     app.UseAuthentication();
     app.UseAuthorization();
+    app.Use(async (ctx, next) =>
+    {
+        if (SchoolERP.API.Authorization.PlatformIsolation.BlocksSchoolApi(ctx.User, ctx.Request.Path))
+        {
+            ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+            ctx.Response.ContentType = "application/json";
+            await ctx.Response.WriteAsJsonAsync(new { error = "Platform administrators cannot access school operational APIs." });
+            return;
+        }
+        await next();
+    });
     app.MapControllers();
     app.MapHub<SchoolERP.API.Hubs.EnquiryHub>("/hubs/enquiries");
     app.MapHealthChecks("/health", new HealthCheckOptions

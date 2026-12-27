@@ -7,6 +7,7 @@ public partial class AppDbContext
 {
     public DbSet<AttendanceSession> AttendanceSessions => Set<AttendanceSession>();
     public DbSet<StudentAttendance> StudentAttendances => Set<StudentAttendance>();
+    public DbSet<AttendanceCorrection> AttendanceCorrections => Set<AttendanceCorrection>();
     public DbSet<EmployeeAttendance> EmployeeAttendances => Set<EmployeeAttendance>();
     public DbSet<Homework> Homeworks => Set<Homework>();
     public DbSet<HomeworkSubmission> HomeworkSubmissions => Set<HomeworkSubmission>();
@@ -38,4 +39,29 @@ public partial class AppDbContext
     public DbSet<WeeklyLessonPlan> WeeklyLessonPlans => Set<WeeklyLessonPlan>();
     public DbSet<WeeklyLessonPlanDay> WeeklyLessonPlanDays => Set<WeeklyLessonPlanDay>();
     public DbSet<ClassDiary> ClassDiaries => Set<ClassDiary>();
+    public DbSet<CalendarEvent> CalendarEvents => Set<CalendarEvent>();
+    public DbSet<PlatformAdmin> PlatformAdmins => Set<PlatformAdmin>();
+    public DbSet<PlatformAuditLog> PlatformAuditLogs => Set<PlatformAuditLog>();
+    public DbSet<PlatformSetting> PlatformSettings => Set<PlatformSetting>();
+    public DbSet<SubscriptionPlan> SubscriptionPlans => Set<SubscriptionPlan>();
+    public DbSet<OrganizationSubscription> OrganizationSubscriptions => Set<OrganizationSubscription>();
+    public DbSet<UserInvitation> UserInvitations => Set<UserInvitation>();
+    public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
+    public DbSet<CmsPage> CmsPages => Set<CmsPage>();
+    public DbSet<CmsPageRevision> CmsPageRevisions => Set<CmsPageRevision>();
+    public DbSet<CmsBanner> CmsBanners => Set<CmsBanner>();
+    public DbSet<CmsGalleryItem> CmsGalleryItems => Set<CmsGalleryItem>();
+    public DbSet<CmsEvent> CmsEvents => Set<CmsEvent>();
+    public DbSet<CmsNavMenu> CmsNavMenus => Set<CmsNavMenu>();
+    public DbSet<CmsNavItem> CmsNavItems => Set<CmsNavItem>();
+    public DbSet<CmsBranding> CmsBrandings => Set<CmsBranding>();
+    public DbSet<ChartOfAccount> ChartOfAccounts => Set<ChartOfAccount>();
+    public DbSet<CashBankAccount> CashBankAccounts => Set<CashBankAccount>();
+    public DbSet<AccountingJournalEntry> AccountingJournalEntries => Set<AccountingJournalEntry>();
+    public DbSet<AccountingJournalLine> AccountingJournalLines => Set<AccountingJournalLine>();
+    public DbSet<LibraryBook> LibraryBooks => Set<LibraryBook>();
+    public DbSet<LibraryIssue> LibraryIssues => Set<LibraryIssue>();
+    public DbSet<InventoryCategory> InventoryCategories => Set<InventoryCategory>();
+    public DbSet<InventoryItem> InventoryItems => Set<InventoryItem>();
+    public DbSet<InventoryMovement> InventoryMovements => Set<InventoryMovement>();
 }

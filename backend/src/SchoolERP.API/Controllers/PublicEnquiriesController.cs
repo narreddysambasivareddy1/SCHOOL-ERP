@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
+using SchoolERP.API.Authorization;
 using SchoolERP.API.Hubs;
 using SchoolERP.Application.Interfaces;
 
@@ -21,10 +22,7 @@ public class PublicEnquiriesController(IEnquiryService enquiries, IHubContext<En
             {
                 result.ChallengeId,
                 result.ExpiresAt,
-                sandboxOtp = result.SandboxOtp,
-                message = result.SandboxOtp is null
-                    ? "OTP sent to the mobile number."
-                    : "Sandbox OTP issued (SMS/WhatsApp adapters are in sandbox)."
+                message = "Verification code sent."
             });
         }
         catch (InvalidOperationException ex)
@@ -50,8 +48,9 @@ public class PublicEnquiriesController(IEnquiryService enquiries, IHubContext<En
 
     private string ClientIp()
     {
-        var forwarded = Request.Headers["X-Forwarded-For"].FirstOrDefault();
-        if (!string.IsNullOrWhiteSpace(forwarded)) return forwarded.Split(',')[0].Trim();
-        return HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        return ClientAddress.Resolve(
+            HttpContext.Connection.RemoteIpAddress,
+            Request.Headers["X-Real-IP"].FirstOrDefault(),
+            Request.Headers["X-Forwarded-For"].FirstOrDefault());
     }
 }

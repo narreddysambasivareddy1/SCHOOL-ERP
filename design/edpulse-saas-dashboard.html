@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EdPulse Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/primeicons@7.0.0/primeicons.css" rel="stylesheet">
+<style>
+:root{--navy:#14306b;--gold:#b98a2e;--ink:#111827;--mute:#6b7280;--line:#e5e7eb;--bg:#f7f8fa}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:14px Inter,system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+.app{display:grid;grid-template-columns:232px 1fr;min-height:100vh}
+nav{background:#fff;border-right:1px solid var(--line);padding:18px 12px}
+.logo{font-size:19px;font-weight:700;color:var(--navy);padding:0 10px}
+h4{font-size:12px;color:var(--mute);font-weight:500;margin:20px 10px 6px}
+nav a{display:flex;gap:12px;padding:9px 10px;border-radius:8px;color:var(--ink);text-decoration:none;font-weight:500}
+nav a:hover{background:#eef1f8}
+nav a.on{background:var(--navy);color:#fff}
+main{padding:20px 28px;max-width:1200px;width:100%;min-width:0}
+.top{display:flex;gap:12px;align-items:center}
+.top input{flex:1;max-width:420px;padding:10px 14px;border:1px solid var(--line);border-radius:8px}
+.top span{margin-left:auto;font-weight:600}
+#menu{display:none}
+h1{font-size:22px;margin:24px 0 4px}
+.mute{color:var(--mute)}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0}
+button{font:600 13px Inter,sans-serif;padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer}
+button.main{background:var(--navy);border-color:var(--navy);color:#fff}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px}
+.num{font-size:26px;font-weight:700;margin:6px 0}
+.two{grid-column:span 2}
+h2{font-size:15px;margin-bottom:8px}
+.row{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.row span{margin-left:auto}
+.row .pi{color:var(--gold)}
+.bar{height:8px;background:#eee;border-radius:8px;margin:10px 0}
+.bar i{display:block;height:100%;width:85.7%;background:var(--navy);border-radius:8px}
+@media(max-width:900px){.grid{grid-template-columns:1fr 1fr}.two{grid-column:span 2}}
+@media(max-width:700px){.app{display:block}nav{display:none}nav.open{display:block}#menu{display:block}main{padding:14px}.top span{display:none}}
+/* vivid theme */
+:root{--navy:#4f46e5;--gold:#f59e0b;--bg:#f3f4ff}
+nav{background:linear-gradient(180deg,#1e1b4b,#3730a3);border:0;color:#fff}
+.logo,nav a{color:#fff}h4{color:#c7d2fe}
+nav a:hover{background:#ffffff22}
+nav a.on{background:linear-gradient(90deg,#f59e0b,#ec4899)}
+h1{margin-top:18px;font-size:28px;color:#312e81}
+button.main{background:linear-gradient(90deg,#4f46e5,#9333ea);border:0}
+.card{border:0;box-shadow:0 10px 26px #4f46e51f}
+.grid>.card:nth-child(-n+4){color:#fff}
+.grid>.card:nth-child(-n+4) .mute{color:#fff}
+.grid>.card:nth-child(1){background:linear-gradient(135deg,#1d4ed8,#0e7490)}
+.grid>.card:nth-child(2){background:linear-gradient(135deg,#7c3aed,#be185d)}
+.grid>.card:nth-child(3){background:linear-gradient(135deg,#047857,#0f766e)}
+.grid>.card:nth-child(4){background:linear-gradient(135deg,#c2410c,#be123c)}
+.num{font-size:32px}
+.bar{background:#ffffff55}.bar i{background:#fff}
+.two h2{color:#4f46e5}
+</style>
+</head>
+<body>
+<div class="app">
+<nav id="nav" aria-label="Main">
+  <div class="logo"><i class="pi pi-graduation-cap"></i> EdPulse</div>
+  <h4>Home</h4><a class="on" href="#"><i class="pi pi-home"></i>Dashboard</a>
+  <h4>People</h4><a href="#"><i class="pi pi-users"></i>Students</a><a href="#"><i class="pi pi-user"></i>Staff</a>
+  <h4>School</h4><a href="#"><i class="pi pi-book"></i>Academics</a><a href="#"><i class="pi pi-indian-rupee"></i>Fees</a>
+  <h4>Operations</h4><a href="#"><i class="pi pi-truck"></i>Transport</a><a href="#"><i class="pi pi-bookmark"></i>Library</a><a href="#"><i class="pi pi-building"></i>Hostel</a>
+  <h4>Admin</h4><a href="#"><i class="pi pi-chart-bar"></i>Reports</a><a href="#"><i class="pi pi-cog"></i>Settings</a>
+</nav>
+<main>
+  <div class="top">
+    <button id="menu" aria-label="Menu"><i class="pi pi-bars"></i></button>
+    <input id="q" type="search" placeholder="Find a menu (press /)" aria-label="Find a menu">
+    <span><i class="pi pi-bell"></i> &nbsp; Super Admin</span>
+  </div>
+  <h1>Good morning, Super Admin</h1>
+  <p class="mute">Bright Future International School, academic year 2026–2027</p>
+  <div class="actions">
+    <button class="main"><i class="pi pi-user-plus"></i> Add student</button>
+    <button><i class="pi pi-indian-rupee"></i> Collect fee</button>
+    <button><i class="pi pi-check-square"></i> Mark attendance</button>
+    <button><i class="pi pi-send"></i> Send notice</button>
+  </div>
+  <div class="grid">
+    <div class="card">Students<div class="num">1,248</div><span class="mute">Up 5%</span></div>
+    <div class="card">Staff<div class="num">186</div><span class="mute">Up 2%</span></div>
+    <div class="card">Attendance today<div class="num">93.5%</div><span class="mute">1,168 present</span></div>
+    <div class="card">Fees collected<div class="num">₹12.85L</div><span class="mute">of ₹15L</span><div class="bar"><i></i></div></div>
+    <div class="card two"><h2>Needs attention</h2>
+      <div class="row"><i class="pi pi-exclamation-circle"></i>Aarav Sharma, Class 5<span>₹8,500 due</span></div>
+      <div class="row"><i class="pi pi-exclamation-circle"></i>Diya Patel, Class 6<span>₹7,200 due</span></div>
+      <div class="row"><i class="pi pi-exclamation-circle"></i>Rohan Mehta, Class 8<span>₹6,800 due</span></div>
+      <div class="row"><i class="pi pi-inbox"></i>New enquiry received<span>6 hours ago</span></div>
+    </div>
+    <div class="card two"><h2>Upcoming</h2>
+      <div class="row"><i class="pi pi-calendar"></i>Annual Day Celebration<span>26 Dec</span></div>
+      <div class="row"><i class="pi pi-trophy"></i>Mid Term Examinations<span>10 Jan</span></div>
+      <div class="row"><i class="pi pi-users"></i>Parent Teacher Meeting<span>15 Jan</span></div>
+    </div>
+  </div>
+</main>
+</div>
+<script>
+const nav=document.getElementById('nav'),q=document.getElementById('q');
+document.getElementById('menu').onclick=()=>nav.classList.toggle('open');
+q.oninput=()=>{
+  nav.querySelectorAll('a').forEach(a=>a.style.display=a.textContent.toLowerCase().includes(q.value.toLowerCase())?'':'none');
+  if(q.value)nav.classList.add('open');
+};
+document.addEventListener('keydown',e=>{if(e.key==='/'&&document.activeElement!==q){e.preventDefault();q.focus()}});
+</script>
+</body>
+</html>

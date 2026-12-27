@@ -103,6 +103,14 @@ import { MoneyPipe } from '../../shared/money.pipe';
     @media (max-width: 900px) { .content-grid { grid-template-columns: 1fr; } }
     @media (max-width: 700px) { .welcome { align-items: flex-start; flex-direction: column; padding: 22px; } .stats-row { grid-template-columns: 1fr; gap: 9px; } .shortcuts { grid-template-columns: repeat(2,minmax(0,1fr)); } .panel-heading { align-items: flex-start; } }
     @media (prefers-reduced-motion: reduce) { .shortcuts a { transition: none; } }
+    .welcome { margin-bottom: 14px; padding: 16px 22px; border: 1px solid var(--line); border-left: 5px solid var(--primary); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow-sm); }
+    .welcome h1 { margin: 2px 0 4px; font-size: clamp(22px, 2.4vw, 28px); }
+    .primary-action { height: 38px; padding: 0 16px; border-radius: 999px; box-shadow: none; }
+    .stat-card { border-left: 5px solid var(--sc, var(--primary)); border-radius: 14px; }
+    .stat-card:nth-child(1) { --sc: #2563eb; } .stat-card:nth-child(2) { --sc: #059669; } .stat-card:nth-child(3) { --sc: #7c3aed; } .stat-card:nth-child(4) { --sc: #d97706; }
+    .stat-card > span:last-child small, .stat-card small { font-size: 12px; }
+    .panel { border-radius: 14px; }
+    .shortcuts a { border-radius: 999px; }
   `]
 })
 export class StudentDashboardComponent implements OnInit {
@@ -124,21 +132,32 @@ export class StudentDashboardComponent implements OnInit {
       return;
     }
 
-    this.api.getStudentPayments(this.ctx.schoolId, userId).subscribe({
-      next: p => { this.payments.set(p); this.loadingFees.set(false); },
-      error: () => this.loadingFees.set(false)
+    // Declare date helpers before any use
+    const to = new Date();
+    const from = new Date();
+    from.setDate(to.getDate() - 30);
+    const iso = (d: Date) => {
+      const month = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${d.getFullYear()}-${month}-${day}`;
+    };
+
+    this.api.getMyStudent(this.ctx.schoolId).subscribe({
+      next: me => {
+        this.api.getStudentPayments(this.ctx.schoolId, me.id).subscribe({
+          next: p => { this.payments.set(p); this.loadingFees.set(false); },
+          error: () => this.loadingFees.set(false)
+        });
+        this.api.getStudentAttendance(this.ctx.schoolId, me.id, iso(from), iso(to)).subscribe({
+          next: res => { this.attendancePct.set(Math.round(res?.percentage ?? 0)); this.loadingAtt.set(false); },
+          error: () => this.loadingAtt.set(false)
+        });
+      },
+      error: () => { this.loadingFees.set(false); this.loadingAtt.set(false); }
     });
     this.api.getHomework(this.ctx.schoolId).subscribe({
       next: h => { this.homework.set(h); this.loadingHw.set(false); },
       error: () => this.loadingHw.set(false)
-    });
-    const to = new Date();
-    const from = new Date();
-    from.setDate(to.getDate() - 30);
-    const iso = (d: Date) => d.toISOString().slice(0, 10);
-    this.api.getStudentAttendance(this.ctx.schoolId, userId, iso(from), iso(to)).subscribe({
-      next: res => { this.attendancePct.set(Math.round(res?.percentage ?? 0)); this.loadingAtt.set(false); },
-      error: () => this.loadingAtt.set(false)
     });
   }
 }

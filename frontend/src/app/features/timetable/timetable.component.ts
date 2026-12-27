@@ -39,18 +39,21 @@ import { TableModule } from 'primeng/table';
         <p-button type="submit" [label]="period.id ? 'Update period' : 'Add period'" />
         @if (period.id) { <p-button type="button" label="Cancel edit" [outlined]="true" (onClick)="resetPeriod()" /> }
       </form>
-      <p-table [value]="periods()">
-        <ng-template pTemplate="header"><tr><th>Period</th><th>Band</th><th>Time</th><th>Actions</th></tr></ng-template>
-        <ng-template pTemplate="body" let-p>
-          <tr>
-            <td>{{ p.name }}</td><td>{{ p.band }}</td><td>{{ p.startTime }}–{{ p.endTime }}</td>
-            <td>
+      <div class="plist">
+        @for (p of periods(); track p.id) {
+          <article class="pcard" [class.eve]="p.band === 'Evening'">
+            <strong>{{ p.name }}</strong>
+            <span class="band">{{ p.band }}</span>
+            <span class="time"><i class="pi pi-clock" aria-hidden="true"></i> {{ p.startTime }} – {{ p.endTime }}</span>
+            <span class="pa">
               <button type="button" class="table-action" (click)="editPeriod(p)">Edit</button>
               <button type="button" class="table-action danger" (click)="deletePeriod(p)">Delete</button>
-            </td>
-          </tr>
-        </ng-template>
-      </p-table>
+            </span>
+          </article>
+        } @empty {
+          <div class="empty"><i class="pi pi-clock" aria-hidden="true"></i><strong>No periods yet</strong><p>Add the first period above.</p></div>
+        }
+      </div>
     }
 
     @if (tab==='grid') {
@@ -68,6 +71,10 @@ import { TableModule } from 'primeng/table';
           </select>
         </label>
       </div>
+      @if (!grid() && !loadingGrid()) {
+        <div class="empty"><i class="pi pi-table" aria-hidden="true"></i><strong>Select a class and section</strong><p>The weekly grid for that section appears here.</p></div>
+      }
+      @if (loadingGrid()) { <div class="skeleton" aria-busy="true"><span></span><span></span></div> }
       @if (grid()) {
         <div class="grid-scroll">
           <p-table [value]="grid().days" styleClass="timetable-grid-table"
@@ -192,6 +199,20 @@ import { TableModule } from 'primeng/table';
     td strong, td small { display: block; }
     .ok { background: #e5f8f1; color: #087d68; padding: 8px; border-radius: 8px; }
     .alert { background: var(--warn-soft); color: var(--warn); padding: 8px; border-radius: 8px; }
+    .tabs { background: var(--surface); }
+    .tabs button.on { background: var(--page-accent, #047857); color: #fff; border-color: var(--page-accent, #047857); box-shadow: none; }
+    .card { border-left: 5px solid var(--page-accent, #047857); border-radius: 14px; }
+    .plist { display: grid; gap: 8px; }
+    .pcard { display: grid; grid-template-columns: 90px 100px 1fr auto; gap: 12px; align-items: center; padding: 10px 14px; background: var(--surface); border: 1px solid var(--line); border-left: 5px solid #f59e0b; border-radius: 12px; }
+    .pcard.eve { border-left-color: #6d28d9; }
+    .band { font-size: 11px; font-weight: 800; color: var(--muted); text-transform: uppercase; }
+    .time { color: var(--muted); font-size: 13px; }
+    .time i { margin-right: 4px; font-size: 11px; }
+    .empty { display: grid; justify-items: start; gap: 6px; padding: 20px; border-radius: 14px; background: var(--surface); border: 1px dashed var(--line); }
+    .empty i { color: var(--primary); font-size: 20px; } .empty p { margin: 0; color: var(--muted); }
+    .skeleton { display: grid; gap: 10px; } .skeleton span { height: 70px; border-radius: 14px; background: linear-gradient(90deg, var(--primary-soft), var(--surface), var(--primary-soft)); background-size: 200% 100%; animation: shine 1.2s ease infinite; }
+    @keyframes shine { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+    @media (max-width: 700px) { .pcard { grid-template-columns: 1fr 1fr; } }
     @media (max-width: 700px) {
       .toolbar { grid-template-columns: minmax(0, 1fr); }
       .grid-scroll { display: none; }
@@ -209,6 +230,7 @@ export class TimetableComponent implements OnInit {
   teachers = signal<any[]>([]);
   periods = signal<any[]>([]);
   grid = signal<any>(null);
+  loadingGrid = signal(false);
   notice = signal<string | null>(null);
   error = signal<string | null>(null);
   classId = '';
@@ -218,16 +240,18 @@ export class TimetableComponent implements OnInit {
     { name: 'M1', sortOrder: 1, startTime: '08:00', endTime: '08:45', band: 'Morning' };
 
   constructor(private api: ApiService, public ctx: SchoolContextService, auth: AuthService) {
-    this.admin = auth.hasRole('SchoolAdmin');
+    this.admin = ['SchoolAdmin', 'OrganizationAdmin', 'PlatformSuperAdmin'].some(r => auth.hasRole(r));
   }
 
   ngOnInit() {
     if (!this.ctx.schoolId) return;
     this.api.getClasses(this.ctx.schoolId).subscribe({ next: c => this.classes.set(c) });
     this.api.getSubjects(this.ctx.schoolId).subscribe({ next: s => this.subjects.set(s) });
-    this.api.getEmployees(this.ctx.schoolId, 1, 100).subscribe({
-      next: r => this.teachers.set((r.items || []).map((t: any) => ({ ...t, fullName: `${t.firstName} ${t.lastName}` })))
-    });
+    if (this.admin) {
+      this.api.getEmployees(this.ctx.schoolId, 1, 100).subscribe({
+        next: r => this.teachers.set((r.items || []).map((t: any) => ({ ...t, fullName: `${t.firstName} ${t.lastName}` })))
+      });
+    }
     this.api.getPeriods(this.ctx.schoolId, this.ctx.academicYearId).subscribe({ next: p => this.periods.set(p) });
   }
 
@@ -239,10 +263,11 @@ export class TimetableComponent implements OnInit {
   }
 
   loadGrid() {
-    if (!this.sectionId) return;
+    if (!this.sectionId) { this.grid.set(null); return; }
+    this.loadingGrid.set(true);
     this.api.getTimetableGrid(this.ctx.schoolId, this.ctx.academicYearId, this.sectionId).subscribe({
-      next: g => this.grid.set(g),
-      error: () => this.error.set('Could not load the weekly grid.')
+      next: g => { this.grid.set(g); this.loadingGrid.set(false); },
+      error: () => { this.loadingGrid.set(false); this.error.set('Could not load the weekly grid.'); }
     });
   }
 
@@ -270,6 +295,7 @@ export class TimetableComponent implements OnInit {
   }
 
   deletePeriod(period: any) {
+    if (!confirm(`Delete period ${period.name}? Timetable slots using it will be affected.`)) return;
     this.api.deletePeriod(this.ctx.schoolId, this.ctx.academicYearId, period.id).subscribe({
       next: () => {
         if (this.period.id === period.id) this.resetPeriod();

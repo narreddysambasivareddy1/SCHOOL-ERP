@@ -38,9 +38,27 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options) : DbCo
             }
         }
 
-        modelBuilder.Entity<Tenant>(e => e.HasIndex(x => x.Slug).IsUnique());
+        modelBuilder.Entity<Tenant>(e =>
+        {
+            e.HasIndex(x => x.Slug).IsUnique();
+            e.HasIndex(x => x.Code).IsUnique();
+        });
         modelBuilder.Entity<User>(e => e.HasIndex(x => new { x.TenantId, x.Email }).IsUnique());
+        modelBuilder.Entity<UserRole>(e =>
+        {
+            e.HasOne(x => x.Campus).WithMany().HasForeignKey(x => x.CampusId)
+                .OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => x.CampusId);
+            e.ToTable(t => t.HasCheckConstraint(
+                "CK_UserRoles_CampusRequiresSchool", "\"CampusId\" IS NULL OR \"SchoolId\" IS NOT NULL"));
+        });
         modelBuilder.Entity<Student>(e => e.HasIndex(x => new { x.SchoolId, x.StudentCode }).IsUnique());
+        modelBuilder.Entity<StudentEnrollment>(e =>
+        {
+            e.HasOne(x => x.Campus).WithMany().HasForeignKey(x => x.CampusId)
+                .OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => x.CampusId);
+        });
         modelBuilder.Entity<Employee>(e => e.HasIndex(x => new { x.SchoolId, x.EmployeeCode }).IsUnique());
         modelBuilder.Entity<TeacherAssignment>(e =>
             e.HasIndex(x => new { x.AcademicYearId, x.EmployeeId, x.SubjectId, x.SectionId, x.PeriodSlot, x.ElectiveGroup }).IsUnique());
@@ -50,7 +68,14 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options) : DbCo
             e.HasIndex(x => new { x.EntityType, x.EntityId });
         });
         modelBuilder.Entity<Payment>(e =>
-            e.HasIndex(x => x.GatewayOrderId));
+        {
+            e.HasIndex(x => x.GatewayOrderId);
+            e.HasOne(x => x.Student).WithMany().HasForeignKey(x => x.StudentId).IsRequired(false).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<MarkEntry>(e =>
+            e.HasIndex(x => new { x.TenantId, x.ExaminationId, x.StudentId, x.SubjectId })
+                .IsUnique()
+                .HasFilter("\"IsDeleted\" = false"));
         modelBuilder.Entity<AttendanceSession>(e =>
             e.HasIndex(x => new { x.SchoolId, x.ClassId, x.SectionId, x.Date }));
         modelBuilder.Entity<IntegrationSetting>(e =>
@@ -89,6 +114,47 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options) : DbCo
         });
         modelBuilder.Entity<WeeklyLessonPlanDay>(e =>
             e.HasIndex(x => new { x.TenantId, x.PlanId, x.DayOfWeek }).IsUnique());
+
+        modelBuilder.Entity<PlatformAdmin>(e =>
+            e.HasIndex(x => x.Email).IsUnique());
+        modelBuilder.Entity<PlatformAuditLog>(e =>
+            e.HasIndex(x => x.OccurredAt));
+        modelBuilder.Entity<PlatformSetting>(e =>
+            e.HasIndex(x => x.Key).IsUnique());
+        modelBuilder.Entity<SubscriptionPlan>(e =>
+            e.HasIndex(x => x.Code).IsUnique());
+        modelBuilder.Entity<OrganizationSubscription>(e =>
+        {
+            e.HasIndex(x => new { x.TenantId, x.IsCurrent });
+            e.HasOne(x => x.Plan).WithMany().HasForeignKey(x => x.PlanId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<UserInvitation>(e =>
+        {
+            e.HasIndex(x => x.TokenHash).IsUnique();
+            e.HasIndex(x => new { x.TenantId, x.Email });
+        });
+        modelBuilder.Entity<PasswordResetToken>(e =>
+        {
+            e.HasIndex(x => x.TokenHash).IsUnique();
+            e.HasIndex(x => new { x.UserId, x.UsedAt });
+        });
+        modelBuilder.Entity<CmsPage>(e =>
+        {
+            e.HasIndex(x => new { x.TenantId, x.SchoolId, x.Slug }).IsUnique();
+            e.HasIndex(x => new { x.SchoolId, x.Status });
+        });
+        modelBuilder.Entity<CmsPageRevision>(e =>
+            e.HasIndex(x => new { x.PageId, x.Revision }));
+        modelBuilder.Entity<CmsBanner>(e =>
+            e.HasIndex(x => new { x.SchoolId, x.SortOrder }));
+        modelBuilder.Entity<CmsGalleryItem>(e =>
+            e.HasIndex(x => new { x.SchoolId, x.Album, x.SortOrder }));
+        modelBuilder.Entity<CmsEvent>(e =>
+            e.HasIndex(x => new { x.SchoolId, x.EventDate }));
+        modelBuilder.Entity<CmsNavMenu>(e =>
+            e.HasIndex(x => new { x.SchoolId, x.Location }));
+        modelBuilder.Entity<CmsBranding>(e =>
+            e.HasIndex(x => x.SchoolId).IsUnique());
     }
 
     private static System.Linq.Expressions.LambdaExpression BuildSoftDeleteFilter(Type type)
@@ -99,11 +165,28 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options) : DbCo
         return System.Linq.Expressions.Expression.Lambda(body, param);
     }
 
+    public override int SaveChanges()
+    {
+        PrepareEntities();
+        return base.SaveChanges();
+    }
+
     public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
+        PrepareEntities();
+        return base.SaveChangesAsync(cancellationToken);
+    }
+
+    private void PrepareEntities()
+    {
+        foreach (var entry in ChangeTracker.Entries<Tenant>())
+        {
+            if (entry.State == EntityState.Added && string.IsNullOrWhiteSpace(entry.Entity.Code))
+                entry.Entity.Code = "ORG-" + entry.Entity.Id.ToString("N")[..10].ToUpperInvariant();
+        }
+
         foreach (var entry in ChangeTracker.Entries<BaseEntity>())
             if (entry.State == EntityState.Modified)
                 entry.Entity.UpdatedAt = DateTime.UtcNow;
-        return base.SaveChangesAsync(cancellationToken);
     }
 }

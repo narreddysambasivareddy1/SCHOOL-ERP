@@ -1,3 +1,4 @@
+using SchoolERP.API.Authorization;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -19,9 +20,11 @@ public record SaveDiaryRequest(Guid AcademicYearId, DateOnly Date, Guid ClassId,
 public class AcademicDeskController(AcademicOpsService ops, AppDbContext db, IWebHostEnvironment env) : ControllerBase
 {
     [HttpGet("api/schools/{schoolId}/ops-today")]
-    [Authorize(Roles = "SchoolAdmin,HRManager")]
+    [Authorize(Roles = RoleNames.Substitutions)]
     public async Task<IActionResult> OpsToday(Guid schoolId, [FromQuery] Guid academicYearId, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         try
         {
             return Ok(await ops.OpsTodayAsync(schoolId, Tenant(), academicYearId,
@@ -31,22 +34,30 @@ public class AcademicDeskController(AcademicOpsService ops, AppDbContext db, IWe
     }
 
     [HttpGet("api/schools/{schoolId}/substitutions")]
-    [Authorize(Roles = "SchoolAdmin,HRManager")]
+    [Authorize(Roles = RoleNames.Substitutions)]
     public async Task<IActionResult> Substitutions(Guid schoolId, [FromQuery] DateOnly? date, CancellationToken ct)
-        => Ok(await ops.SubstitutionsAsync(schoolId, Tenant(), date ?? DateOnly.FromDateTime(DateTime.UtcNow.AddHours(5.5)), ct));
+    {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
+        return Ok(await ops.SubstitutionsAsync(schoolId, Tenant(), date ?? DateOnly.FromDateTime(DateTime.UtcNow.AddHours(5.5)), ct));
+    }
 
     [HttpGet("api/schools/{schoolId}/substitutions/available")]
-    [Authorize(Roles = "SchoolAdmin,HRManager")]
+    [Authorize(Roles = RoleNames.Substitutions)]
     public async Task<IActionResult> Available(Guid schoolId, [FromQuery] Guid academicYearId, [FromQuery] DateOnly date, [FromQuery] Guid periodId, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         try { return Ok(await ops.AvailableTeachersAsync(schoolId, Tenant(), academicYearId, date, periodId, ct)); }
         catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
     }
 
     [HttpPost("api/schools/{schoolId}/substitutions/{id:guid}/assign")]
-    [Authorize(Roles = "SchoolAdmin,HRManager")]
+    [Authorize(Roles = RoleNames.Substitutions)]
     public async Task<IActionResult> Assign(Guid schoolId, Guid id, [FromBody] AssignSubstituteRequest body, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         try { await ops.AssignSubstituteAsync(schoolId, Tenant(), id, body.SubstituteEmployeeId, ct); return Ok(new { assigned = true }); }
         catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
     }
@@ -54,6 +65,8 @@ public class AcademicDeskController(AcademicOpsService ops, AppDbContext db, IWe
     [HttpGet("api/schools/{schoolId}/lesson-plans")]
     public async Task<IActionResult> Plans(Guid schoolId, [FromQuery] DateOnly weekStart, [FromQuery] Guid? sectionId, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var sections = await VisibleSectionsAsync(schoolId, weekStart, ct, includeWeek: true);
         if (sections is null) return Ok(await ops.LessonPlansAsync(schoolId, Tenant(), weekStart, sectionId, ct));
         if (sectionId is { } requested && !sections.Contains(requested)) return Forbid();
@@ -62,9 +75,11 @@ public class AcademicDeskController(AcademicOpsService ops, AppDbContext db, IWe
     }
 
     [HttpPost("api/schools/{schoolId}/lesson-plans")]
-    [Authorize(Roles = "SchoolAdmin,Teacher")]
+    [Authorize(Roles = RoleNames.Teaching)]
     public async Task<IActionResult> SavePlan(Guid schoolId, [FromBody] SaveLessonPlanRequest body, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         if (body.Days is null || body.Days.Count > 6)
             return BadRequest(new { error = "Provide no more than six Monday–Saturday topics." });
         var employeeId = User.IsInRole("Teacher")
@@ -83,6 +98,8 @@ public class AcademicDeskController(AcademicOpsService ops, AppDbContext db, IWe
     [HttpGet("api/schools/{schoolId}/diaries")]
     public async Task<IActionResult> Diaries(Guid schoolId, [FromQuery] DateOnly date, [FromQuery] Guid? sectionId, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var sections = await VisibleSectionsAsync(schoolId, date, ct);
         if (sections is null) return Ok(await ops.DiariesAsync(schoolId, Tenant(), date, sectionId, ct));
         if (sectionId is { } requested && !sections.Contains(requested)) return Forbid();
@@ -91,9 +108,11 @@ public class AcademicDeskController(AcademicOpsService ops, AppDbContext db, IWe
     }
 
     [HttpPost("api/schools/{schoolId}/diaries")]
-    [Authorize(Roles = "SchoolAdmin,Teacher")]
+    [Authorize(Roles = RoleNames.Teaching)]
     public async Task<IActionResult> SaveDiary(Guid schoolId, [FromBody] SaveDiaryRequest body, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var employeeId = User.IsInRole("Teacher")
             ? await RequireEmployee(schoolId, ct)
             : body.EmployeeId;
@@ -107,12 +126,14 @@ public class AcademicDeskController(AcademicOpsService ops, AppDbContext db, IWe
     }
 
     [HttpPost("api/schools/{schoolId}/diaries/scan")]
-    [Authorize(Roles = "SchoolAdmin,Teacher")]
+    [Authorize(Roles = RoleNames.Teaching)]
     [RequestSizeLimit(8_000_000)]
     public async Task<IActionResult> ScanDiary(Guid schoolId, [FromForm] Guid academicYearId, [FromForm] DateOnly date,
         [FromForm] Guid classId, [FromForm] Guid sectionId, [FromForm] Guid? subjectId,
         [FromForm] Guid? employeeId, IFormFile file, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var submittingEmployeeId = User.IsInRole("Teacher")
             ? await RequireEmployee(schoolId, ct)
             : employeeId;
@@ -123,7 +144,7 @@ public class AcademicDeskController(AcademicOpsService ops, AppDbContext db, IWe
         if (extension is not (".pdf" or ".png" or ".jpg" or ".jpeg" or ".webp") ||
             !await HasAllowedFileSignatureAsync(file, extension, ct))
             return BadRequest(new { error = "Only valid PDF, PNG, JPEG, or WebP diary scans are allowed." });
-        var dir = Path.Combine(env.ContentRootPath, "private-uploads", Tenant().ToString(), schoolId.ToString(), "diaries");
+        var dir = Path.Combine(PrivateStorage.Root(env), Tenant().ToString(), schoolId.ToString(), "diaries");
         Directory.CreateDirectory(dir);
         var safe = $"diary-{Guid.NewGuid():N}{extension}";
         var filePath = Path.Combine(dir, safe);
@@ -147,6 +168,8 @@ public class AcademicDeskController(AcademicOpsService ops, AppDbContext db, IWe
     [HttpGet("api/schools/{schoolId}/diaries/{diaryId:guid}/scan")]
     public async Task<IActionResult> DiaryScan(Guid schoolId, Guid diaryId, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var tenantId = Tenant();
         var diary = await db.ClassDiaries.FirstOrDefaultAsync(d =>
             d.Id == diaryId && d.SchoolId == schoolId && d.TenantId == tenantId, ct);
@@ -154,7 +177,7 @@ public class AcademicDeskController(AcademicOpsService ops, AppDbContext db, IWe
         var sections = await VisibleSectionsAsync(schoolId, diary.Date, ct);
         if (sections is not null && !sections.Contains(diary.SectionId)) return Forbid();
 
-        var root = Path.GetFullPath(Path.Combine(env.ContentRootPath, "private-uploads"));
+        var root = Path.GetFullPath(PrivateStorage.Root(env));
         var path = Path.GetFullPath(Path.Combine(root, diary.RelativePath));
         if (!path.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
             return BadRequest(new { error = "Invalid diary scan path." });
@@ -171,17 +194,21 @@ public class AcademicDeskController(AcademicOpsService ops, AppDbContext db, IWe
     }
 
     [HttpGet("api/schools/{schoolId}/diaries/compliance")]
-    [Authorize(Roles = "SchoolAdmin")]
+    [Authorize(Roles = RoleNames.Leadership)]
     public async Task<IActionResult> Compliance(Guid schoolId, [FromQuery] Guid academicYearId, [FromQuery] DateOnly? date, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         try { return Ok(await ops.ComplianceAsync(schoolId, Tenant(), academicYearId, date ?? DateOnly.FromDateTime(DateTime.UtcNow.AddHours(5.5)), ct)); }
         catch (InvalidOperationException ex) { return NotFound(new { error = ex.Message }); }
     }
 
     [HttpPost("api/schools/{schoolId}/diaries/remind")]
-    [Authorize(Roles = "SchoolAdmin")]
+    [Authorize(Roles = RoleNames.Leadership)]
     public async Task<IActionResult> Remind(Guid schoolId, [FromQuery] Guid academicYearId, [FromQuery] DateOnly? date, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         try
         {
             var n = await ops.RemindPendingAsync(schoolId, Tenant(), academicYearId, date ?? DateOnly.FromDateTime(DateTime.UtcNow.AddHours(5.5)), ct);

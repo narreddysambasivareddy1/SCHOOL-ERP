@@ -26,6 +26,7 @@ public class TenantsController(AppDbContext db) : ControllerBase
                 tenantName = t.Name,
                 school = t.Schools
                     .Where(s => !s.IsDeleted)
+                    .OrderBy(s => s.Name)
                     .Select(s => new
                     {
                         s.Id,
@@ -37,7 +38,21 @@ public class TenantsController(AppDbContext db) : ControllerBase
                         s.TimeZone,
                         s.DefaultLanguage
                     })
-                    .FirstOrDefault()
+                    .FirstOrDefault(),
+                schools = t.Schools
+                    .Where(s => !s.IsDeleted)
+                    .OrderBy(s => s.Name)
+                    .Select(s => new
+                    {
+                        s.Id,
+                        s.Name,
+                        campuses = s.Campuses
+                            .Where(c => c.IsActive && !c.IsDeleted)
+                            .OrderBy(c => c.Name)
+                            .Select(c => new { c.Id, c.Name })
+                            .ToList()
+                    })
+                    .ToList()
             })
             .FirstOrDefaultAsync(ct);
 

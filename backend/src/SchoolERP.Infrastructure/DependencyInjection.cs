@@ -20,9 +20,13 @@ public static class DependencyInjection
         services.AddScoped<IEmployeeService, EmployeeService>();
         services.AddScoped<IAuditService, AuditService>();
         services.AddScoped<INotificationService, NotificationService>();
+        services.AddSingleton<IEmailDeliveryService, EmailDeliveryService>();
         services.AddScoped<IEnquiryService, EnquiryService>();
         services.AddScoped<RegistrationService>();
         services.AddScoped<AcademicOpsService>();
+        services.AddScoped<AttendanceCorrectionService>();
+        services.AddScoped<PlatformAdministrationService>();
+        services.AddHostedService<CmsScheduledPublishingService>();
 
         return services;
     }

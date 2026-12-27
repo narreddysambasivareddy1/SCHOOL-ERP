@@ -131,6 +131,8 @@ import { TableModule } from 'primeng/table';
     </section>
   `,
   styles: [`
+    .card, .deadline-card, .plan-card { border-left: 5px solid var(--page-accent, #047857); }
+    .week-chip, .plan-count { background: var(--primary-soft); color: var(--page-accent, var(--primary)); }
     .filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
     .deadline-card { display: flex; align-items: end; gap: 12px; margin-bottom: 16px; padding: 14px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
     .deadline-card label { display: grid; gap: 7px; color: #475569; font-size: 12px; font-weight: 700; }
@@ -209,8 +211,8 @@ export class LessonPlansComponent implements OnInit {
   error = signal<string | null>(null);
 
   constructor(private api: ApiService, public ctx: SchoolContextService, auth: AuthService) {
-    this.canEdit = auth.hasRole('SchoolAdmin') || auth.hasRole('Teacher');
-    this.isAdmin = auth.hasRole('SchoolAdmin');
+    this.canEdit = ['SchoolAdmin', 'OrganizationAdmin', 'PlatformSuperAdmin'].some(r => auth.hasRole(r)) || auth.hasRole('Teacher');
+    this.isAdmin = ['SchoolAdmin', 'OrganizationAdmin', 'PlatformSuperAdmin'].some(r => auth.hasRole(r));
     const d = new Date();
     const iso = d.getDay() === 0 ? 7 : d.getDay();
     d.setDate(d.getDate() - (iso - 1) + (auth.hasRole('Parent') || auth.hasRole('Student') ? 7 : 0));

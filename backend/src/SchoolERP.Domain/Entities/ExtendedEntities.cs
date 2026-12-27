@@ -15,6 +15,21 @@ public class AttendanceSession : TenantEntity
     public ICollection<StudentAttendance> Records { get; set; } = [];
 }
 
+public class AttendanceCorrection : TenantEntity
+{
+    public Guid SchoolId { get; set; }
+    public Guid SessionId { get; set; }
+    public Guid StudentAttendanceId { get; set; }
+    public Guid StudentId { get; set; }
+    public AttendanceCode OriginalCode { get; set; }
+    public AttendanceCode RequestedCode { get; set; }
+    public string Reason { get; set; } = string.Empty;
+    public string Status { get; set; } = "Pending";
+    public string RequestedBy { get; set; } = string.Empty;
+    public string? DecidedBy { get; set; }
+    public DateTime? DecidedAt { get; set; }
+}
+
 public class StudentAttendance : TenantEntity
 {
     public Guid SessionId { get; set; }
@@ -106,7 +121,8 @@ public class FeeStructure : TenantEntity
 public class Payment : TenantEntity
 {
     public Guid SchoolId { get; set; }
-    public Guid StudentId { get; set; }
+    public Guid? StudentId { get; set; }
+    public Guid? AcademicYearId { get; set; }
     public Student? Student { get; set; }
     public decimal Amount { get; set; }
     public PaymentStatus Status { get; set; }
@@ -344,6 +360,7 @@ public class StudentDocument : TenantEntity
     public bool Verified { get; set; }
     public string? VerifiedBy { get; set; }
     public DateTime? VerifiedAt { get; set; }
+    public string? ReviewNote { get; set; }
 }
 
 public class SchoolAcademicSetting : TenantEntity
@@ -446,4 +463,102 @@ public class ClassDiary : TenantEntity
     public string? RelativePath { get; set; }
     public DateTime SubmittedAt { get; set; } = DateTime.UtcNow;
     public bool IsLate { get; set; }
+}
+
+// ── Accounting ─────────────────────────────────────────────
+public class ChartOfAccount : TenantEntity
+{
+    public Guid SchoolId { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string AccountType { get; set; } = "Expense";
+    public bool IsActive { get; set; } = true;
+}
+
+public class CashBankAccount : TenantEntity
+{
+    public Guid SchoolId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string AccountType { get; set; } = "Bank";
+    public string? AccountNumber { get; set; }
+    public decimal OpeningBalance { get; set; }
+    public bool IsActive { get; set; } = true;
+}
+
+public class AccountingJournalEntry : TenantEntity
+{
+    public Guid SchoolId { get; set; }
+    public string EntryNumber { get; set; } = string.Empty;
+    public DateOnly EntryDate { get; set; }
+    public string Description { get; set; } = string.Empty;
+    public string Status { get; set; } = "Draft";
+    public Guid? SourcePaymentId { get; set; }
+    public Guid? SourcePayrollRunId { get; set; }
+    public ICollection<AccountingJournalLine> Lines { get; set; } = [];
+}
+
+public class AccountingJournalLine : TenantEntity
+{
+    public Guid JournalEntryId { get; set; }
+    public AccountingJournalEntry? JournalEntry { get; set; }
+    public Guid AccountId { get; set; }
+    public ChartOfAccount? Account { get; set; }
+    public decimal Debit { get; set; }
+    public decimal Credit { get; set; }
+    public string? Memo { get; set; }
+}
+
+// ── Library ────────────────────────────────────────────────
+public class LibraryBook : TenantEntity
+{
+    public Guid SchoolId { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string? Author { get; set; }
+    public string? Isbn { get; set; }
+    public string? Category { get; set; }
+    public int TotalCopies { get; set; }
+    public int AvailableCopies { get; set; }
+}
+
+public class LibraryIssue : TenantEntity
+{
+    public Guid SchoolId { get; set; }
+    public Guid BookId { get; set; }
+    public LibraryBook? Book { get; set; }
+    public Guid StudentId { get; set; }
+    public Student? Student { get; set; }
+    public DateOnly IssuedOn { get; set; }
+    public DateOnly DueOn { get; set; }
+    public DateOnly? ReturnedOn { get; set; }
+    public decimal FineAmount { get; set; }
+}
+
+// ── Inventory ──────────────────────────────────────────────
+public class InventoryCategory : TenantEntity
+{
+    public Guid SchoolId { get; set; }
+    public string Name { get; set; } = string.Empty;
+}
+
+public class InventoryItem : TenantEntity
+{
+    public Guid SchoolId { get; set; }
+    public Guid CategoryId { get; set; }
+    public InventoryCategory? Category { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string? Sku { get; set; }
+    public string Unit { get; set; } = "Unit";
+    public decimal OpeningStock { get; set; }
+    public decimal ReorderLevel { get; set; }
+}
+
+public class InventoryMovement : TenantEntity
+{
+    public Guid SchoolId { get; set; }
+    public Guid ItemId { get; set; }
+    public InventoryItem? Item { get; set; }
+    public string MovementType { get; set; } = "In";
+    public decimal Quantity { get; set; }
+    public string? Reference { get; set; }
+    public string? Notes { get; set; }
 }

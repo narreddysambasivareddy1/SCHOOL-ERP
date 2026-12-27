@@ -8,55 +8,8 @@ import { ApiService } from '../core/services/api.service';
 import { EnquiryAlertService } from '../core/services/enquiry-alert.service';
 import { ThemeService } from '../core/services/theme.service';
 import { filter } from 'rxjs';
+import { ALL_NAV, NavItem, groupColor, navGroupsFor, groupAccent } from '../core/nav/nav-items';
 
-interface NavItem {
-  label: string;
-  icon: string;
-  route: string;
-  roles?: string[];
-  group: string;
-}
-
-const ADMIN = ['SchoolAdmin','PlatformSuperAdmin'];
-const TEACH = ['Teacher','AttendanceOfficer'];
-const OFFICE = ['AdmissionOfficer','Accountant','HRManager','TransportManager','FrontOffice'];
-const FO = ['FrontOffice','AdmissionOfficer'];
-
-const ALL_NAV: NavItem[] = [
-  { label: 'Dashboard', icon: 'pi pi-th-large', route: '/dashboard', group: 'Workspace', roles: [...ADMIN, ...OFFICE] },
-  { label: 'My dashboard', icon: 'pi pi-th-large', route: '/teacher/dashboard', group: 'Workspace', roles: TEACH },
-  { label: 'My dashboard', icon: 'pi pi-th-large', route: '/student/dashboard', group: 'Workspace', roles: ['Student'] },
-  { label: 'Family', icon: 'pi pi-home', route: '/parent/dashboard', group: 'Workspace', roles: ['Parent'] },
-
-  { label: 'Enquiry desk', icon: 'pi pi-inbox', route: '/enquiries', group: 'People', roles: [...ADMIN, ...FO] },
-  { label: 'Registrations', icon: 'pi pi-id-card', route: '/registrations', group: 'People', roles: [...ADMIN, ...FO] },
-  { label: 'Admissions', icon: 'pi pi-user-plus', route: '/admissions', group: 'People', roles: [...ADMIN, ...FO] },
-  { label: 'Students', icon: 'pi pi-users', route: '/students', group: 'People', roles: [...ADMIN, 'AdmissionOfficer', ...TEACH] },
-  { label: 'Staff & HR', icon: 'pi pi-id-card', route: '/staff', group: 'People', roles: [...ADMIN, 'HRManager'] },
-  { label: 'Leave', icon: 'pi pi-calendar-plus', route: '/leave', group: 'People', roles: [...ADMIN, 'HRManager', ...TEACH] },
-
-  { label: 'Classes', icon: 'pi pi-sitemap', route: '/academics', group: 'Academics', roles: [...ADMIN, ...TEACH, 'Parent', 'Student'] },
-  { label: 'Timetable', icon: 'pi pi-table', route: '/timetable', group: 'Academics', roles: [...ADMIN, ...TEACH, 'Parent', 'Student'] },
-  { label: 'Substitutions', icon: 'pi pi-users', route: '/substitutions', group: 'Academics', roles: [...ADMIN, 'HRManager'] },
-  { label: 'Lesson plans', icon: 'pi pi-calendar', route: '/lesson-plans', group: 'Academics', roles: [...ADMIN, ...TEACH, 'Parent', 'Student'] },
-  { label: 'Class diary', icon: 'pi pi-book', route: '/diary', group: 'Academics', roles: [...ADMIN, ...TEACH, 'Parent', 'Student'] },
-  { label: 'Attendance', icon: 'pi pi-check-square', route: '/attendance', group: 'Academics', roles: [...ADMIN, ...TEACH, 'Parent', 'Student'] },
-  { label: 'Homework', icon: 'pi pi-book', route: '/homework', group: 'Academics', roles: [...ADMIN, ...TEACH, 'Parent', 'Student'] },
-  { label: 'Exams & results', icon: 'pi pi-file', route: '/examinations', group: 'Academics', roles: [...ADMIN, ...TEACH, 'Parent', 'Student'] },
-  { label: 'Calendar', icon: 'pi pi-calendar', route: '/calendar', group: 'Academics', roles: [...ADMIN, ...TEACH, 'Parent', 'Student'] },
-
-  { label: 'Fees', icon: 'pi pi-wallet', route: '/fees', group: 'Finance', roles: [...ADMIN, 'Accountant', 'Student', 'Parent'] },
-  { label: 'Payroll', icon: 'pi pi-briefcase', route: '/payroll', group: 'Finance', roles: [...ADMIN, 'HRManager', 'PayrollOfficer'] },
-
-  { label: 'Transport', icon: 'pi pi-map', route: '/transport', group: 'Operations', roles: [...ADMIN, 'TransportManager', 'Student', 'Parent'] },
-  { label: 'Messages', icon: 'pi pi-send', route: '/communications', group: 'Operations', roles: [...ADMIN, ...TEACH] },
-  { label: 'Announcements', icon: 'pi pi-megaphone', route: '/announcements', group: 'Operations', roles: [...ADMIN, ...TEACH, 'Parent', 'Student'] },
-
-  { label: 'Analytics', icon: 'pi pi-chart-bar', route: '/analytics', group: 'Governance', roles: ADMIN },
-  { label: 'Audit', icon: 'pi pi-history', route: '/audit', group: 'Governance', roles: ADMIN },
-  { label: 'Settings', icon: 'pi pi-cog', route: '/settings', group: 'Governance', roles: ADMIN },
-  { label: 'Integrations', icon: 'pi pi-link', route: '/integrations', group: 'Governance', roles: ADMIN },
-];
 
 @Component({
   selector: 'app-shell',
@@ -83,9 +36,14 @@ const ALL_NAV: NavItem[] = [
 
         <button class="search-chip" type="button" (click)="openPalette()">
           <i class="pi pi-search"></i>
-          <span>Search</span>
+          <span>Search pages and features…</span>
           <kbd>Ctrl K</kbd>
         </button>
+        @if (canOpenAnnouncements()) {
+          <a class="notifications-btn" routerLink="/announcements" aria-label="Open school announcements" title="School announcements">
+            <i class="pi pi-bell"></i>
+          </a>
+        }
 
         <div class="route-context" aria-live="polite">
           <span>{{ currentGroup() }}</span>
@@ -93,6 +51,13 @@ const ALL_NAV: NavItem[] = [
         </div>
 
         <div class="topbar-right">
+          @if (branches().length > 1) {
+            <select class="year-select branch-select" [ngModel]="ctx.schoolId" (ngModelChange)="onBranchChange($event)" aria-label="Branch" title="Switch branch">
+              @for (b of branches(); track b.id) {
+                <option [value]="b.id">{{ b.name }}</option>
+              }
+            </select>
+          }
           @if (years().length) {
             <select class="year-select" [ngModel]="ctx.academicYearId" (ngModelChange)="onYearChange($event)" aria-label="Academic year">
               @for (y of years(); track y.id) {
@@ -161,21 +126,25 @@ const ALL_NAV: NavItem[] = [
           </div>
           <nav aria-label="Main navigation">
             @for (group of navGroups(); track group.name) {
-              <div class="nav-label">{{ group.name }}</div>
+              <button type="button" class="nav-label" (click)="toggleGroup(group.name)" [attr.aria-expanded]="isOpen(group.name)">
+                <span>{{ group.name }}</span><i [class]="isOpen(group.name) ? 'pi pi-chevron-down' : 'pi pi-chevron-right'"></i>
+              </button>
+              @if (isOpen(group.name) || sidebarCollapsed()) {
               @for (item of group.items; track item.route) {
                 <a [routerLink]="item.route" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }"
                   class="nav-item" [attr.title]="sidebarCollapsed() ? item.label : null"
                   [attr.aria-label]="sidebarCollapsed() ? item.label : null" (click)="sidebarOpen.set(false)">
-                  <i class="nav-icon" [class]="item.icon"></i>
+                  <i class="nav-icon" [class]="item.icon" [style.color]="groupColor(item.group)"></i>
                   <span>{{ item.label }}</span>
                 </a>
+              }
               }
             }
           </nav>
           <div class="sidebar-footer">EduCampus</div>
         </aside>
 
-        <main class="main-content">
+        <main class="main-content" [style.--page-accent]="pageAccent()" [attr.data-group]="currentGroup()">
           <router-outlet />
         </main>
       </div>
@@ -212,13 +181,16 @@ const ALL_NAV: NavItem[] = [
     .logo-img { object-fit: cover; border: 1px solid var(--line); }
     .brand strong { display: block; color: var(--navy); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
     .brand small { color: var(--muted); font-size: 10px; }
-    .search-chip { height: 40px; margin-left: 8px; display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--bg); border-radius: 10px; padding: 0 12px; color: var(--muted); font-size: 14px; cursor: pointer; min-width: 220px; transition: border-color 140ms ease, background 140ms ease; }
+    .search-chip { height: 40px; margin-left: 8px; display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--bg); border-radius: 10px; padding: 0 12px; color: var(--muted); font-size: 14px; cursor: pointer; flex: 1 1 360px; max-width: 520px; min-width: 220px; transition: border-color 140ms ease, background 140ms ease; }
     .search-chip:hover { border-color: var(--primary); background: var(--surface); }
     .search-chip kbd { margin-left: auto; font-size: 10px; border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 1px 6px; color: var(--muted); }
+    .notifications-btn { display: grid; width: 38px; height: 38px; flex: none; place-items: center; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--muted); text-decoration: none; }
+    .notifications-btn:hover { border-color: var(--primary); color: var(--primary); }
     .route-context { display: grid; gap: 0; min-width: 0; margin-left: 4px; padding-left: 16px; border-left: 1px solid var(--line); line-height: 1.25; }
     .route-context span { color: var(--muted); font-size: 10px; }
     .route-context strong { overflow: hidden; color: var(--navy); font-size: 13px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
     .topbar-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+    .branch-select { max-width: 220px; font-weight: 700; }
     .year-select { height: 40px; border: 1px solid var(--line); border-radius: 10px; padding: 0 10px; font-size: 14px; background: var(--surface); color: var(--ink); }
     .user-wrap { position: relative; }
     .user-btn { height: 40px; display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 0 10px 0 4px; cursor: pointer; }
@@ -282,6 +254,7 @@ const ALL_NAV: NavItem[] = [
     .palette-empty { padding: 24px; text-align: center; color: var(--muted); font-size: 13px; }
     @media (max-width: 1100px) {
       .search-chip span, .search-chip kbd, .user-meta { display: none; }
+      .search-chip { flex: 0 0 auto; }
       .search-chip { min-width: 38px; justify-content: center; padding: 9px; }
     }
     @media (max-width: 900px) { .year-select { display: none; } }
@@ -300,6 +273,56 @@ const ALL_NAV: NavItem[] = [
       .sidebar-backdrop:not([hidden]) { display: block; position: fixed; inset: var(--topbar-h) 0 0; z-index: 30; width: 100%; border: 0; background: rgba(15,39,68,.38); }
       .main-content { padding: 16px 12px; }
     }
+
+    /* Premium school workspace shell palette aligned with the approved dashboard references. */
+    .topbar{border-bottom:1px solid #e8e5dc;background:#fff}
+    .logo{background:#167f72;color:#fff}
+    .brand strong,.route-context strong{color:#1d2c35}
+    .search-chip{border-color:#e7e8e1;background:#f8faf8;color:#687775;border-radius:12px}
+    .search-chip:hover{border-color:#b8d7cf;background:#fff}
+    .route-context{border-color:#e8e5dc}
+    .year-select,.user-btn{border-color:#e8e5dc;border-radius:12px}
+    .avatar{background:#edf6f3;color:#167f72}
+    .sidebar{background:#fff;color:#34454a;border-right:1px solid #e9e6df}
+    .sidebar-heading{color:#1d2c35}
+    .collapse-btn{border-color:#e7e8e1;color:#6b7977}
+    .collapse-btn:hover{background:#f1f6f3}
+    .nav-label{color:#899391;font-size:10px;font-weight:750;letter-spacing:.12em;text-transform:uppercase}
+    .nav-item{color:#63716f;border-radius:10px;font-size:13px}
+    .nav-item:hover{background:#f3f7f4;color:#1d5f57}
+    .nav-item.active{background:#edf6f3;color:#146f64;box-shadow:inset 3px 0 0 #c5a15b;font-weight:750}
+    .nav-item.active .nav-icon{color:#167f72}
+    .nav-icon{color:#82908c}
+    .sidebar-footer{color:#98a19e}
+    .main-content{background:#f7f8f6}
+    .menu{border-color:#e9e6df}
+    .mode-switch button.on{background:#167f72;border-color:#167f72}
+    .swatch.on{border-color:#1d2c35}
+    @media(max-width:768px){.sidebar{background:#fff;border-right:1px solid #e9e6df}}
+    :host-context(html[data-theme="dark"]) .topbar{background:var(--topbar);border-bottom-color:var(--line)}
+    :host-context(html[data-theme="dark"]) .sidebar{background:var(--sidebar);color:var(--sidebar-text);border-right:0}
+    :host-context(html[data-theme="dark"]) .sidebar-heading{color:var(--sidebar-text)}
+    :host-context(html[data-theme="dark"]) .nav-label{color:var(--sidebar-muted)}
+    :host-context(html[data-theme="dark"]) .nav-item{color:var(--sidebar-muted)}
+    :host-context(html[data-theme="dark"]) .nav-item:hover{background:rgba(255,255,255,.08);color:#fff}
+    :host-context(html[data-theme="dark"]) .nav-item.active{background:rgba(255,255,255,.14);color:#fff;box-shadow:inset 3px 0 0 var(--gold)}
+    :host-context(html[data-theme="dark"]) .nav-item.active .nav-icon{color:#fff}
+    :host-context(html[data-theme="dark"]) .main-content{background:var(--canvas)}
+    /* Sidebar: deep teal with a gold active item */
+    .app-shell .layout .sidebar { background: linear-gradient(180deg, #08333a, #0a4147 60%, #0b4d4f); color: #fff; border: 0; }
+    .app-shell .layout .sidebar .sidebar-heading { color: #fff; }
+    .app-shell .layout .sidebar .collapse-btn { color: #fff; border-color: rgba(255,255,255,.25); }
+    .app-shell .layout .sidebar .nav-label { display: flex; width: 100%; justify-content: space-between; align-items: center; border: 0; background: transparent; color: #9fd8d2; font-size: 11px; font-weight: 800; letter-spacing: .08em; cursor: pointer; text-align: left; }
+    .app-shell .layout .sidebar .nav-item { color: #e6f4f2; font-size: 14px; }
+    .app-shell .layout .sidebar .nav-item .nav-icon { color: #7fd1c8; }
+    .app-shell .layout .sidebar .nav-item:hover { background: rgba(255,255,255,.1); color: #fff; }
+    .app-shell .layout .sidebar .nav-item.active { background: #f4b942; color: #1b2b2e; font-weight: 800; box-shadow: 0 6px 16px rgba(0,0,0,.25); }
+    .app-shell .layout .sidebar .nav-item.active .nav-icon { color: #1b2b2e !important; }
+    .app-shell .layout .sidebar .sidebar-footer { color: #9fd8d2; }
+    @media (min-width: 769px) { .app-shell .layout .sidebar.collapsed .nav-label { display: none; } }
+    @media (min-width: 769px) { .app-shell .layout .sidebar { position: sticky; top: var(--topbar-h); align-self: flex-start; height: calc(100vh - var(--topbar-h)); } }
+    .app-shell .topbar { border-bottom: 3px solid #0e7c7b; }
+    .app-shell .logo { background: linear-gradient(135deg, #0e7c7b, #f4b942); }
   `]
 })
 export class ShellComponent implements OnInit {
@@ -310,22 +333,18 @@ export class ShellComponent implements OnInit {
   query = signal('');
   currentRoute = signal('');
   years = signal<{ id: string; name: string }[]>([]);
+  branches = signal<{ id: string; name: string }[]>([]);
 
   visibleNav = computed(() => {
     const roles = this.auth.user()?.roles ?? [];
-    return ALL_NAV.filter(item => !item.roles || item.roles.some(r => roles.includes(r)));
+    // A single-school organization has nothing to compare, so the all-branches page is hidden.
+    const multiBranch = this.branches().length > 1;
+    return ALL_NAV.filter(item => (multiBranch || item.route !== '/org-overview')
+      && (!item.roles || item.roles.some(r => roles.includes(r))));
   });
+  canOpenAnnouncements = computed(() => this.visibleNav().some(item => item.route === '/announcements'));
 
-  navGroups = computed(() => {
-    const items = this.visibleNav();
-    const groups: { name: string; items: NavItem[] }[] = [];
-    for (const item of items) {
-      const last = groups[groups.length - 1];
-      if (!last || last.name !== item.group) groups.push({ name: item.group, items: [item] });
-      else last.items.push(item);
-    }
-    return groups;
-  });
+  navGroups = computed(() => navGroupsFor(this.auth.user()?.roles ?? [], this.branches().length > 1));
 
   filteredNav = computed(() => {
     const q = this.query().trim().toLowerCase();
@@ -340,6 +359,7 @@ export class ShellComponent implements OnInit {
   );
   currentPage = computed(() => this.currentNavItem()?.label ?? 'Workspace');
   currentGroup = computed(() => this.currentNavItem()?.group ?? 'School ERP');
+  pageAccent = computed(() => groupAccent(this.currentGroup()));
 
   primaryRole = computed(() => {
     const roles = this.auth.user()?.roles ?? [];
@@ -367,6 +387,12 @@ export class ShellComponent implements OnInit {
     public theme: ThemeService
   ) {}
 
+  private scrollToTop() {
+    document.querySelector<HTMLElement>('main.main-content')?.scrollTo({ top: 0, left: 0 });
+    window.scrollTo({ top: 0, left: 0 });
+    document.scrollingElement?.scrollTo({ top: 0, left: 0 });
+  }
+
   colorValue(event: Event) {
     return (event.target as HTMLInputElement).value;
   }
@@ -374,8 +400,25 @@ export class ShellComponent implements OnInit {
   ngOnInit() {
     this.currentRoute.set(this.router.url.split('?')[0]);
     this.router.events.pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd))
-      .subscribe(event => this.currentRoute.set(event.urlAfterRedirects.split('?')[0]));
+      .subscribe(event => {
+        const path = event.urlAfterRedirects.split('?')[0];
+        const changed = path !== this.currentRoute();
+        this.currentRoute.set(path);
+        // The page scrolls inside <main>, so start every new page at the top.
+        if (changed) this.scrollToTop();
+      });
+    // First sign-in: the shell is created already on the landing page, so no route
+    // change fires. Start at the top, and again once the page content has rendered.
+    this.scrollToTop();
+    setTimeout(() => this.scrollToTop(), 0);
+    setTimeout(() => this.scrollToTop(), 400);
     this.enquiryAlerts.start();
+    if (this.auth.hasRole('OrganizationAdmin')) {
+      this.api.getOrganizationSchools().subscribe({
+        next: list => this.branches.set((list ?? []).map((x: any) => ({ id: x.id, name: x.name }))),
+        error: () => this.branches.set([])
+      });
+    }
     if (!this.ctx.schoolId) return;
     this.api.getAcademicYears(this.ctx.schoolId).subscribe({
       next: (list) => this.years.set((list ?? []).map((y: any) => ({ id: y.id ?? y.Id, name: y.name ?? y.Name }))),
@@ -383,9 +426,33 @@ export class ShellComponent implements OnInit {
     });
   }
 
+  onBranchChange(schoolId: string) {
+    if (!schoolId || schoolId === this.ctx.schoolId) return;
+    this.auth.switchSchool(schoolId).subscribe({
+      // Reload so every screen starts again from the chosen branch.
+      next: () => window.location.assign('/dashboard'),
+      error: () => this.branches.set([...this.branches()])
+    });
+  }
+
   onYearChange(id: string) {
     const year = this.years().find(y => y.id === id);
     if (year) this.ctx.setAcademicYear(year.id, year.name);
+  }
+
+  groupState = signal<Record<string, boolean>>({});
+
+  isOpen(name: string): boolean {
+    return this.groupState()[name] ?? (name === 'Home' || name === 'Admissions' || name === 'People' || name === this.currentGroup());
+  }
+
+  toggleGroup(name: string) {
+    const open = this.isOpen(name);
+    this.groupState.update(state => ({ ...state, [name]: !open }));
+  }
+
+  groupColor(name: string): string {
+    return groupColor(name);
   }
 
   toggleSidebar() {

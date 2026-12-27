@@ -17,6 +17,8 @@ export interface SchoolSession {
   tenantId: string;
   schoolId: string;
   schoolName: string;
+  campusId?: string | null;
+  campusName?: string | null;
   slug: string;
   academicYearId?: string | null;
   academicYearName?: string | null;
@@ -70,14 +72,29 @@ export class AuthService {
     return this._user()?.roles.includes(role) ?? false;
   }
 
-  login(email: string, password: string, schoolCode: string, portal?: string) {
+  login(email: string, password: string, schoolCode: string, portal?: string, schoolId?: string, campusId?: string) {
     return this.http.post<LoginResponse>(`${environment.apiUrl}/auth/login`, {
-      email, password, schoolCode
+      email, password, schoolCode, schoolId, campusId
     }).pipe(
       tap(res => {
         sessionStorage.setItem(TOKEN_KEY, res.accessToken);
         sessionStorage.setItem(USER_KEY, JSON.stringify(res.user));
         if (portal) sessionStorage.setItem(PORTAL_KEY, portal);
+        this._user.set(res.user);
+        if (res.school) {
+          sessionStorage.setItem(TENANT_KEY, res.school.tenantId);
+          this.school.set(this.toContext(res.school));
+        }
+      })
+    );
+  }
+
+  /** Principal (organization administrator) moves to another school of the same organization. */
+  switchSchool(schoolId: string) {
+    return this.http.post<LoginResponse>(`${environment.apiUrl}/auth/switch-school`, { schoolId }).pipe(
+      tap(res => {
+        sessionStorage.setItem(TOKEN_KEY, res.accessToken);
+        sessionStorage.setItem(USER_KEY, JSON.stringify(res.user));
         this._user.set(res.user);
         if (res.school) {
           sessionStorage.setItem(TENANT_KEY, res.school.tenantId);
@@ -108,7 +125,11 @@ export class AuthService {
 
   logout() {
     const path = this.loginPath();
-    sessionStorage.clear();
+    sessionStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(USER_KEY);
+    sessionStorage.removeItem(TENANT_KEY);
+    sessionStorage.removeItem(PORTAL_KEY);
+    sessionStorage.removeItem('erp_active_child');
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
     localStorage.removeItem(TENANT_KEY);
@@ -122,6 +143,8 @@ export class AuthService {
       tenantId: s.tenantId,
       schoolId: s.schoolId,
       schoolName: s.schoolName,
+      campusId: s.campusId ?? null,
+      campusName: s.campusName ?? null,
       slug: s.slug,
       academicYearId: s.academicYearId ?? '',
       academicYearName: s.academicYearName ?? '',

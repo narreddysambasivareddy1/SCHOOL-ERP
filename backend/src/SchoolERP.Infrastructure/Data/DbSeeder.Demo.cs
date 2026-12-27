@@ -55,8 +55,10 @@ public static partial class DbSeeder
         var imran = await EnsureEmployee("EMP1004", "Imran", "Ali", "imran.ali@school.edu", transport?.Id, driverDesig?.Id, 22_000m, null);
         await db.SaveChangesAsync();
 
-        var grade5 = classes.FirstOrDefault(c => c.Name.Contains("5")) ?? classes[0];
-        var grade6 = classes.FirstOrDefault(c => c.Name.Contains("6")) ?? classes[Math.Min(1, classes.Count - 1)];
+        var withSections = classes.Where(c => sections.Any(s => s.ClassId == c.Id)).ToList();
+        if (withSections.Count == 0) return;
+        var grade5 = withSections.FirstOrDefault(c => c.Name.Contains('5')) ?? withSections[0];
+        var grade6 = withSections.FirstOrDefault(c => c.Name.Contains('6') && c.Id != grade5.Id) ?? withSections[Math.Min(1, withSections.Count - 1)];
         var g5a = sections.FirstOrDefault(s => s.ClassId == grade5.Id && s.Name == "A") ?? sections.First(s => s.ClassId == grade5.Id);
         var g5b = sections.FirstOrDefault(s => s.ClassId == grade5.Id && s.Name == "B") ?? g5a;
         var g6a = sections.FirstOrDefault(s => s.ClassId == grade6.Id && s.Name == "A") ?? sections.First(s => s.ClassId == grade6.Id);

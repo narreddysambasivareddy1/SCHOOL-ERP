@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using SchoolERP.API.Authorization;
 using SchoolERP.Application.Interfaces;
 using SchoolERP.Domain.Entities;
 using SchoolERP.Domain.Enums;
@@ -21,6 +22,8 @@ public class IntegrationsController(AppDbContext db, INotificationService notifi
     [HttpGet]
     public async Task<IActionResult> List(Guid schoolId, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         await EnsureDefaults(tenantId, schoolId, ct);
         var rows = await db.IntegrationSettings
@@ -30,9 +33,7 @@ public class IntegrationsController(AppDbContext db, INotificationService notifi
         var items = rows.Select(s => new
         {
             s.Id, s.ProviderKey, s.ProviderName, s.IsEnabled, s.IsSandbox,
-            config = s.IsSandbox
-                ? IntegrationCatalog.ParseConfig(s.ConfigJson)
-                : IntegrationCatalog.MaskConfig(s.ConfigJson)
+            config = IntegrationCatalog.MaskConfig(s.ConfigJson)
         });
         return Ok(items);
     }
@@ -40,6 +41,8 @@ public class IntegrationsController(AppDbContext db, INotificationService notifi
     [HttpPut("{providerKey}")]
     public async Task<IActionResult> Update(Guid schoolId, string providerKey, [FromBody] UpdateIntegrationRequest req, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         var actor = User.FindFirstValue(ClaimTypes.Email) ?? "unknown";
         var setting = await db.IntegrationSettings
@@ -49,7 +52,10 @@ public class IntegrationsController(AppDbContext db, INotificationService notifi
         setting.IsEnabled = req.IsEnabled;
         setting.IsSandbox = req.IsSandbox;
         if (!string.IsNullOrWhiteSpace(req.ConfigJson))
-            setting.ConfigJson = req.ConfigJson;
+        {
+            try { setting.ConfigJson = IntegrationCatalog.MergeConfig(setting.ConfigJson, req.ConfigJson); }
+            catch (System.Text.Json.JsonException) { return BadRequest(new { error = "Settings must be valid JSON." }); }
+        }
         setting.UpdatedBy = actor;
         await db.SaveChangesAsync(ct);
         await audit.LogAsync(tenantId, actor, "IntegrationUpdated", "IntegrationSetting", setting.Id.ToString(),
@@ -57,15 +63,15 @@ public class IntegrationsController(AppDbContext db, INotificationService notifi
         return Ok(new
         {
             setting.ProviderKey, setting.IsEnabled, setting.IsSandbox,
-            config = setting.IsSandbox
-                ? IntegrationCatalog.ParseConfig(setting.ConfigJson)
-                : IntegrationCatalog.MaskConfig(setting.ConfigJson)
+            config = IntegrationCatalog.MaskConfig(setting.ConfigJson)
         });
     }
 
     [HttpPost("{providerKey}/test")]
     public async Task<IActionResult> Test(Guid schoolId, string providerKey, [FromBody] TestIntegrationRequest? req, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         var setting = await db.IntegrationSettings
             .FirstOrDefaultAsync(s => s.SchoolId == schoolId && s.TenantId == tenantId && s.ProviderKey == providerKey, ct);

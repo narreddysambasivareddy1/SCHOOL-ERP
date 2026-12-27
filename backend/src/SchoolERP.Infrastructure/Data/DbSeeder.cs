@@ -10,6 +10,7 @@ public static partial class DbSeeder
     public static async Task SeedAsync(AppDbContext db)
     {
         await db.Database.MigrateAsync();
+        await EnsurePlatformCatalogAsync(db);
 
         if (await db.Tenants.AnyAsync())
         {
@@ -20,6 +21,9 @@ public static partial class DbSeeder
             {
                 await SeedOpsPackAsync(db, existingTenant.Id, existingSchool.Id);
                 await SeedRichDemoAsync(db, existingTenant.Id, existingSchool.Id);
+                await db.SaveChangesAsync();
+                if (SampleSchoolRequestedAtStartup())
+                    Console.WriteLine("[sample] " + await SeedSampleSchoolAsync(db, existingTenant.Id, existingSchool.Id, false));
             }
             return;
         }
@@ -28,7 +32,7 @@ public static partial class DbSeeder
         var schoolId = Guid.NewGuid();
         var ayId = Guid.NewGuid();
 
-        var tenant = new Tenant { Id = tenantId, Name = "Bright Future School", Slug = "bright-future" };
+        var tenant = new Tenant { Id = tenantId, Name = "Bright Future School", Slug = "bright-future", Code = "ORG-BRIGHT" };
         var school = new School
         {
             Id = schoolId, TenantId = tenantId, Name = "Bright Future International School",
@@ -111,6 +115,9 @@ public static partial class DbSeeder
         await SeedRichDemoAsync(db, tenantId, schoolId);
 
         await db.SaveChangesAsync();
+        await SeedBranchDemoAsync(db, tenantId, roles.ToList());
+        if (SampleSchoolRequestedAtStartup())
+            Console.WriteLine("[sample] " + await SeedSampleSchoolAsync(db, tenantId, schoolId, false));
 
         Console.WriteLine("=== SEED COMPLETE ===");
         Console.WriteLine("School code: bright-future");
@@ -120,6 +127,7 @@ public static partial class DbSeeder
         Console.WriteLine("Teacher   : teacher@school.edu / Admin@1234");
         Console.WriteLine("Student   : student@school.edu / Admin@1234");
         Console.WriteLine("Parent    : parent@school.edu / Admin@1234");
+        Console.WriteLine("Principal : principal@school.edu / Admin@1234 (all branches)");
         Console.WriteLine("=====================");
     }
 
@@ -154,12 +162,69 @@ public static partial class DbSeeder
 
         await AddPortalUsersAsync(db, tenant.Id, school.Id, ay.Id, roles, cls, section);
         await db.SaveChangesAsync();
+        await SeedBranchDemoAsync(db, tenant.Id, roles);
+    }
+
+    /// <summary>
+    /// Demo for organizations with several branches: a second school (branch) and a principal
+    /// (organization administrator) who can see and switch between both. Safe to run on every start.
+    /// </summary>
+    private static async Task SeedBranchDemoAsync(AppDbContext db, Guid tenantId, List<Role> roles)
+    {
+        const string branchName = "Bright Future Riverside Branch";
+        var branch = await db.Schools.FirstOrDefaultAsync(s => s.TenantId == tenantId && s.Name == branchName);
+        if (branch is null)
+        {
+            branch = new School
+            {
+                Id = Guid.NewGuid(), TenantId = tenantId, Name = branchName,
+                PrimaryColor = "#0E7490", TimeZone = "Asia/Kolkata", DefaultLanguage = "en",
+                Locale = "en-IN", Currency = "INR"
+            };
+            db.Schools.Add(branch);
+            db.AcademicYears.Add(new AcademicYear
+            {
+                Id = Guid.NewGuid(), TenantId = tenantId, SchoolId = branch.Id,
+                Name = "2026-27", StartDate = new DateOnly(2026, 6, 1),
+                EndDate = new DateOnly(2027, 3, 31), IsCurrent = true
+            });
+            var grade = new Class { Id = Guid.NewGuid(), TenantId = tenantId, SchoolId = branch.Id, Name = "Grade 1", SortOrder = 1 };
+            db.Classes.Add(grade);
+            db.Sections.Add(new Section { Id = Guid.NewGuid(), TenantId = tenantId, ClassId = grade.Id, Name = "A", Capacity = 40 });
+        }
+
+        var principalRole = roles.FirstOrDefault(r => r.Name == "OrganizationAdmin");
+        if (principalRole is null)
+        {
+            principalRole = new Role { Id = Guid.NewGuid(), Name = "OrganizationAdmin", Description = "Organization-wide school and campus administrator" };
+            db.Roles.Add(principalRole);
+        }
+
+        if (!await db.Users.AnyAsync(u => u.TenantId == tenantId && u.Email == "principal@school.edu"))
+        {
+            var principal = new User
+            {
+                Id = Guid.NewGuid(), TenantId = tenantId, Email = "principal@school.edu",
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword("Admin@1234"),
+                FirstName = "Rohan", LastName = "Verma", IsActive = true
+            };
+            // No school or campus on the assignment: it applies to every branch of the organization.
+            principal.UserRoles.Add(new UserRole
+            {
+                Id = Guid.NewGuid(), UserId = principal.Id, RoleId = principalRole.Id, GrantedBy = "seed"
+            });
+            db.Users.Add(principal);
+        }
+
+        await db.SaveChangesAsync();
     }
 
     private static Role[] CreateRoles() =>
     [
         new Role { Id = Guid.NewGuid(), Name = "PlatformSuperAdmin" },
+        new Role { Id = Guid.NewGuid(), Name = "OrganizationAdmin", Description = "Organization-wide school and campus administrator" },
         new Role { Id = Guid.NewGuid(), Name = "SchoolAdmin" },
+        new Role { Id = Guid.NewGuid(), Name = "CampusAdmin", Description = "Campus-scoped administrator" },
         new Role { Id = Guid.NewGuid(), Name = "Teacher" },
         new Role { Id = Guid.NewGuid(), Name = "Student" },
         new Role { Id = Guid.NewGuid(), Name = "Parent" },
@@ -251,6 +316,56 @@ public static partial class DbSeeder
                 Relationship = "Mother", IsPrimary = true, CanPickup = true, ReceivesNotifications = true
             });
         }
+    }
+
+    private static async Task EnsurePlatformCatalogAsync(AppDbContext db)
+    {
+        if (!await db.PlatformAdmins.AnyAsync())
+        {
+            db.PlatformAdmins.Add(new PlatformAdmin
+            {
+                Email = "platform@educampus.io",
+                FirstName = "Platform",
+                LastName = "Admin",
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword("Admin@1234"),
+                IsActive = true
+            });
+        }
+
+        if (!await db.SubscriptionPlans.AnyAsync())
+        {
+            db.SubscriptionPlans.AddRange(
+                new SubscriptionPlan
+                {
+                    Code = "starter", Name = "Starter",
+                    Description = "One school getting started. Assignment only — no payment is collected here.",
+                    MaxStudents = 500, MaxUsers = 50, MaxSchools = 1, MaxCampuses = 3, IsActive = true
+                },
+                new SubscriptionPlan
+                {
+                    Code = "growth", Name = "Growth",
+                    Description = "Several schools under one organization. Assignment only — no payment is collected here.",
+                    MaxStudents = 2000, MaxUsers = 200, MaxSchools = 5, MaxCampuses = 15, IsActive = true
+                },
+                new SubscriptionPlan
+                {
+                    Code = "enterprise", Name = "Enterprise",
+                    Description = "Organization-wide capacity with no numeric caps. Assignment only — no payment is collected here.",
+                    IsActive = true
+                });
+        }
+
+        async Task EnsureSetting(string key, string value)
+        {
+            if (!await db.PlatformSettings.AnyAsync(s => s.Key == key))
+                db.PlatformSettings.Add(new PlatformSetting { Key = key, Value = value });
+        }
+
+        await EnsureSetting("InvitationExpiryDays", "7");
+        await EnsureSetting("PasswordResetExpiryHours", "2");
+        await EnsureSetting("PlatformName", "EduCampus Platform");
+        await EnsureSetting("SupportEmail", "platform@educampus.io");
+        await db.SaveChangesAsync();
     }
 
     private static async Task SeedOpsPackAsync(AppDbContext db, Guid tenantId, Guid schoolId)

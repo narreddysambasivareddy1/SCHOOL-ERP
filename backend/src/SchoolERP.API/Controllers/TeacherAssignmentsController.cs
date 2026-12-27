@@ -1,3 +1,4 @@
+using SchoolERP.API.Authorization;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -16,6 +17,8 @@ public class TeacherAssignmentsController(AppDbContext db, Application.Interface
     [HttpGet]
     public async Task<IActionResult> GetAll(Guid schoolId, [FromQuery] Guid academicYearId, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         var yearExists = await db.AcademicYears.AnyAsync(y =>
             y.Id == academicYearId && y.SchoolId == schoolId && y.TenantId == tenantId, ct);
@@ -46,9 +49,11 @@ public class TeacherAssignmentsController(AppDbContext db, Application.Interface
     }
 
     [HttpPost]
-    [Authorize(Roles = "SchoolAdmin")]
+    [Authorize(Roles = RoleNames.Leadership)]
     public async Task<IActionResult> Create(Guid schoolId, [FromBody] Application.DTOs.CreateTeacherAssignmentRequest req, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         var actor = User.FindFirstValue(ClaimTypes.Email) ?? "unknown";
 
@@ -103,9 +108,11 @@ public class TeacherAssignmentsController(AppDbContext db, Application.Interface
     }
 
     [HttpDelete("{id}")]
-    [Authorize(Roles = "SchoolAdmin")]
+    [Authorize(Roles = RoleNames.Leadership)]
     public async Task<IActionResult> Deactivate(Guid schoolId, Guid id, CancellationToken ct)
     {
+        var denied = await SchoolScope.DenyIfOutsideScope(User, db, schoolId, ct);
+        if (denied is not null) return denied;
         var tenantId = Guid.Parse(User.FindFirstValue("tid")!);
         var actor = User.FindFirstValue(ClaimTypes.Email) ?? "unknown";
         var a = await db.TeacherAssignments.FirstOrDefaultAsync(x => x.Id == id &&

@@ -146,6 +146,19 @@
 - **DB volume persists** — seeder skips if `Tenants` table already has rows. To reseed, drop the volume: `docker compose down -v`.
 - **Angular proxy** — dev server (`npm start`) proxies `/api` → `http://localhost:8100`. In Docker, nginx handles routing.
 
+## Implementation checkpoint — 2026-12-08
+
+- [x] Trace login response roles through JWT role claims, ASP.NET role handling, AuthService, sidebar filtering, and route guards; role names are passed through unchanged.
+- [x] Align the Students menu and route guard with the existing student-directory read roles, including FrontOffice and Accountant.
+- [x] Allow OrganizationAdmin through the shared student-profile read helper, consistent with the student-directory API policy.
+- [x] Keep CampusAdmin student access restricted until student records can be filtered by the campus scope in its role assignment.
+- [x] Match student write controls to AdmissionsWrite; read-only roles do not see create, import, status, or photo actions.
+- [x] Production Angular build, ASP.NET solution build, backend unit/integration suites, Angular unit tests, and frontend/API Docker image builds pass.
+- [x] Redeploy the updated frontend and API; browser role smoke tests showed FrontOffice read access, OrganizationAdmin write access, and Student denial.
+- [ ] Audit and verify the remaining modules' API wiring, persistence, CRUD, authorization, error/loading states, and responsive behavior.
+- [ ] Apply and validate a consistent premium design across every production screen and workflow.
+- [ ] Verify with real authenticated role logins and inspect browser-console behavior without synthetic test tokens.
+
 ---
 
 ## Project Structure
