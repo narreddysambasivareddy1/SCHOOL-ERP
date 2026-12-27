@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using SchoolERP.API.Authorization;
 using SchoolERP.Domain.Enums;
 using SchoolERP.Infrastructure.Data;
+using SchoolERP.Infrastructure.Services;
 
 namespace SchoolERP.API.Controllers;
 
@@ -164,6 +165,22 @@ public class DashboardController(AppDbContext db) : ControllerBase
                 return marked >= 5 && (double)presentDays / marked * 100 < 75;
             });
 
+        // Seats across all sections, for the "students vs capacity" bar.
+        var seatCapacity = await db.Sections
+            .Where(x => x.TenantId == tenantId && x.Class!.SchoolId == schoolId)
+            .SumAsync(x => (int?)x.Capacity, ct) ?? 0;
+
+        // Lessons running right now, in the school's own time zone.
+        var schoolZone = await db.Schools.Where(x => x.Id == schoolId).Select(x => x.TimeZone).FirstOrDefaultAsync(ct);
+        DateTime localNow;
+        try { localNow = TimeZoneInfo.ConvertTimeFromUtc(now, TimeZoneInfo.FindSystemTimeZoneById(schoolZone ?? "Asia/Kolkata")); }
+        catch { localNow = now; }
+        var localDay = AcademicOpsService.IsoDay(DateOnly.FromDateTime(localNow));
+        var localTime = TimeOnly.FromDateTime(localNow);
+        var liveClasses = await db.TimetableSlots.CountAsync(x =>
+            x.TenantId == tenantId && x.SchoolId == schoolId && x.AcademicYearId == academicYearId
+            && x.DayOfWeek == localDay && x.Period!.StartTime <= localTime && x.Period.EndTime > localTime, ct);
+
         return Ok(new
         {
             studentCount,
@@ -188,6 +205,8 @@ public class DashboardController(AppDbContext db) : ControllerBase
             feePaidYear,
             feePendingYear,
             feePendingStudents,
+            seatCapacity,
+            liveClasses,
             lowAttendanceStudents,
             feeMonthly,
             enquiryNew,

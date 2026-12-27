@@ -16,6 +16,7 @@ interface Stat {
   tone: string;
   trend?: string | null;
   trendUp?: boolean;
+  bar?: number | null;
 }
 
 interface AttendanceBreakdown {
@@ -61,6 +62,7 @@ interface AttendanceBreakdown {
               <span class="dx-lab">{{ stat.label }}</span>
               <small>{{ stat.detail }}</small>
               @if (stat.trend) { <em class="dx-trend" [class.down]="!stat.trendUp">{{ stat.trend }}</em> }
+              @if (stat.bar != null && !loading()) { <span class="dx-meter"><i [style.width.%]="stat.bar"></i></span> }
             </a>
           } @else {
             <article [class]="'dx-tile c' + i">
@@ -68,6 +70,7 @@ interface AttendanceBreakdown {
               <strong [class.long]="stat.value.length > 9">{{ loading() ? '—' : stat.value }}</strong>
               <span class="dx-lab">{{ stat.label }}</span>
               <small>{{ stat.detail }}</small>
+              @if (stat.bar != null && !loading()) { <span class="dx-meter"><i [style.width.%]="stat.bar"></i></span> }
             </article>
           }
         }
@@ -329,7 +332,7 @@ interface AttendanceBreakdown {
     .dx-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
     .dx-tile { --c: var(--primary); position: relative; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto auto; column-gap: 12px; align-items: center; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow-sm); color: var(--ink); text-decoration: none; }
     a.dx-tile:hover { background: color-mix(in srgb, var(--c) 6%, var(--surface)); }
-    .c0 { --c: #2563eb; } .c1 { --c: #7c3aed; } .c2 { --c: #059669; } .c3 { --c: #d97706; } .c4 { --c: #db2777; }
+    .c0 { --c: #2563eb; } .c1 { --c: #7c3aed; } .c2 { --c: #059669; } .c3 { --c: #d97706; } .c4 { --c: #db2777; } .c5 { --c: #7c3aed; }
     .dx-ic { grid-row: 1 / span 3; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 13px; background: color-mix(in srgb, var(--c) 15%, transparent); color: var(--c); font-size: 20px; }
     .dx-ic.sm { grid-row: auto; width: 34px; height: 34px; border-radius: 10px; font-size: 15px; }
     .dx-tile strong { color: var(--navy); font-size: clamp(20px, 1.8vw, 26px); line-height: 1.1; }
@@ -340,6 +343,8 @@ interface AttendanceBreakdown {
     .dx-three { display: grid; grid-template-columns: repeat(auto-fit, minmax(265px, 1fr)); gap: 16px; }
     .dx-trend { font-style: normal; color: #059669; font-size: 12px; font-weight: 800; } .dx-trend.down { color: #dc2626; }
     .dx-tile .dx-trend { grid-column: 2; }
+    .dx-meter { grid-column: 1 / -1; display: block; height: 5px; margin-top: 10px; border-radius: 5px; background: color-mix(in srgb, var(--c) 14%, transparent); overflow: hidden; }
+    .dx-meter i { display: block; height: 100%; border-radius: 5px; background: var(--c); }
     .dx-tile strong { white-space: nowrap; }
     .dx-tile strong.long { font-size: clamp(16px, 1.3vw, 19px); }
     .dx-plot { display: grid; grid-template-columns: auto 1fr; gap: 6px; align-items: stretch; }
@@ -465,7 +470,8 @@ export class DashboardComponent implements OnInit {
     { label: 'Staff strength', value: '—', detail: 'Active employees', icon: 'pi pi-id-card', link: null, tone: 'blue' },
     { label: 'Attendance today', value: '—', detail: 'Present or late', icon: 'pi pi-check-square', link: '/attendance', tone: 'gold' },
     { label: 'Fee collection', value: '—', detail: 'Successful payments this month', icon: 'pi pi-wallet', link: '/fees', tone: 'gold' },
-    { label: 'Open enquiries', value: '—', detail: 'New enquiries needing follow-up', icon: 'pi pi-inbox', link: null, tone: 'rose' }
+    { label: 'Open enquiries', value: '—', detail: 'New enquiries needing follow-up', icon: 'pi pi-inbox', link: null, tone: 'rose' },
+    { label: 'Live classes', value: '—', detail: 'Lessons running right now', icon: 'pi pi-video', link: null, tone: 'purple' }
   ]);
 
   constructor(
@@ -580,6 +586,11 @@ export class DashboardComponent implements OnInit {
     return l ? new Date(String(l.date).slice(0, 10) + 'T00:00:00').toLocaleDateString(this.ctx.locale, { day: 'numeric', month: 'short' }) : 'Today';
   }
 
+  pctOf(part: number, whole: number): number | null {
+    const w = Number(whole) || 0;
+    return w > 0 ? Math.max(0, Math.min(100, Math.round((Number(part) || 0) / w * 100))) : null;
+  }
+
   feeThisMonth(): number { return this.feeTotal(); }
   private feeGrowth(): number | null {
     const m = this.feeMonthly();
@@ -664,11 +675,12 @@ export class DashboardComponent implements OnInit {
           leave: data.attendanceBreakdown?.leave ?? 0
         });
         this.stats.set([
-          { label: 'Active students', value: Number(data.studentCount ?? 0).toLocaleString(this.ctx.locale), detail: 'Enrolled this academic year', icon: 'pi pi-users', link: this.canSeeStudents ? '/students' : null, tone: 'teal' },
+          { label: 'Active students', value: Number(data.studentCount ?? 0).toLocaleString(this.ctx.locale), detail: data.seatCapacity > 0 ? `of ${Number(data.seatCapacity).toLocaleString(this.ctx.locale)} seats` : 'Enrolled this academic year', icon: 'pi pi-users', link: this.canSeeStudents ? '/students' : null, tone: 'teal', bar: this.pctOf(data.studentCount, data.seatCapacity) },
           { label: 'Staff strength', value: Number(data.staffCount ?? 0).toLocaleString(this.ctx.locale), detail: 'Active employees', icon: 'pi pi-id-card', link: this.canSeeStaff ? '/staff' : null, tone: 'blue' },
-          { label: 'Attendance today', value: data.attendanceMarked ? `${data.attendancePct}%` : 'Not marked', detail: data.attendanceMarked ? 'Present or late' : 'Awaiting attendance entry', icon: 'pi pi-check-square', link: '/attendance', tone: 'gold' },
-          { label: 'Fee collection', value: this.locale.formatMoney(data.feeCollectedThisMonth ?? 0), detail: 'Successful payments this month', icon: 'pi pi-wallet', link: '/fees', tone: 'gold', trend: this.feeGrowthText(), trendUp: this.feeGrowthUp() },
-          { label: 'Open enquiries', value: Number(data.enquiryOpen ?? 0).toLocaleString(this.ctx.locale), detail: `${Number(data.enquiryNew ?? 0).toLocaleString(this.ctx.locale)} new enquiries`, icon: 'pi pi-inbox', link: this.canCreateAdmission ? '/enquiries' : null, tone: 'rose' }
+          { label: 'Attendance today', value: data.attendanceMarked ? `${data.attendancePct}%` : 'Not marked', detail: data.attendanceMarked ? 'Present or late' : 'Awaiting attendance entry', icon: 'pi pi-check-square', link: '/attendance', tone: 'gold', bar: data.attendanceMarked ? data.attendancePct : null },
+          { label: 'Fee collection', value: this.locale.formatMoney(data.feeCollectedThisMonth ?? 0), detail: 'Successful payments this month', icon: 'pi pi-wallet', link: '/fees', tone: 'gold', trend: this.feeGrowthText(), trendUp: this.feeGrowthUp(), bar: this.pctOf(data.feePaidYear, data.feeScheduledYear) },
+          { label: 'Open enquiries', value: Number(data.enquiryOpen ?? 0).toLocaleString(this.ctx.locale), detail: `${Number(data.enquiryNew ?? 0).toLocaleString(this.ctx.locale)} new enquiries`, icon: 'pi pi-inbox', link: this.canCreateAdmission ? '/enquiries' : null, tone: 'rose' },
+          { label: 'Live classes', value: Number(data.liveClasses ?? 0).toLocaleString(this.ctx.locale), detail: 'Lessons running right now', icon: 'pi pi-video', link: this.canSeeTimetable ? '/timetable' : null, tone: 'purple' }
         ]);
         this.loading.set(false);
       },
