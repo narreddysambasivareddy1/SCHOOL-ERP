@@ -250,7 +250,7 @@ interface StudentHit { id: string; firstName: string; lastName: string; studentC
     .xt small { color: var(--muted); font-size: 12px; font-weight: 700; } .xt strong { font-size: 24px; line-height: 1.1; }
     .xt-blue { --c: #2563eb; } .xt-green { --c: #059669; } .xt-amber { --c: #d97706; }
     .item { border-left: 5px solid #d97706 !important; border-radius: 14px !important; } .item.pub { border-left-color: #059669 !important; }
-    .list flex-direction: column; gap: 8px; margin-bottom: 16px; }
+    .list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
     .item { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; box-shadow: var(--shadow-sm); }
     .actions { display: flex; gap: 8px; flex-wrap: wrap; }
     .item small { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; margin-top: 4px; }
