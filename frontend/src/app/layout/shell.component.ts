@@ -36,7 +36,7 @@ import { ALL_NAV, NavItem, groupColor, navGroupsFor, groupAccent } from '../core
 
         <button class="search-chip" type="button" (click)="openPalette()">
           <i class="pi pi-search"></i>
-          <span>Search</span>
+          <span>Search pages and features…</span>
           <kbd>Ctrl K</kbd>
         </button>
         @if (canOpenAnnouncements()) {
@@ -181,7 +181,7 @@ import { ALL_NAV, NavItem, groupColor, navGroupsFor, groupAccent } from '../core
     .logo-img { object-fit: cover; border: 1px solid var(--line); }
     .brand strong { display: block; color: var(--navy); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
     .brand small { color: var(--muted); font-size: 10px; }
-    .search-chip { height: 40px; margin-left: 8px; display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--bg); border-radius: 10px; padding: 0 12px; color: var(--muted); font-size: 14px; cursor: pointer; min-width: 220px; transition: border-color 140ms ease, background 140ms ease; }
+    .search-chip { height: 40px; margin-left: 8px; display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--bg); border-radius: 10px; padding: 0 12px; color: var(--muted); font-size: 14px; cursor: pointer; flex: 1 1 360px; max-width: 520px; min-width: 220px; transition: border-color 140ms ease, background 140ms ease; }
     .search-chip:hover { border-color: var(--primary); background: var(--surface); }
     .search-chip kbd { margin-left: auto; font-size: 10px; border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 1px 6px; color: var(--muted); }
     .notifications-btn { display: grid; width: 38px; height: 38px; flex: none; place-items: center; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--muted); text-decoration: none; }
@@ -254,6 +254,7 @@ import { ALL_NAV, NavItem, groupColor, navGroupsFor, groupAccent } from '../core
     .palette-empty { padding: 24px; text-align: center; color: var(--muted); font-size: 13px; }
     @media (max-width: 1100px) {
       .search-chip span, .search-chip kbd, .user-meta { display: none; }
+      .search-chip { flex: 0 0 auto; }
       .search-chip { min-width: 38px; justify-content: center; padding: 9px; }
     }
     @media (max-width: 900px) { .year-select { display: none; } }
@@ -385,6 +386,12 @@ export class ShellComponent implements OnInit {
     public theme: ThemeService
   ) {}
 
+  private scrollToTop() {
+    document.querySelector<HTMLElement>('main.main-content')?.scrollTo({ top: 0, left: 0 });
+    window.scrollTo({ top: 0, left: 0 });
+    document.scrollingElement?.scrollTo({ top: 0, left: 0 });
+  }
+
   colorValue(event: Event) {
     return (event.target as HTMLInputElement).value;
   }
@@ -397,12 +404,13 @@ export class ShellComponent implements OnInit {
         const changed = path !== this.currentRoute();
         this.currentRoute.set(path);
         // The page scrolls inside <main>, so start every new page at the top.
-        if (changed) {
-          document.querySelector<HTMLElement>('main.main-content')?.scrollTo({ top: 0, left: 0 });
-          window.scrollTo({ top: 0, left: 0 });
-          document.scrollingElement?.scrollTo({ top: 0, left: 0 });
-        }
+        if (changed) this.scrollToTop();
       });
+    // First sign-in: the shell is created already on the landing page, so no route
+    // change fires. Start at the top, and again once the page content has rendered.
+    this.scrollToTop();
+    setTimeout(() => this.scrollToTop(), 0);
+    setTimeout(() => this.scrollToTop(), 400);
     this.enquiryAlerts.start();
     if (this.auth.hasRole('OrganizationAdmin')) {
       this.api.getOrganizationSchools().subscribe({

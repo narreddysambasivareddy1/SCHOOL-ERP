@@ -89,7 +89,7 @@ public class DashboardController(AppDbContext db) : ControllerBase
             e.TenantId == tenantId && e.SchoolId == schoolId
             && e.Status != EnquiryStatus.Converted && e.Status != EnquiryStatus.Rejected, ct);
 
-        var from = today.AddDays(-6);
+        var from = today.AddDays(-29);
         var week = await db.AttendanceSessions
             .Where(s => s.TenantId == tenantId && s.SchoolId == schoolId && s.Date >= from && s.Date <= today)
             .SelectMany(s => s.Records.Select(r => new { s.Date, r.Code }))
@@ -102,6 +102,53 @@ public class DashboardController(AppDbContext db) : ControllerBase
                 var total = g.Count();
                 var present = g.Count(x => x.Code == AttendanceCode.Present || x.Code == AttendanceCode.Late);
                 return new { date = g.Key, pct = total == 0 ? 0 : Math.Round((double)present / total * 100, 1) };
+            })
+            .ToList();
+
+        // Year-to-date fee position, worked out per student exactly as the dues report does.
+        var yearEnrol = await db.StudentEnrollments
+            .Where(e => e.TenantId == tenantId && e.EffectiveTo == null && e.AcademicYearId == academicYearId
+                && e.Student!.SchoolId == schoolId && !e.Student.IsDeleted)
+            .Select(e => new { e.StudentId, e.ClassId })
+            .ToListAsync(ct);
+        var scheduledRows = await db.FeeStructures
+            .Where(f => f.SchoolId == schoolId && f.TenantId == tenantId && f.AcademicYearId == academicYearId)
+            .Select(f => new { f.ClassId, f.Amount })
+            .ToListAsync(ct);
+        var scheduledByClass = scheduledRows.GroupBy(f => f.ClassId).ToDictionary(g => g.Key, g => g.Sum(x => x.Amount));
+        var enrolledIds = yearEnrol.Select(e => e.StudentId).Distinct().ToList();
+        var paidRows = await db.Payments
+            .Where(p => p.SchoolId == schoolId && p.TenantId == tenantId && p.AcademicYearId == academicYearId
+                && p.Status == PaymentStatus.Successful && p.StudentId != null && enrolledIds.Contains(p.StudentId.Value)
+                && (p.ReceiptNumber == null || !p.ReceiptNumber.StartsWith("RFE-")))
+            .Select(p => new { StudentId = p.StudentId!.Value, p.Amount })
+            .ToListAsync(ct);
+        var paidByStudent = paidRows.GroupBy(p => p.StudentId).ToDictionary(g => g.Key, g => g.Sum(x => x.Amount));
+        decimal feeScheduledYear = 0m, feePaidYear = 0m, feePendingYear = 0m;
+        foreach (var enrolment in yearEnrol.GroupBy(e => e.StudentId).Select(g => g.First()))
+        {
+            var scheduledAmount = scheduledByClass.GetValueOrDefault(enrolment.ClassId);
+            var paidAmount = paidByStudent.GetValueOrDefault(enrolment.StudentId);
+            feeScheduledYear += scheduledAmount;
+            feePaidYear += paidAmount;
+            feePendingYear += Math.Max(0m, scheduledAmount - paidAmount);
+        }
+
+        // Receipts per month for the last six months, oldest first.
+        var monthStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc).AddMonths(-5);
+        var monthRows = await db.Payments
+            .Where(p => p.TenantId == tenantId && p.SchoolId == schoolId && p.Status == PaymentStatus.Successful
+                && p.PaidAt.HasValue && p.PaidAt.Value >= monthStart)
+            .Select(p => new { PaidAt = p.PaidAt!.Value, p.Amount })
+            .ToListAsync(ct);
+        var monthTotals = monthRows
+            .GroupBy(p => new { p.PaidAt.Year, p.PaidAt.Month })
+            .ToDictionary(g => (g.Key.Year, g.Key.Month), g => g.Sum(x => x.Amount));
+        var feeMonthly = Enumerable.Range(0, 6)
+            .Select(i =>
+            {
+                var monthDate = monthStart.AddMonths(i);
+                return new { month = monthDate.ToString("MMM"), amount = monthTotals.GetValueOrDefault((monthDate.Year, monthDate.Month)) };
             })
             .ToList();
 
@@ -125,6 +172,10 @@ public class DashboardController(AppDbContext db) : ControllerBase
                 leave = leaveRecords
             },
             feeCollectedThisMonth = feeTotal,
+            feeScheduledYear,
+            feePaidYear,
+            feePendingYear,
+            feeMonthly,
             enquiryNew,
             enquiryOpen,
             attendanceTrend

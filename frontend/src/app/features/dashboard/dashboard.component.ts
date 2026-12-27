@@ -14,6 +14,8 @@ interface Stat {
   icon: string;
   link: string | null;
   tone: string;
+  trend?: string | null;
+  trendUp?: boolean;
 }
 
 interface AttendanceBreakdown {
@@ -33,6 +35,10 @@ interface AttendanceBreakdown {
         <div>
           <h1>Welcome back, {{ user()?.firstName || 'there' }}</h1>
           <p>Here's what's happening at {{ ctx.context()?.schoolName || 'your school' }} · {{ todayLabel }} · {{ ctx.context()?.academicYearName }}</p>
+        </div>
+        <div class="dx-headr">
+          <span class="dx-date-chip"><i class="pi pi-calendar"></i> {{ shortDate }}</span>
+          <a class="dx-cal" routerLink="/calendar">View calendar <i class="pi pi-arrow-right"></i></a>
         </div>
         <nav class="dx-actions" aria-label="Daily tasks">
           @if (canCreateAdmission) { <a routerLink="/admissions"><i class="pi pi-user-plus"></i> New admission</a> }
@@ -54,6 +60,7 @@ interface AttendanceBreakdown {
               <strong>{{ loading() ? '—' : stat.value }}</strong>
               <span class="dx-lab">{{ stat.label }}</span>
               <small>{{ stat.detail }}</small>
+              @if (stat.trend) { <em class="dx-trend" [class.down]="!stat.trendUp">{{ stat.trend }}</em> }
             </a>
           } @else {
             <article [class]="'dx-tile c' + i">
@@ -68,20 +75,20 @@ interface AttendanceBreakdown {
 
       <div class="dx-grid">
         <div class="dx-main">
-          <div class="dx-two">
+          <div class="dx-three">
             @if (canSeeAnalytics) {
               <section class="dx-panel">
                 <div class="dx-ph"><h2><i class="pi pi-chart-pie"></i> Student distribution</h2><a routerLink="/students">Directory <i class="pi pi-arrow-right"></i></a></div>
                 @if (distributionLoading()) {
                   <div class="dx-skel"><span></span><span></span><span></span></div>
-                } @else if (classDistribution().length) {
+                } @else if (distribution().length) {
                   <div class="dx-donut-wrap">
                     <div class="dx-donut" [style.background]="donutBackground()" role="img" [attr.aria-label]="distributionTotal() + ' active students by class'">
                       <div><strong>{{ distributionTotal() | number }}</strong><small>Total students</small></div>
                     </div>
                     <ul class="dx-legend">
-                      @for (item of classDistribution(); track item.className; let i = $index) {
-                        <li><i [style.background]="palette[i % palette.length]"></i><span [title]="item.className">{{ item.className }}</span><b>{{ item.studentCount | number }}</b></li>
+                      @for (item of distribution(); track item.label; let i = $index) {
+                        <li><i [style.background]="palette[i % palette.length]"></i><span [title]="item.label">{{ item.label }}</span><b>{{ item.count | number }}<small> · {{ item.pct }}%</small></b></li>
                       }
                     </ul>
                   </div>
@@ -100,20 +107,23 @@ interface AttendanceBreakdown {
                 <div class="dx-att">
                   <div class="dx-att-chart">
                     @if (attendanceTrend().length > 1) {
+                     <div class="dx-plot">
+                      <div class="dx-y"><span>100%</span><span>50%</span><span>0%</span></div>
                       <svg viewBox="0 0 300 110" preserveAspectRatio="none" role="img" [attr.aria-label]="'Attendance percentage over the last ' + attendanceTrend().length + ' days'">
                         <line x1="0" y1="5" x2="300" y2="5" class="grid"/><line x1="0" y1="55" x2="300" y2="55" class="grid"/><line x1="0" y1="105" x2="300" y2="105" class="grid"/>
                         <polygon [attr.points]="trendArea()" class="area"/>
                         <polyline [attr.points]="trendLine()" class="line"/>
                       </svg>
+                     </div>
                       <div class="dx-att-x">
-                        @for (p of attendanceTrend(); track p.date) { <span>{{ p.date | date:'d MMM' }}</span> }
+                        @for (d of trendLabels(); track d) { <span>{{ d | date:'d MMM' }}</span> }
                       </div>
                     } @else {
                       <div class="dx-empty"><i class="pi pi-chart-line"></i><b>No attendance trend yet</b><small>Submitted registers will appear here.</small></div>
                     }
                   </div>
-                  <div class="dx-ring" [style.--p]="attendanceMarked() ? attendancePct() : 0">
-                    <div><strong>{{ attendanceMarked() ? attendancePct() + '%' : '—' }}</strong><small>Today</small></div>
+                  <div class="dx-ring" [style.--p]="ringPct()">
+                    <div><strong>{{ ringLabel() }}</strong><small>{{ ringCaption() }}</small></div>
                   </div>
                 </div>
                 @if (attendanceMarked() && attendanceBreakdownAvailable()) {
@@ -136,6 +146,31 @@ interface AttendanceBreakdown {
                 }
               }
             </section>
+
+            @if (!loading()) {
+              <section class="dx-panel">
+                <div class="dx-ph"><h2><i class="pi pi-wallet"></i> Finance overview</h2><a routerLink="/fees">Fees <i class="pi pi-arrow-right"></i></a></div>
+                @if (feeScheduledYear() > 0 || feeThisMonth() > 0) {
+                  <div class="dx-fin-top">
+                    <strong>{{ locale.formatMoney(feeThisMonth()) }}</strong>
+                    @if (feeGrowthText()) { <em class="dx-trend" [class.down]="!feeGrowthUp()">{{ feeGrowthText() }}</em> }
+                  </div>
+                  <small class="dx-fin-sub">Fees collected this month</small>
+                  <div class="dx-bars" role="img" aria-label="Fees collected in each of the last six months">
+                    @for (m of feeMonthly(); track m.month) {
+                      <div class="dx-bar-col"><i [style.height.%]="barHeight(m.amount)" [title]="m.month + ': ' + locale.formatMoney(m.amount)"></i><span>{{ m.month }}</span></div>
+                    }
+                  </div>
+                  <div class="dx-fin-foot">
+                    <span><b>{{ locale.formatMoney(feeScheduledYear()) }}</b><small>Target (year)</small></span>
+                    <span><b>{{ locale.formatMoney(feePaidYear()) }}</b><small>Collected</small></span>
+                    <span><b>{{ locale.formatMoney(feePendingYear()) }}</b><small>Pending</small></span>
+                  </div>
+                } @else {
+                  <div class="dx-empty"><i class="pi pi-wallet"></i><b>No fee data yet</b><small>Add a fee structure and record receipts to see the position.</small></div>
+                }
+              </section>
+            }
           </div>
 
           <div class="dx-four">
@@ -223,7 +258,7 @@ interface AttendanceBreakdown {
                   @for (item of recentActivity().slice(0, 5); track item.id) {
                     <div class="dx-row">
                       <span class="dx-dot"></span>
-                      <span class="dx-rt"><b>{{ item.action }} · {{ item.entityType }}</b><small>{{ item.actor }}</small></span>
+                      <span class="dx-rt"><b>{{ humanize(item.action) }}</b><small>{{ humanize(item.entityType) }} · {{ item.actor }}</small></span>
                       <small class="dx-when">{{ item.occurredAt | date:'d MMM, h:mm a' }}</small>
                     </div>
                   }
@@ -272,6 +307,11 @@ interface AttendanceBreakdown {
     :host { display: block; }
     .dx { --r: 14px; display: grid; gap: 16px; }
     .dx-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 22px; border: 1px solid var(--line); border-left: 5px solid var(--primary); border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow-sm); }
+    .dx-head { position: relative; overflow: hidden; min-height: 128px; background: linear-gradient(90deg, var(--surface) 0%, var(--surface) 38%, rgba(255,255,255,0) 72%), url(/assets/school-banner.svg) right center / auto 100% no-repeat var(--surface); }
+    .dx-head > div:first-child, .dx-actions, .dx-headr { position: relative; z-index: 1; }
+    .dx-headr { order: 3; display: flex; align-items: center; gap: 10px; margin-left: auto; }
+    .dx-date-chip { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: 10px; background: rgba(255,255,255,.88); color: var(--ink); font-size: 12px; font-weight: 700; } .dx-date-chip i { color: var(--primary); }
+    .dx-cal { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 14px; border-radius: 10px; background: #f4b942; color: #3a2a00; font-size: 13px; font-weight: 800; text-decoration: none; }
     .dx-head h1 { margin: 0; color: var(--navy); font-size: clamp(22px, 2.4vw, 28px); letter-spacing: -.03em; }
     .dx-head p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
     .dx-actions { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -289,6 +329,20 @@ interface AttendanceBreakdown {
     .dx-tile::after { content: ""; position: absolute; left: 16px; right: 16px; bottom: 0; height: 3px; border-radius: 3px; background: color-mix(in srgb, var(--c) 55%, transparent); opacity: .0; }
     .dx-grid { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 16px; align-items: start; }
     .dx-main { display: grid; gap: 16px; min-width: 0; }
+    .dx-three { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+    .dx-trend { font-style: normal; color: #059669; font-size: 12px; font-weight: 800; } .dx-trend.down { color: #dc2626; }
+    .dx-tile .dx-trend { grid-column: 2; }
+    .dx-plot { display: grid; grid-template-columns: auto 1fr; gap: 6px; align-items: stretch; }
+    .dx-y { display: flex; flex-direction: column; justify-content: space-between; color: var(--muted); font-size: 10px; padding: 0 0 2px; }
+    .dx-fin-top { display: flex; align-items: baseline; gap: 10px; } .dx-fin-top strong { color: var(--navy); font-size: 26px; letter-spacing: -.02em; }
+    .dx-fin-sub { color: var(--muted); font-size: 12px; margin-top: -6px; }
+    .dx-bars { display: flex; align-items: flex-end; gap: 10px; height: 96px; padding-top: 6px; }
+    .dx-bar-col { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; }
+    .dx-bar-col i { display: block; width: 100%; min-height: 3px; border-radius: 5px 5px 0 0; background: linear-gradient(180deg, var(--primary), color-mix(in srgb, var(--primary) 45%, transparent)); }
+    .dx-bar-col span { color: var(--muted); font-size: 10px; }
+    .dx-fin-foot { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding-top: 10px; border-top: 1px dashed var(--line); }
+    .dx-fin-foot span { display: grid; gap: 1px; } .dx-fin-foot b { color: var(--navy); font-size: 13px; } .dx-fin-foot small { color: var(--muted); font-size: 10px; }
+    .dx-legend b small { color: var(--muted); font-weight: 600; font-size: 11px; }
     .dx-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
     .dx-four { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; }
     .dx-panel { min-width: 0; padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow-sm); display: grid; gap: 10px; align-content: start; }
@@ -335,7 +389,7 @@ interface AttendanceBreakdown {
     .dx-qh { display: flex; align-items: center; gap: 8px; padding: 13px 16px; background: var(--primary); color: #fff; font-weight: 800; font-size: 14px; }
     .dx-quick a { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-top: 1px solid var(--line); color: var(--ink); font-size: 13px; font-weight: 650; text-decoration: none; } .dx-quick a i { color: var(--primary); width: 18px; } .dx-quick a:hover { background: var(--primary-soft); }
     @media (max-width: 1100px) { .dx-grid { grid-template-columns: minmax(0, 1fr); } .dx-side { order: -1; } .dx-quick { display: flex; flex-wrap: wrap; } .dx-qh { flex: 1 1 100%; } .dx-quick a { flex: 1 1 140px; border-top: 0; border-right: 1px solid var(--line); } }
-    @media (max-width: 640px) { .dx-two { grid-template-columns: 1fr; } .dx-att { flex-direction: column; align-items: stretch; } .dx-ring { align-self: center; } }
+    @media (max-width: 640px) { .dx-head { background: var(--surface); } .dx-headr { margin-left: 0; width: 100%; } .dx-two { grid-template-columns: 1fr; } .dx-att { flex-direction: column; align-items: stretch; } .dx-ring { align-self: center; } }
     @media (prefers-reduced-motion: reduce) { .dx-skel span { animation: none; } }
   `]
 })
@@ -382,6 +436,10 @@ export class DashboardComponent implements OnInit {
   distributionLoading = signal(true);
   distributionError = signal<string | null>(null);
   classDistribution = signal<any[]>([]);
+  feeScheduledYear = signal(0);
+  feePaidYear = signal(0);
+  feePendingYear = signal(0);
+  feeMonthly = signal<{ month: string; amount: number }[]>([]);
   canSeeAcademicOps = false;
   canSeeDiaryCompliance = false;
   canCreateAdmission = false;
@@ -431,7 +489,7 @@ export class DashboardComponent implements OnInit {
   }
 
   donutBackground(): string {
-    const rows = this.classDistribution();
+    const rows = this.distribution().map(d => ({ studentCount: d.count }));
     const total = this.distributionTotal();
     if (!total) return 'var(--line)';
     let acc = 0;
@@ -453,6 +511,84 @@ export class DashboardComponent implements OnInit {
     const c = this.trendCoords();
     if (!c.length) return '';
     return `0,105 ${c.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')} 300,105`;
+  }
+
+  get shortDate(): string {
+    return new Date().toLocaleDateString(this.ctx.locale, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  }
+
+  /** Groups classes into stages (Pre-primary, 1-5, 6-8 ...). Falls back to one slice per class if any name is not recognised. */
+  distribution(): { label: string; count: number; pct: number }[] {
+    const rows = this.classDistribution();
+    const total = this.distributionTotal();
+    if (!rows.length || !total) return [];
+    const pct = (n: number) => Math.round((n / total) * 100);
+    const ranked = rows.map(r => ({ name: String(r.className), count: Number(r.studentCount) || 0, rank: this.classRank(r.className) }));
+    if (ranked.some(r => r.rank === 1000)) return ranked.map(r => ({ label: r.name, count: r.count, pct: pct(r.count) }));
+    const range = (lo: number, hi: number) => lo === hi ? `Class ${lo}` : `Classes ${lo}–${hi}`;
+    const bands: { label: (lo: number, hi: number) => string; test: (n: number) => boolean }[] = [
+      { label: () => 'Pre-primary', test: n => n <= 0 },
+      { label: range, test: n => n >= 1 && n <= 5 },
+      { label: range, test: n => n >= 6 && n <= 8 },
+      { label: range, test: n => n >= 9 && n <= 10 },
+      { label: range, test: n => n >= 11 }
+    ];
+    const out: { label: string; count: number; pct: number }[] = [];
+    for (const band of bands) {
+      const inBand = ranked.filter(r => band.test(r.rank));
+      if (!inBand.length) continue;
+      const nums = inBand.map(r => r.rank);
+      const count = inBand.reduce((t, r) => t + r.count, 0);
+      out.push({ label: band.label(Math.min(...nums), Math.max(...nums)), count, pct: pct(count) });
+    }
+    return out;
+  }
+
+  trendLabels(): string[] {
+    const rows = this.attendanceTrend();
+    if (rows.length <= 5) return rows.map(r => r.date);
+    return [0, 0.25, 0.5, 0.75, 1].map(f => rows[Math.round(f * (rows.length - 1))].date);
+  }
+
+  /** The ring shows today when registers are in, otherwise the most recent school day on record. */
+  private lastDay(): { date: string; pct: number } | null {
+    const rows = this.attendanceTrend();
+    return rows.length ? rows[rows.length - 1] : null;
+  }
+  ringPct(): number { return this.attendanceMarked() ? this.attendancePct() : (this.lastDay()?.pct ?? 0); }
+  ringLabel(): string {
+    if (this.attendanceMarked()) return this.attendancePct() + '%';
+    const l = this.lastDay();
+    return l ? Math.round(l.pct) + '%' : '—';
+  }
+  ringCaption(): string {
+    if (this.attendanceMarked()) return 'Today';
+    const l = this.lastDay();
+    return l ? new Date(String(l.date).slice(0, 10) + 'T00:00:00').toLocaleDateString(this.ctx.locale, { day: 'numeric', month: 'short' }) : 'Today';
+  }
+
+  feeThisMonth(): number { return this.feeTotal(); }
+  private feeGrowth(): number | null {
+    const m = this.feeMonthly();
+    if (m.length < 2) return null;
+    const prev = Number(m[m.length - 2].amount) || 0;
+    const cur = Number(m[m.length - 1].amount) || 0;
+    return prev > 0 ? Math.round(((cur - prev) / prev) * 100) : null;
+  }
+  feeGrowthText(): string | null {
+    const g = this.feeGrowth();
+    return g === null ? null : `${g >= 0 ? '↑' : '↓'} ${Math.abs(g)}% vs last month`;
+  }
+  feeGrowthUp(): boolean { return (this.feeGrowth() ?? 0) >= 0; }
+  barHeight(amount: number): number {
+    const max = Math.max(1, ...this.feeMonthly().map(m => Number(m.amount) || 0));
+    return Math.max(2, ((Number(amount) || 0) / max) * 100);
+  }
+
+  /** "StudentUpdated" -> "Student updated". */
+  humanize(code: string | null | undefined): string {
+    const words = String(code ?? '').replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/_/g, ' ').trim().toLowerCase();
+    return words ? words.charAt(0).toUpperCase() + words.slice(1) : '—';
   }
 
   distributionTotal(): number {
@@ -498,6 +634,10 @@ export class DashboardComponent implements OnInit {
         this.enquiryNew.set(data.enquiryNew ?? 0);
         this.enquiryOpen.set(data.enquiryOpen ?? 0);
         this.feeTotal.set(data.feeCollectedThisMonth ?? 0);
+        this.feeScheduledYear.set(Number(data.feeScheduledYear ?? 0));
+        this.feePaidYear.set(Number(data.feePaidYear ?? 0));
+        this.feePendingYear.set(Number(data.feePendingYear ?? 0));
+        this.feeMonthly.set((data.feeMonthly ?? []).map((m: any) => ({ month: m.month, amount: Number(m.amount) || 0 })));
         this.attendancePct.set(data.attendancePct ?? 0);
         this.attendanceMarked.set(data.attendanceMarked ?? false);
         this.attendanceTrend.set(data.attendanceTrend ?? []);
@@ -512,7 +652,7 @@ export class DashboardComponent implements OnInit {
           { label: 'Active students', value: Number(data.studentCount ?? 0).toLocaleString(this.ctx.locale), detail: 'Enrolled this academic year', icon: 'pi pi-users', link: this.canSeeStudents ? '/students' : null, tone: 'teal' },
           { label: 'Staff strength', value: Number(data.staffCount ?? 0).toLocaleString(this.ctx.locale), detail: 'Active employees', icon: 'pi pi-id-card', link: this.canSeeStaff ? '/staff' : null, tone: 'blue' },
           { label: 'Attendance today', value: data.attendanceMarked ? `${data.attendancePct}%` : 'Not marked', detail: data.attendanceMarked ? 'Present or late' : 'Awaiting attendance entry', icon: 'pi pi-check-square', link: '/attendance', tone: 'gold' },
-          { label: 'Fee collection', value: this.locale.formatMoney(data.feeCollectedThisMonth ?? 0), detail: 'Successful payments this month', icon: 'pi pi-wallet', link: '/fees', tone: 'gold' },
+          { label: 'Fee collection', value: this.locale.formatMoney(data.feeCollectedThisMonth ?? 0), detail: 'Successful payments this month', icon: 'pi pi-wallet', link: '/fees', tone: 'gold', trend: this.feeGrowthText(), trendUp: this.feeGrowthUp() },
           { label: 'Open enquiries', value: Number(data.enquiryOpen ?? 0).toLocaleString(this.ctx.locale), detail: `${Number(data.enquiryNew ?? 0).toLocaleString(this.ctx.locale)} new enquiries`, icon: 'pi pi-inbox', link: this.canCreateAdmission ? '/enquiries' : null, tone: 'rose' }
         ]);
         this.loading.set(false);
