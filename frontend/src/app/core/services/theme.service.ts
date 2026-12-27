@@ -7,6 +7,7 @@ export interface ThemePreset {
 }
 
 export const THEME_PRESETS: ThemePreset[] = [
+  { id: 'teal', name: 'Teal', hex: '#0e7c7b' },
   { id: 'educampus', name: 'EduCampus', hex: '#665ce7' },
   { id: 'forest', name: 'Forest', hex: '#059669' },
   { id: 'campus', name: 'Campus navy', hex: '#0c4a6e' },

@@ -294,8 +294,8 @@ interface AttendanceBreakdown {
     .dx-ph a { color: var(--primary); font-size: 12px; font-weight: 700; text-decoration: none; white-space: nowrap; } .dx-ph a i { font-size: 10px; }
     .dx-donut-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; }
     .dx-donut { position: relative; flex: none; width: 150px; height: 150px; border-radius: 50%; display: grid; place-items: center; }
-    .dx-donut > div { display: grid; place-items: center; width: 98px; height: 98px; border-radius: 50%; background: var(--surface); text-align: center; }
-    .dx-donut strong { font-size: 24px; color: var(--navy); line-height: 1; } .dx-donut small { color: var(--muted); font-size: 10px; }
+    .dx-donut > div { display: grid; place-items: center; align-content: center; width: 104px; height: 104px; padding: 0 6px; box-sizing: border-box; border-radius: 50%; background: var(--surface); text-align: center; }
+    .dx-donut strong { font-size: 24px; color: var(--navy); line-height: 1; } .dx-donut small { color: var(--muted); font-size: 9px; line-height: 1.1; text-align: center; }
     .dx-legend { flex: 1; min-width: 150px; margin: 0; padding: 0; list-style: none; display: grid; gap: 7px; }
     .dx-legend li { display: grid; grid-template-columns: 10px 1fr auto; gap: 8px; align-items: center; font-size: 13px; }
     .dx-legend i { width: 10px; height: 10px; border-radius: 50%; } .dx-legend span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
