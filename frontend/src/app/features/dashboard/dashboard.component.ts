@@ -343,8 +343,7 @@ interface AttendanceBreakdown {
     .dx { container-type: inline-size; }
     .dx-grid { display: block; }
     .dx-main { display: grid; gap: 16px; min-width: 0; }
-    .dx-three { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: stretch; }
-    @container (min-width: 900px) { .dx-three { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    .dx-three { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; align-items: stretch; }
     .dx-trend { font-style: normal; color: #059669; font-size: 12px; font-weight: 800; } .dx-trend.down { color: #dc2626; }
     .dx-tile .dx-trend { grid-column: 2; }
     .dx-meter { grid-column: 1 / -1; align-self: end; display: block; height: 5px; margin-top: 10px; border-radius: 5px; background: color-mix(in srgb, var(--c) 14%, transparent); overflow: hidden; }
@@ -363,12 +362,8 @@ interface AttendanceBreakdown {
     .dx-fin-foot { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding-top: 10px; border-top: 1px dashed var(--line); }
     .dx-fin-foot span { display: grid; gap: 1px; } .dx-fin-foot b { color: var(--navy); font-size: 13px; } .dx-fin-foot small { color: var(--muted); font-size: 10px; }
     .dx-legend b { white-space: nowrap; } .dx-legend b small { color: var(--muted); font-weight: 600; font-size: 11px; }
-    .dx-two { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
-    @container (min-width: 760px) { .dx-two { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    @container (min-width: 1200px) { .dx-two { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.25fr) minmax(0, 1fr); } }
-    .dx-four { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
-    @container (min-width: 700px) { .dx-four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    @container (min-width: 1200px) { .dx-four { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+    .dx-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; align-items: start; }
+    .dx-four { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 16px; align-items: start; }
     .dx-panel { min-width: 0; padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow-sm); display: grid; gap: 10px; align-content: start; }
     .dx-ph { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
     .dx-ph h2 { margin: 0; display: flex; align-items: center; gap: 8px; color: var(--navy); font-size: 15px; } .dx-ph h2 i { color: var(--primary); }
