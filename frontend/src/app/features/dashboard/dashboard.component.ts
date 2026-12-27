@@ -300,7 +300,7 @@ interface AttendanceBreakdown {
           </section>
 
         @if (canSeeAnnouncements) {
-          <section class="dx-panel">
+          <section class="dx-panel dx-ann">
             <div class="dx-ph"><h2><i class="pi pi-megaphone"></i> Announcements</h2><a routerLink="/communications">View all <i class="pi pi-arrow-right"></i></a></div>
             @if (announcementsLoading()) {
               <div class="dx-skel"><span></span><span></span></div>
@@ -437,16 +437,19 @@ interface AttendanceBreakdown {
     .dx-meter { margin-top: 8px; align-self: auto; }
     .dx-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
     .dx-main { display: contents; }
-    .dx-three { order: 1; } .dx-side { order: 2; } .dx-four { order: 3; } .dx-two { order: 4; align-items: stretch; }
+    .dx-three { order: 1; } .dx-quick { order: 2; } .dx-four { order: 3; } .dx-ann { order: 4; } .dx-two { order: 5; align-items: stretch; }
+    .dx-side { display: contents; }
     @container (min-width: 1100px) {
       .dx-grid { grid-template-columns: minmax(0, 1fr) 230px; }
-      .dx-side { grid-column: 2; grid-row: 1 / span 3; }
+      .dx-quick { grid-column: 2; grid-row: 1; align-self: stretch; display: flex; flex-direction: column; }
+      .dx-ann { grid-column: 2; grid-row: 2 / span 2; }
     }
     @container (max-width: 1099px) { .dx-quick { display: flex; flex-wrap: wrap; padding-bottom: 8px; } .dx-qh { flex: 1 1 100%; } .dx-quick a { flex: 1 1 150px; } }
     .dx-quick a { margin: 6px 10px 0; padding: 10px 12px; border: 0; border-radius: 10px; background: var(--primary-soft); color: var(--ink) !important; }
     .dx-quick { padding-bottom: 10px; }
-    .dx-side { display: grid; gap: 16px; align-content: start; min-width: 0; }
-    .dx-side .dx-rt small { white-space: normal; }
+    .dx-ann .dx-rt small { white-space: normal; }
+    .dx-ann .dx-ph { flex-wrap: wrap; row-gap: 2px; }
+    .dx-ann .dx-ph h2 { font-size: 14px; min-width: 0; }
     @container (max-width: 1099px) { .dx-two { grid-column: 1 / -1; } }
     .dx-svgwrap { position: relative; min-width: 0; }
     .dx-pt { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--surface); border: 2px solid var(--primary); pointer-events: none; }
