@@ -124,7 +124,10 @@ interface AttendanceBreakdown {
                     <span><i style="background:#2563eb"></i>Leave <b>{{ attendanceBreakdown().leave }}</b></span>
                   </div>
                 }
-                @if (registers(); as r) {
+                @if (weekend) {
+                  <div class="dx-regs"><span class="dx-pill ok">Weekend · no registers due today</span></div>
+                }
+                @if (!weekend && registers(); as r) {
                   <div class="dx-regs">
                     <span class="dx-pill" [class.ok]="r.total > 0 && r.marked >= r.total">{{ r.marked }} of {{ r.total }} registers submitted</span>
                     @for (b of r.pending.slice(0, 6); track b.sectionId) { <a routerLink="/attendance" class="dx-chip">{{ b.className }} · {{ b.sectionName }}</a> }
@@ -236,7 +239,7 @@ interface AttendanceBreakdown {
               @if (canCreateAdmission) {
                 <a class="dx-row link" routerLink="/enquiries"><span class="dx-ic sm c4"><i class="pi pi-inbox"></i></span><span class="dx-rt"><b>New enquiries</b><small>{{ enquiryOpen() }} still open</small></span><strong>{{ loading() ? '—' : enquiryNew() }}</strong></a>
               }
-              @if (registers(); as r) {
+              @if (!weekend && registers(); as r) {
                 <a class="dx-row link" routerLink="/attendance"><span class="dx-ic sm c2"><i class="pi pi-check-square"></i></span><span class="dx-rt"><b>Registers not submitted</b><small>{{ r.marked }} of {{ r.total }} done today</small></span><strong>{{ r.pending.length }}</strong></a>
               }
               @if (canSeeAcademicOps) {
@@ -292,11 +295,11 @@ interface AttendanceBreakdown {
     .dx-ph { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
     .dx-ph h2 { margin: 0; display: flex; align-items: center; gap: 8px; color: var(--navy); font-size: 15px; } .dx-ph h2 i { color: var(--primary); }
     .dx-ph a { color: var(--primary); font-size: 12px; font-weight: 700; text-decoration: none; white-space: nowrap; } .dx-ph a i { font-size: 10px; }
-    .dx-donut-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; }
+    .dx-donut-wrap { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 18px; }
     .dx-donut { position: relative; flex: none; width: 150px; height: 150px; border-radius: 50%; display: grid; place-items: center; }
     .dx-donut > div { display: grid; place-items: center; align-content: center; width: 104px; height: 104px; padding: 0 6px; box-sizing: border-box; border-radius: 50%; background: var(--surface); text-align: center; }
     .dx-donut strong { font-size: 24px; color: var(--navy); line-height: 1; } .dx-donut small { color: var(--muted); font-size: 9px; line-height: 1.1; text-align: center; }
-    .dx-legend { flex: 1; min-width: 150px; margin: 0; padding: 0; list-style: none; display: grid; gap: 7px; }
+    .dx-legend { flex: 1; min-width: 230px; margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 7px 22px; }
     .dx-legend li { display: grid; grid-template-columns: 10px 1fr auto; gap: 8px; align-items: center; font-size: 13px; }
     .dx-legend i { width: 10px; height: 10px; border-radius: 50%; } .dx-legend span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .dx-att { display: flex; gap: 16px; align-items: center; }
@@ -351,7 +354,8 @@ export class DashboardComponent implements OnInit {
   feeTotal = signal(0);
   attendancePct = signal(0);
   attendanceMarked = signal(false);
-  palette = ['#2563eb', '#f59e0b', '#10b981', '#7c3aed', '#ec4899', '#06b6d4', '#84cc16', '#f97316'];
+  weekend = [0, 6].includes(new Date().getDay());
+  palette = ['#2563eb', '#f59e0b', '#10b981', '#7c3aed', '#ec4899', '#06b6d4', '#84cc16', '#f97316', '#6366f1', '#14b8a6', '#ef4444', '#a855f7', '#0ea5e9', '#eab308'];
   events = signal<any[]>([]);
   eventsLoading = signal(true);
   registers = signal<{ total: number; marked: number; pending: any[] } | null>(null);
@@ -414,6 +418,16 @@ export class DashboardComponent implements OnInit {
 
   get todayLabel(): string {
     return new Date().toLocaleDateString(this.ctx.locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  }
+
+  /** Nursery, LKG, UKG, then Grade 1, 2, 3 ... in order; anything else after, by name. */
+  private classRank(name: string): number {
+    const n = (name ?? '').trim().toLowerCase();
+    if (n === 'nursery') return -3;
+    if (n === 'lkg') return -2;
+    if (n === 'ukg') return -1;
+    const m = n.match(/(\d+)/);
+    return m ? Number(m[1]) : 1000;
   }
 
   donutBackground(): string {
@@ -543,7 +557,7 @@ export class DashboardComponent implements OnInit {
 
     if (this.canSeeAnalytics) {
       this.api.getClassDistribution(this.ctx.schoolId, this.ctx.academicYearId).subscribe({
-        next: rows => { this.classDistribution.set(rows ?? []); this.distributionLoading.set(false); },
+        next: rows => { this.classDistribution.set([...(rows ?? [])].sort((a: any, b: any) => this.classRank(a.className) - this.classRank(b.className))); this.distributionLoading.set(false); },
         error: () => { this.distributionError.set('Could not load student distribution.'); this.distributionLoading.set(false); }
       });
     } else {
