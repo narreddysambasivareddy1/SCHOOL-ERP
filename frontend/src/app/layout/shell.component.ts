@@ -320,6 +320,7 @@ import { ALL_NAV, NavItem, groupColor, navGroupsFor, groupAccent } from '../core
     .app-shell .layout .sidebar .nav-item.active .nav-icon { color: #1b2b2e !important; }
     .app-shell .layout .sidebar .sidebar-footer { color: #9fd8d2; }
     @media (min-width: 769px) { .app-shell .layout .sidebar.collapsed .nav-label { display: none; } }
+    @media (min-width: 769px) { .app-shell .layout .sidebar { position: sticky; top: var(--topbar-h); align-self: flex-start; height: calc(100vh - var(--topbar-h)); } }
     .app-shell .topbar { border-bottom: 3px solid #0e7c7b; }
     .app-shell .logo { background: linear-gradient(135deg, #0e7c7b, #f4b942); }
   `]

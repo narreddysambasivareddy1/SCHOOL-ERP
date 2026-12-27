@@ -34,8 +34,8 @@ interface AttendanceBreakdown {
     <div class="dx">
       <header class="dx-head">
         <div class="dx-hl">
-          <h1>Welcome back, {{ user()?.firstName || 'there' }}</h1>
-          <p>Here's what's happening at {{ ctx.context()?.schoolName || 'your school' }} · {{ todayLabel }} · {{ ctx.context()?.academicYearName }}</p>
+          <h1>Welcome back, {{ welcomeName }}</h1>
+          <p>Here's what's happening at {{ ctx.context()?.schoolName || 'your school' }} · {{ todayLabel }}</p>
           <nav class="dx-actions" aria-label="Daily tasks">
             @if (canCreateAdmission) { <a routerLink="/admissions"><i class="pi pi-user-plus"></i> New admission</a> }
             <a routerLink="/attendance"><i class="pi pi-check-square"></i> Attendance</a>
@@ -62,7 +62,7 @@ interface AttendanceBreakdown {
               <span class="dx-lab">{{ stat.label }}</span>
               <small>{{ stat.detail }}</small>
               @if (stat.trend) { <em class="dx-trend" [class.down]="!stat.trendUp">{{ stat.trend }}</em> }
-              @if (stat.bar != null && !loading()) { <span class="dx-meter"><i [style.width.%]="stat.bar"></i></span> }
+              <span class="dx-meter" [class.none]="stat.bar == null || loading()"><i [style.width.%]="stat.bar ?? 0"></i></span>
             </a>
           } @else {
             <article [class]="'dx-tile c' + i">
@@ -70,7 +70,7 @@ interface AttendanceBreakdown {
               <strong [class.long]="stat.value.length > 9">{{ loading() ? '—' : stat.value }}</strong>
               <span class="dx-lab">{{ stat.label }}</span>
               <small>{{ stat.detail }}</small>
-              @if (stat.bar != null && !loading()) { <span class="dx-meter"><i [style.width.%]="stat.bar"></i></span> }
+              <span class="dx-meter" [class.none]="stat.bar == null || loading()"><i [style.width.%]="stat.bar ?? 0"></i></span>
             </article>
           }
         }
@@ -295,20 +295,19 @@ interface AttendanceBreakdown {
               @if (opsError()) { <div class="dx-inline-error" role="alert">{{ opsError() }}</div> }
               @if (diaryError()) { <div class="dx-inline-error" role="alert">{{ diaryError() }}</div> }
             </section>
+
+      <section class="dx-panel dx-quick">
+        <div class="dx-qh"><i class="pi pi-bolt"></i> Quick access</div>
+        @if (canSeeStudents) { <a routerLink="/students"><i class="pi pi-users"></i> Students</a> }
+        @if (canSeeStaff) { <a routerLink="/staff"><i class="pi pi-id-card"></i> Staff</a> }
+        @if (canSeeTimetable) { <a routerLink="/timetable"><i class="pi pi-table"></i> Timetable</a> }
+        <a routerLink="/fees"><i class="pi pi-wallet"></i> Fees</a>
+        <a routerLink="/attendance"><i class="pi pi-check-square"></i> Attendance</a>
+        @if (canSeeAnalytics) { <a routerLink="/analytics"><i class="pi pi-chart-bar"></i> Analytics</a> }
+      </section>
           </div>
         </div>
 
-        <aside class="dx-side">
-          <section class="dx-panel dx-quick">
-            <div class="dx-qh"><i class="pi pi-bolt"></i> Quick access</div>
-            @if (canSeeStudents) { <a routerLink="/students"><i class="pi pi-users"></i> Students</a> }
-            @if (canSeeStaff) { <a routerLink="/staff"><i class="pi pi-id-card"></i> Staff</a> }
-            @if (canSeeTimetable) { <a routerLink="/timetable"><i class="pi pi-table"></i> Timetable</a> }
-            <a routerLink="/fees"><i class="pi pi-wallet"></i> Fees</a>
-            <a routerLink="/attendance"><i class="pi pi-check-square"></i> Attendance</a>
-            @if (canSeeAnalytics) { <a routerLink="/analytics"><i class="pi pi-chart-bar"></i> Analytics</a> }
-          </section>
-        </aside>
       </div>
     </div>
   `,
@@ -329,21 +328,27 @@ interface AttendanceBreakdown {
     .dx-actions a { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 700; text-decoration: none; }
     .dx-actions a i { color: var(--primary); } .dx-actions a:hover { border-color: var(--primary); background: var(--primary-soft); }
     .dx-error, .dx-inline-error { display: flex; gap: 8px; align-items: center; padding: 10px 14px; border-radius: 10px; background: var(--warn-soft); color: var(--warn); font-size: 12px; }
-    .dx-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
-    .dx-tile { --c: var(--primary); position: relative; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto auto; column-gap: 12px; align-items: center; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow-sm); color: var(--ink); text-decoration: none; }
+    .dx-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    @container (min-width: 760px) { .dx-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @container (min-width: 1320px) { .dx-tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+    @container (max-width: 440px) { .dx-tiles { grid-template-columns: minmax(0, 1fr); } }
+    .dx-tile { --c: var(--primary); position: relative; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto auto 1fr; column-gap: 12px; align-items: start; align-content: start; min-height: 132px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow-sm); color: var(--ink); text-decoration: none; }
     a.dx-tile:hover { background: color-mix(in srgb, var(--c) 6%, var(--surface)); }
     .c0 { --c: #2563eb; } .c1 { --c: #7c3aed; } .c2 { --c: #059669; } .c3 { --c: #d97706; } .c4 { --c: #db2777; } .c5 { --c: #7c3aed; }
-    .dx-ic { grid-row: 1 / span 3; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 13px; background: color-mix(in srgb, var(--c) 15%, transparent); color: var(--c); font-size: 20px; }
+    .dx-ic { grid-row: 1 / span 3; align-self: start; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 13px; background: color-mix(in srgb, var(--c) 15%, transparent); color: var(--c); font-size: 20px; }
     .dx-ic.sm { grid-row: auto; width: 34px; height: 34px; border-radius: 10px; font-size: 15px; }
     .dx-tile strong { color: var(--navy); font-size: clamp(20px, 1.8vw, 26px); line-height: 1.1; }
-    .dx-lab { color: var(--ink); font-size: 13px; font-weight: 700; } .dx-tile small { color: var(--muted); font-size: 11px; line-height: 1.3; }
+    .dx-lab { color: var(--ink); font-size: 13px; font-weight: 700; } .dx-tile small { color: var(--muted); font-size: 12px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
     .dx-tile::after { content: ""; position: absolute; left: 16px; right: 16px; bottom: 0; height: 3px; border-radius: 3px; background: color-mix(in srgb, var(--c) 55%, transparent); opacity: .0; }
-    .dx-grid { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 16px; align-items: start; }
+    .dx { container-type: inline-size; }
+    .dx-grid { display: block; }
     .dx-main { display: grid; gap: 16px; min-width: 0; }
-    .dx-three { display: grid; grid-template-columns: repeat(auto-fit, minmax(265px, 1fr)); gap: 16px; }
+    .dx-three { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: stretch; }
+    @container (min-width: 900px) { .dx-three { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
     .dx-trend { font-style: normal; color: #059669; font-size: 12px; font-weight: 800; } .dx-trend.down { color: #dc2626; }
     .dx-tile .dx-trend { grid-column: 2; }
-    .dx-meter { grid-column: 1 / -1; display: block; height: 5px; margin-top: 10px; border-radius: 5px; background: color-mix(in srgb, var(--c) 14%, transparent); overflow: hidden; }
+    .dx-meter { grid-column: 1 / -1; align-self: end; display: block; height: 5px; margin-top: 10px; border-radius: 5px; background: color-mix(in srgb, var(--c) 14%, transparent); overflow: hidden; }
+    .dx-meter.none { visibility: hidden; }
     .dx-meter i { display: block; height: 100%; border-radius: 5px; background: var(--c); }
     .dx-tile strong { white-space: nowrap; }
     .dx-tile strong.long { font-size: clamp(16px, 1.3vw, 19px); }
@@ -357,30 +362,34 @@ interface AttendanceBreakdown {
     .dx-bar-col span { color: var(--muted); font-size: 10px; }
     .dx-fin-foot { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding-top: 10px; border-top: 1px dashed var(--line); }
     .dx-fin-foot span { display: grid; gap: 1px; } .dx-fin-foot b { color: var(--navy); font-size: 13px; } .dx-fin-foot small { color: var(--muted); font-size: 10px; }
-    .dx-legend b small { color: var(--muted); font-weight: 600; font-size: 11px; }
-    .dx-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
-    .dx-four { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; }
+    .dx-legend b { white-space: nowrap; } .dx-legend b small { color: var(--muted); font-weight: 600; font-size: 11px; }
+    .dx-two { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+    @container (min-width: 760px) { .dx-two { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @container (min-width: 1200px) { .dx-two { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.25fr) minmax(0, 1fr); } }
+    .dx-four { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+    @container (min-width: 700px) { .dx-four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @container (min-width: 1200px) { .dx-four { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
     .dx-panel { min-width: 0; padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow-sm); display: grid; gap: 10px; align-content: start; }
     .dx-ph { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
     .dx-ph h2 { margin: 0; display: flex; align-items: center; gap: 8px; color: var(--navy); font-size: 15px; } .dx-ph h2 i { color: var(--primary); }
     .dx-ph a { color: var(--primary); font-size: 12px; font-weight: 700; text-decoration: none; white-space: nowrap; } .dx-ph a i { font-size: 10px; }
-    .dx-donut-wrap { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 18px; }
-    .dx-donut { position: relative; flex: none; width: 150px; height: 150px; border-radius: 50%; display: grid; place-items: center; }
-    .dx-donut > div { display: grid; place-items: center; align-content: center; width: 104px; height: 104px; padding: 0 6px; box-sizing: border-box; border-radius: 50%; background: var(--surface); text-align: center; }
+    .dx-donut-wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px 18px; }
+    .dx-donut { position: relative; flex: none; width: 132px; height: 132px; border-radius: 50%; display: grid; place-items: center; }
+    .dx-donut > div { display: grid; place-items: center; align-content: center; width: 92px; height: 92px; padding: 0 6px; box-sizing: border-box; border-radius: 50%; background: var(--surface); text-align: center; }
     .dx-donut strong { font-size: 24px; color: var(--navy); line-height: 1; } .dx-donut small { color: var(--muted); font-size: 9px; line-height: 1.1; text-align: center; }
-    .dx-legend { flex: 1; min-width: 230px; margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 7px 22px; }
-    .dx-legend li { display: grid; grid-template-columns: 10px 1fr auto; gap: 8px; align-items: center; font-size: 13px; }
+    .dx-legend { flex: 1 1 170px; min-width: 0; margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+    .dx-legend li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 8px; align-items: center; font-size: 13px; }
     .dx-legend i { width: 10px; height: 10px; border-radius: 50%; } .dx-legend span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .dx-att { display: flex; gap: 16px; align-items: center; }
-    .dx-att-chart { flex: 1; min-width: 0; }
+    .dx-att { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: center; }
+    .dx-att-chart { flex: 1 1 200px; min-width: 0; }
     .dx-att svg { width: 100%; height: 120px; display: block; }
     .dx-att .grid { stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
     .dx-att .area { fill: color-mix(in srgb, var(--primary) 14%, transparent); }
     .dx-att .line { fill: none; stroke: var(--primary); stroke-width: 2.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
     .dx-att-x { display: flex; justify-content: space-between; color: var(--muted); font-size: 10px; margin-top: 4px; }
-    .dx-ring { --p: 0; flex: none; width: 104px; height: 104px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(#059669 calc(var(--p) * 1%), var(--line) 0); }
-    .dx-ring > div { display: grid; place-items: center; width: 78px; height: 78px; border-radius: 50%; background: var(--surface); }
-    .dx-ring strong { font-size: 20px; color: var(--navy); line-height: 1; } .dx-ring small { color: var(--muted); font-size: 10px; }
+    .dx-ring { --p: 0; flex: none; width: 92px; height: 92px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(#059669 calc(var(--p) * 1%), var(--line) 0); }
+    .dx-ring > div { display: grid; place-items: center; align-content: center; width: 68px; height: 68px; border-radius: 50%; background: var(--surface); }
+    .dx-ring strong { font-size: 18px; color: var(--navy); line-height: 1; } .dx-ring small { color: var(--muted); font-size: 10px; }
     .dx-break { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--muted); }
     .dx-break i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; } .dx-break b { color: var(--ink); margin-left: 3px; }
     .dx-regs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding-top: 10px; border-top: 1px dashed var(--line); }
@@ -400,11 +409,11 @@ interface AttendanceBreakdown {
     .dx-empty { display: grid; justify-items: start; gap: 3px; padding: 10px 0; color: var(--muted); font-size: 12px; } .dx-empty i { color: var(--primary); font-size: 18px; } .dx-empty b { color: var(--ink); font-size: 13px; }
     .dx-skel { display: grid; gap: 8px; } .dx-skel span { display: block; height: 30px; border-radius: 8px; background: linear-gradient(90deg, var(--primary-soft), var(--surface), var(--primary-soft)); background-size: 200% 100%; animation: dxs 1.4s linear infinite; }
     @keyframes dxs { from { background-position: 100% 0; } to { background-position: -100% 0; } }
-    .dx-quick { padding: 0; overflow: hidden; gap: 0; }
+    .dx-quick { padding: 0; overflow: hidden; gap: 0; align-self: start; }
     .dx-qh { display: flex; align-items: center; gap: 8px; padding: 13px 16px; background: var(--primary); color: #fff; font-weight: 800; font-size: 14px; }
     .dx-quick a { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-top: 1px solid var(--line); color: var(--ink); font-size: 13px; font-weight: 650; text-decoration: none; } .dx-quick a i { color: var(--primary); width: 18px; } .dx-quick a:hover { background: var(--primary-soft); }
     @media (max-width: 1000px) { .dx-head { background: var(--surface); } .dx-headr { margin-left: 0; width: 100%; } }
-    @media (max-width: 1100px) { .dx-grid { grid-template-columns: minmax(0, 1fr); } .dx-side { order: -1; } .dx-quick { display: flex; flex-wrap: wrap; } .dx-qh { flex: 1 1 100%; } .dx-quick a { flex: 1 1 140px; border-top: 0; border-right: 1px solid var(--line); } }
+    @media (max-width: 1100px) { .dx-quick { display: block; } }
     @media (max-width: 640px) { .dx-head { background: var(--surface); } .dx-headr { margin-left: 0; width: 100%; } .dx-two { grid-template-columns: 1fr; } .dx-att { flex-direction: column; align-items: stretch; } .dx-ring { align-self: center; } }
     @media (prefers-reduced-motion: reduce) { .dx-skel span { animation: none; } }
   `]
@@ -412,6 +421,11 @@ interface AttendanceBreakdown {
 
 export class DashboardComponent implements OnInit {
   user = this.auth.user;
+  get welcomeName(): string {
+    const u = this.user();
+    const full = `${u?.firstName ?? ''} ${u?.lastName ?? ''}`.trim();
+    return full || 'there';
+  }
   greeting = this.getGreeting();
   loading = signal(true);
   opsLoading = signal(true);
@@ -469,9 +483,9 @@ export class DashboardComponent implements OnInit {
     { label: 'Active students', value: '—', detail: 'Enrolled this academic year', icon: 'pi pi-users', link: null, tone: 'teal' },
     { label: 'Staff strength', value: '—', detail: 'Active employees', icon: 'pi pi-id-card', link: null, tone: 'blue' },
     { label: 'Attendance today', value: '—', detail: 'Present or late', icon: 'pi pi-check-square', link: '/attendance', tone: 'gold' },
-    { label: 'Fee collection', value: '—', detail: 'Successful payments this month', icon: 'pi pi-wallet', link: '/fees', tone: 'gold' },
+    { label: 'Fee collection', value: '—', detail: 'Payments this month', icon: 'pi pi-wallet', link: '/fees', tone: 'gold' },
     { label: 'Open enquiries', value: '—', detail: 'New enquiries needing follow-up', icon: 'pi pi-inbox', link: null, tone: 'rose' },
-    { label: 'Live classes', value: '—', detail: 'Lessons running right now', icon: 'pi pi-video', link: null, tone: 'purple' }
+    { label: 'Live classes', value: '—', detail: 'Lessons running now', icon: 'pi pi-video', link: null, tone: 'purple' }
   ]);
 
   constructor(
@@ -601,7 +615,9 @@ export class DashboardComponent implements OnInit {
   }
   feeGrowthText(): string | null {
     const g = this.feeGrowth();
-    return g === null ? null : `${g >= 0 ? '↑' : '↓'} ${Math.abs(g)}% vs last month`;
+    if (g === null) return null;
+    if (g >= 300) return `↑ ${(1 + g / 100).toFixed(1).replace(/\.0$/, '')}× last month`;
+    return `${g >= 0 ? '↑' : '↓'} ${Math.abs(g)}% vs last month`;
   }
   feeGrowthUp(): boolean { return (this.feeGrowth() ?? 0) >= 0; }
   barHeight(amount: number): number {
@@ -677,10 +693,10 @@ export class DashboardComponent implements OnInit {
         this.stats.set([
           { label: 'Active students', value: Number(data.studentCount ?? 0).toLocaleString(this.ctx.locale), detail: data.seatCapacity > 0 ? `of ${Number(data.seatCapacity).toLocaleString(this.ctx.locale)} seats` : 'Enrolled this academic year', icon: 'pi pi-users', link: this.canSeeStudents ? '/students' : null, tone: 'teal', bar: this.pctOf(data.studentCount, data.seatCapacity) },
           { label: 'Staff strength', value: Number(data.staffCount ?? 0).toLocaleString(this.ctx.locale), detail: 'Active employees', icon: 'pi pi-id-card', link: this.canSeeStaff ? '/staff' : null, tone: 'blue' },
-          { label: 'Attendance today', value: data.attendanceMarked ? `${data.attendancePct}%` : 'Not marked', detail: data.attendanceMarked ? 'Present or late' : 'Awaiting attendance entry', icon: 'pi pi-check-square', link: '/attendance', tone: 'gold', bar: data.attendanceMarked ? data.attendancePct : null },
-          { label: 'Fee collection', value: this.locale.formatMoney(data.feeCollectedThisMonth ?? 0), detail: 'Successful payments this month', icon: 'pi pi-wallet', link: '/fees', tone: 'gold', trend: this.feeGrowthText(), trendUp: this.feeGrowthUp(), bar: this.pctOf(data.feePaidYear, data.feeScheduledYear) },
+          { label: 'Attendance today', value: data.attendanceMarked ? `${data.attendancePct}%` : (this.weekend ? 'Weekend' : 'Not marked'), detail: data.attendanceMarked ? 'Present or late' : (this.weekend ? 'No register due today' : 'Awaiting entry'), icon: 'pi pi-check-square', link: '/attendance', tone: 'gold', bar: data.attendanceMarked ? data.attendancePct : null },
+          { label: 'Fee collection', value: this.locale.formatMoney(data.feeCollectedThisMonth ?? 0), detail: 'Payments this month', icon: 'pi pi-wallet', link: '/fees', tone: 'gold', trend: this.feeGrowthText(), trendUp: this.feeGrowthUp(), bar: this.pctOf(data.feePaidYear, data.feeScheduledYear) },
           { label: 'Open enquiries', value: Number(data.enquiryOpen ?? 0).toLocaleString(this.ctx.locale), detail: `${Number(data.enquiryNew ?? 0).toLocaleString(this.ctx.locale)} new enquiries`, icon: 'pi pi-inbox', link: this.canCreateAdmission ? '/enquiries' : null, tone: 'rose' },
-          { label: 'Live classes', value: Number(data.liveClasses ?? 0).toLocaleString(this.ctx.locale), detail: 'Lessons running right now', icon: 'pi pi-video', link: this.canSeeTimetable ? '/timetable' : null, tone: 'purple' }
+          { label: 'Live classes', value: Number(data.liveClasses ?? 0).toLocaleString(this.ctx.locale), detail: 'Lessons running now', icon: 'pi pi-video', link: this.canSeeTimetable ? '/timetable' : null, tone: 'purple' }
         ]);
         this.loading.set(false);
       },
