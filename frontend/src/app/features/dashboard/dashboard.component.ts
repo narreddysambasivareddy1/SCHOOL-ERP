@@ -57,7 +57,7 @@ interface AttendanceBreakdown {
           @if (stat.link) {
             <a class="dx-tile" [class]="'dx-tile c' + i" [routerLink]="stat.link">
               <span class="dx-ic"><i [class]="stat.icon"></i></span>
-              <strong>{{ loading() ? '—' : stat.value }}</strong>
+              <strong [class.long]="stat.value.length > 9">{{ loading() ? '—' : stat.value }}</strong>
               <span class="dx-lab">{{ stat.label }}</span>
               <small>{{ stat.detail }}</small>
               @if (stat.trend) { <em class="dx-trend" [class.down]="!stat.trendUp">{{ stat.trend }}</em> }
@@ -65,7 +65,7 @@ interface AttendanceBreakdown {
           } @else {
             <article [class]="'dx-tile c' + i">
               <span class="dx-ic"><i [class]="stat.icon"></i></span>
-              <strong>{{ loading() ? '—' : stat.value }}</strong>
+              <strong [class.long]="stat.value.length > 9">{{ loading() ? '—' : stat.value }}</strong>
               <span class="dx-lab">{{ stat.label }}</span>
               <small>{{ stat.detail }}</small>
             </article>
@@ -315,7 +315,7 @@ interface AttendanceBreakdown {
     .dx-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 22px; border: 1px solid var(--line); border-left: 5px solid var(--primary); border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow-sm); }
     .dx-head { position: relative; overflow: hidden; min-height: 128px; background: linear-gradient(90deg, var(--surface) 0%, var(--surface) 38%, rgba(255,255,255,0) 72%), url(/assets/school-banner.svg) right center / auto 100% no-repeat var(--surface); }
     .dx-hl, .dx-headr { position: relative; z-index: 1; }
-    .dx-hl { display: grid; gap: 12px; min-width: 0; }
+    .dx-hl { display: grid; gap: 12px; min-width: 0; max-width: min(100%, 560px); }
     .dx-head { align-items: flex-start; }
     .dx-headr { display: flex; align-items: center; gap: 10px; margin-left: auto; }
     .dx-date-chip { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: 10px; background: rgba(255,255,255,.88); color: var(--ink); font-size: 12px; font-weight: 700; } .dx-date-chip i { color: var(--primary); }
@@ -337,9 +337,11 @@ interface AttendanceBreakdown {
     .dx-tile::after { content: ""; position: absolute; left: 16px; right: 16px; bottom: 0; height: 3px; border-radius: 3px; background: color-mix(in srgb, var(--c) 55%, transparent); opacity: .0; }
     .dx-grid { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 16px; align-items: start; }
     .dx-main { display: grid; gap: 16px; min-width: 0; }
-    .dx-three { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+    .dx-three { display: grid; grid-template-columns: repeat(auto-fit, minmax(265px, 1fr)); gap: 16px; }
     .dx-trend { font-style: normal; color: #059669; font-size: 12px; font-weight: 800; } .dx-trend.down { color: #dc2626; }
     .dx-tile .dx-trend { grid-column: 2; }
+    .dx-tile strong { white-space: nowrap; }
+    .dx-tile strong.long { font-size: clamp(16px, 1.3vw, 19px); }
     .dx-plot { display: grid; grid-template-columns: auto 1fr; gap: 6px; align-items: stretch; }
     .dx-y { display: flex; flex-direction: column; justify-content: space-between; color: var(--muted); font-size: 10px; padding: 0 0 2px; }
     .dx-fin-top { display: flex; align-items: baseline; gap: 10px; } .dx-fin-top strong { color: var(--navy); font-size: 26px; letter-spacing: -.02em; }
