@@ -22,7 +22,7 @@ public class SchoolsController(AppDbContext db) : Controller
 {
     // All endpoints in this controller operate on school-wide records.
     // Enforce the authenticated school context centrally.
-    public override void OnActionExecuting(ActionExecutingContext context)
+    public override async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
         if (context.RouteData.Values.TryGetValue("schoolId", out var rawSchoolId)
             && Guid.TryParse(Convert.ToString(rawSchoolId), out var requestedSchoolId))
@@ -30,17 +30,39 @@ public class SchoolsController(AppDbContext db) : Controller
             var sessionSchool = User.FindFirstValue("sid");
             var campusClaim = User.FindFirstValue("cid");
 
-            if (!string.IsNullOrWhiteSpace(campusClaim)
-                || (Guid.TryParse(sessionSchool, out var assignedSchoolId)
-                    ? assignedSchoolId != requestedSchoolId
-                    : !User.IsInRole("PlatformSuperAdmin")))
+            if (!string.IsNullOrWhiteSpace(campusClaim))
+            {
+                context.Result = new ForbidResult();
+                return;
+            }
+
+            if (Guid.TryParse(sessionSchool, out var assignedSchoolId))
+            {
+                if (assignedSchoolId != requestedSchoolId)
+                {
+                    context.Result = new ForbidResult();
+                    return;
+                }
+            }
+            else if (User.IsInRole("OrganizationAdmin"))
+            {
+                // Organization-wide admins (principal) have no bound school; they may use
+                // any school that belongs to their own organization.
+                var denied = await SchoolScope.DenyIfOutsideScope(User, db, requestedSchoolId, context.HttpContext.RequestAborted);
+                if (denied is not null)
+                {
+                    context.Result = denied;
+                    return;
+                }
+            }
+            else if (!User.IsInRole("PlatformSuperAdmin"))
             {
                 context.Result = new ForbidResult();
                 return;
             }
         }
 
-        base.OnActionExecuting(context);
+        await next();
     }
 
     [HttpPut("{schoolId}")]
