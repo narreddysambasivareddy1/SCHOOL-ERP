@@ -38,6 +38,7 @@ services:
       # Switch on only for demo or test servers. Lets an admin wipe data from Settings (a backup is taken first).
       Maintenance__AllowReset: ${ALLOW_DATA_RESET:-false}
       Maintenance__BackupDir: /app/backups
+      SEED_SAMPLE_SCHOOL: ${SEED_SAMPLE_SCHOOL:-false}
     volumes:
       # Persistent storage for diary scans and registration documents.
       # Files survive container restarts and recreations.
