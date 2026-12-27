@@ -32,20 +32,20 @@ interface AttendanceBreakdown {
   template: `
     <div class="dx">
       <header class="dx-head">
-        <div>
+        <div class="dx-hl">
           <h1>Welcome back, {{ user()?.firstName || 'there' }}</h1>
           <p>Here's what's happening at {{ ctx.context()?.schoolName || 'your school' }} · {{ todayLabel }} · {{ ctx.context()?.academicYearName }}</p>
+          <nav class="dx-actions" aria-label="Daily tasks">
+            @if (canCreateAdmission) { <a routerLink="/admissions"><i class="pi pi-user-plus"></i> New admission</a> }
+            <a routerLink="/attendance"><i class="pi pi-check-square"></i> Attendance</a>
+            <a routerLink="/fees"><i class="pi pi-wallet"></i> Fees</a>
+            @if (canSeeAnnouncements) { <a routerLink="/communications"><i class="pi pi-send"></i> Send notice</a> }
+          </nav>
         </div>
         <div class="dx-headr">
           <span class="dx-date-chip"><i class="pi pi-calendar"></i> {{ shortDate }}</span>
           <a class="dx-cal" routerLink="/calendar">View calendar <i class="pi pi-arrow-right"></i></a>
         </div>
-        <nav class="dx-actions" aria-label="Daily tasks">
-          @if (canCreateAdmission) { <a routerLink="/admissions"><i class="pi pi-user-plus"></i> New admission</a> }
-          <a routerLink="/attendance"><i class="pi pi-check-square"></i> Attendance</a>
-          <a routerLink="/fees"><i class="pi pi-wallet"></i> Fees</a>
-          @if (canSeeAnnouncements) { <a routerLink="/communications"><i class="pi pi-send"></i> Send notice</a> }
-        </nav>
       </header>
 
       @if (error()) {
@@ -308,8 +308,10 @@ interface AttendanceBreakdown {
     .dx { --r: 14px; display: grid; gap: 16px; }
     .dx-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 22px; border: 1px solid var(--line); border-left: 5px solid var(--primary); border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow-sm); }
     .dx-head { position: relative; overflow: hidden; min-height: 128px; background: linear-gradient(90deg, var(--surface) 0%, var(--surface) 38%, rgba(255,255,255,0) 72%), url(/assets/school-banner.svg) right center / auto 100% no-repeat var(--surface); }
-    .dx-head > div:first-child, .dx-actions, .dx-headr { position: relative; z-index: 1; }
-    .dx-headr { order: 3; display: flex; align-items: center; gap: 10px; margin-left: auto; }
+    .dx-hl, .dx-headr { position: relative; z-index: 1; }
+    .dx-hl { display: grid; gap: 12px; min-width: 0; }
+    .dx-head { align-items: flex-start; }
+    .dx-headr { display: flex; align-items: center; gap: 10px; margin-left: auto; }
     .dx-date-chip { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: 10px; background: rgba(255,255,255,.88); color: var(--ink); font-size: 12px; font-weight: 700; } .dx-date-chip i { color: var(--primary); }
     .dx-cal { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 14px; border-radius: 10px; background: #f4b942; color: #3a2a00; font-size: 13px; font-weight: 800; text-decoration: none; }
     .dx-head h1 { margin: 0; color: var(--navy); font-size: clamp(22px, 2.4vw, 28px); letter-spacing: -.03em; }
@@ -388,6 +390,7 @@ interface AttendanceBreakdown {
     .dx-quick { padding: 0; overflow: hidden; gap: 0; }
     .dx-qh { display: flex; align-items: center; gap: 8px; padding: 13px 16px; background: var(--primary); color: #fff; font-weight: 800; font-size: 14px; }
     .dx-quick a { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-top: 1px solid var(--line); color: var(--ink); font-size: 13px; font-weight: 650; text-decoration: none; } .dx-quick a i { color: var(--primary); width: 18px; } .dx-quick a:hover { background: var(--primary-soft); }
+    @media (max-width: 1000px) { .dx-head { background: var(--surface); } .dx-headr { margin-left: 0; width: 100%; } }
     @media (max-width: 1100px) { .dx-grid { grid-template-columns: minmax(0, 1fr); } .dx-side { order: -1; } .dx-quick { display: flex; flex-wrap: wrap; } .dx-qh { flex: 1 1 100%; } .dx-quick a { flex: 1 1 140px; border-top: 0; border-right: 1px solid var(--line); } }
     @media (max-width: 640px) { .dx-head { background: var(--surface); } .dx-headr { margin-left: 0; width: 100%; } .dx-two { grid-template-columns: 1fr; } .dx-att { flex-direction: column; align-items: stretch; } .dx-ring { align-self: center; } }
     @media (prefers-reduced-motion: reduce) { .dx-skel span { animation: none; } }
