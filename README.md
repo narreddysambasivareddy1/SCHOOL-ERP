@@ -77,6 +77,12 @@ npm test
 
 ---
 
+## OTP and notification channels (testing)
+
+The website enquiry form verifies the visitor's phone with a 6-digit code (WhatsApp, then SMS, then email) before the enquiry is saved. Nothing is really sent unless `NOTIFICATIONS_REAL_SEND=true`.
+Quick test with no accounts: set `NOTIFICATIONS_REAL_SEND=true` in `.env`, run `docker compose up -d --build api mailpit`, submit the form, and read the code at http://localhost:8025.
+Meta WhatsApp test number, SMS, env variables and the go-live checklist: see [docs/NOTIFICATIONS.md](docs/NOTIFICATIONS.md).
+
 ## Project structure
 
 ```
