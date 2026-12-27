@@ -92,7 +92,7 @@ public class DashboardController(AppDbContext db) : ControllerBase
         var from = today.AddDays(-29);
         var week = await db.AttendanceSessions
             .Where(s => s.TenantId == tenantId && s.SchoolId == schoolId && s.Date >= from && s.Date <= today)
-            .SelectMany(s => s.Records.Select(r => new { s.Date, r.Code }))
+            .SelectMany(s => s.Records.Select(r => new { s.Date, r.Code, r.StudentId }))
             .ToListAsync(ct);
         var attendanceTrend = week
             .GroupBy(x => x.Date)
@@ -125,6 +125,7 @@ public class DashboardController(AppDbContext db) : ControllerBase
             .ToListAsync(ct);
         var paidByStudent = paidRows.GroupBy(p => p.StudentId).ToDictionary(g => g.Key, g => g.Sum(x => x.Amount));
         decimal feeScheduledYear = 0m, feePaidYear = 0m, feePendingYear = 0m;
+        var feePendingStudents = 0;
         foreach (var enrolment in yearEnrol.GroupBy(e => e.StudentId).Select(g => g.First()))
         {
             var scheduledAmount = scheduledByClass.GetValueOrDefault(enrolment.ClassId);
@@ -132,6 +133,7 @@ public class DashboardController(AppDbContext db) : ControllerBase
             feeScheduledYear += scheduledAmount;
             feePaidYear += paidAmount;
             feePendingYear += Math.Max(0m, scheduledAmount - paidAmount);
+            if (scheduledAmount - paidAmount > 0m) feePendingStudents++;
         }
 
         // Receipts per month for the last six months, oldest first.
@@ -151,6 +153,16 @@ public class DashboardController(AppDbContext db) : ControllerBase
                 return new { month = monthDate.ToString("MMM"), amount = monthTotals.GetValueOrDefault((monthDate.Year, monthDate.Month)) };
             })
             .ToList();
+
+        // Students whose attendance over the last 30 days is below 75% (at least 5 marked days on record).
+        var lowAttendanceStudents = week
+            .GroupBy(x => x.StudentId)
+            .Count(g =>
+            {
+                var marked = g.Count();
+                var presentDays = g.Count(x => x.Code == AttendanceCode.Present || x.Code == AttendanceCode.Late);
+                return marked >= 5 && (double)presentDays / marked * 100 < 75;
+            });
 
         return Ok(new
         {
@@ -175,6 +187,8 @@ public class DashboardController(AppDbContext db) : ControllerBase
             feeScheduledYear,
             feePaidYear,
             feePendingYear,
+            feePendingStudents,
+            lowAttendanceStudents,
             feeMonthly,
             enquiryNew,
             enquiryOpen,

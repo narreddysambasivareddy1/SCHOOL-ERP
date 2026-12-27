@@ -277,6 +277,12 @@ interface AttendanceBreakdown {
               @if (!weekend && registers(); as r) {
                 <a class="dx-row link" routerLink="/attendance"><span class="dx-ic sm c2"><i class="pi pi-check-square"></i></span><span class="dx-rt"><b>Registers not submitted</b><small>{{ r.marked }} of {{ r.total }} done today</small></span><strong>{{ r.pending.length }}</strong></a>
               }
+              @if (!loading() && lowAttendanceStudents() > 0) {
+                <a class="dx-row link" routerLink="/attendance"><span class="dx-ic sm c3"><i class="pi pi-exclamation-triangle"></i></span><span class="dx-rt"><b>Low attendance</b><small>Students under 75% in the last 30 days</small></span><strong>{{ lowAttendanceStudents() }}</strong></a>
+              }
+              @if (!loading() && feePendingStudents() > 0) {
+                <a class="dx-row link" routerLink="/fees"><span class="dx-ic sm c4"><i class="pi pi-wallet"></i></span><span class="dx-rt"><b>Fees outstanding</b><small>Students with a balance this year</small></span><strong>{{ feePendingStudents() }}</strong></a>
+              }
               @if (canSeeAcademicOps) {
                 <a class="dx-row link" routerLink="/substitutions"><span class="dx-ic sm c1"><i class="pi pi-users"></i></span><span class="dx-rt"><b>Periods to cover</b><small>{{ opsLoading() ? 'Loading' : (ops()?.onLeave ?? 0) + ' on leave · ' + (ops()?.presentStaff ?? 0) + ' present' }}</small></span><strong>{{ opsLoading() ? '—' : (ops()?.openSubstitutions ?? 0) }}</strong></a>
               }
@@ -443,6 +449,8 @@ export class DashboardComponent implements OnInit {
   feePaidYear = signal(0);
   feePendingYear = signal(0);
   feeMonthly = signal<{ month: string; amount: number }[]>([]);
+  feePendingStudents = signal(0);
+  lowAttendanceStudents = signal(0);
   canSeeAcademicOps = false;
   canSeeDiaryCompliance = false;
   canCreateAdmission = false;
@@ -639,6 +647,8 @@ export class DashboardComponent implements OnInit {
         this.feeTotal.set(data.feeCollectedThisMonth ?? 0);
         this.feeScheduledYear.set(Number(data.feeScheduledYear ?? 0));
         this.feePaidYear.set(Number(data.feePaidYear ?? 0));
+        this.feePendingStudents.set(Number(data.feePendingStudents ?? 0));
+        this.lowAttendanceStudents.set(Number(data.lowAttendanceStudents ?? 0));
         this.feePendingYear.set(Number(data.feePendingYear ?? 0));
         this.feeMonthly.set((data.feeMonthly ?? []).map((m: any) => ({ month: m.month, amount: Number(m.amount) || 0 })));
         this.attendancePct.set(data.attendancePct ?? 0);
