@@ -227,24 +227,6 @@ interface AttendanceBreakdown {
               </section>
             }
 
-            @if (canSeeAnnouncements) {
-              <section class="dx-panel">
-                <div class="dx-ph"><h2><i class="pi pi-megaphone"></i> Announcements</h2><a routerLink="/communications">View all <i class="pi pi-arrow-right"></i></a></div>
-                @if (announcementsLoading()) {
-                  <div class="dx-skel"><span></span><span></span></div>
-                } @else if (announcements().length) {
-                  @for (item of announcements().slice(0, 4); track item.id) {
-                    <div class="dx-row">
-                      <span class="dx-dot"></span>
-                      <span class="dx-rt"><b>{{ item.title }}</b><small>{{ item.publishedAt | date:'d MMM yyyy' }} · {{ item.audience }}</small></span>
-                    </div>
-                  }
-                } @else {
-                  <div class="dx-empty"><i class="pi pi-megaphone"></i><b>No announcements</b></div>
-                }
-                @if (announcementsError()) { <div class="dx-inline-error" role="alert">{{ announcementsError() }}</div> }
-              </section>
-            }
           </div>
 
           <div class="dx-two">
@@ -315,8 +297,26 @@ interface AttendanceBreakdown {
           <a routerLink="/fees"><i class="pi pi-wallet"></i> Fees</a>
           <a routerLink="/attendance"><i class="pi pi-check-square"></i> Attendance</a>
           @if (canSeeAnalytics) { <a routerLink="/analytics"><i class="pi pi-chart-bar"></i> Analytics</a> }
-          @if (canSeeAnnouncements) { <a routerLink="/communications"><i class="pi pi-send"></i> Send notice</a> }
-        </section>
+          </section>
+
+        @if (canSeeAnnouncements) {
+          <section class="dx-panel">
+            <div class="dx-ph"><h2><i class="pi pi-megaphone"></i> Announcements</h2><a routerLink="/communications">View all <i class="pi pi-arrow-right"></i></a></div>
+            @if (announcementsLoading()) {
+              <div class="dx-skel"><span></span><span></span></div>
+            } @else if (announcements().length) {
+              @for (item of announcements().slice(0, 4); track item.id) {
+                <div class="dx-row">
+                  <span class="dx-dot"></span>
+                  <span class="dx-rt"><b>{{ item.title }}</b><small>{{ item.publishedAt | date:'d MMM yyyy' }} · {{ item.audience }}</small></span>
+                </div>
+              }
+            } @else {
+              <div class="dx-empty"><i class="pi pi-megaphone"></i><b>No announcements</b></div>
+            }
+            @if (announcementsError()) { <div class="dx-inline-error" role="alert">{{ announcementsError() }}</div> }
+          </section>
+        }
         </aside>
       </div>
     </div>
@@ -437,14 +437,17 @@ interface AttendanceBreakdown {
     .dx-meter { margin-top: 8px; align-self: auto; }
     .dx-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
     .dx-main { display: contents; }
-    .dx-three { order: 1; } .dx-side { order: 2; } .dx-four { order: 3; } .dx-two { order: 4; grid-column: 1 / -1; align-items: stretch; }
+    .dx-three { order: 1; } .dx-side { order: 2; } .dx-four { order: 3; } .dx-two { order: 4; align-items: stretch; }
     @container (min-width: 1100px) {
-      .dx-grid { grid-template-columns: minmax(0, 1fr) 190px; }
-      .dx-side { grid-column: 2; grid-row: 1 / span 2; }
+      .dx-grid { grid-template-columns: minmax(0, 1fr) 230px; }
+      .dx-side { grid-column: 2; grid-row: 1 / span 3; }
     }
     @container (max-width: 1099px) { .dx-quick { display: flex; flex-wrap: wrap; padding-bottom: 8px; } .dx-qh { flex: 1 1 100%; } .dx-quick a { flex: 1 1 150px; } }
     .dx-quick a { margin: 6px 10px 0; padding: 10px 12px; border: 0; border-radius: 10px; background: var(--primary-soft); color: var(--ink) !important; }
     .dx-quick { padding-bottom: 10px; }
+    .dx-side { display: grid; gap: 16px; align-content: start; min-width: 0; }
+    .dx-side .dx-rt small { white-space: normal; }
+    @container (max-width: 1099px) { .dx-two { grid-column: 1 / -1; } }
     .dx-svgwrap { position: relative; min-width: 0; }
     .dx-pt { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--surface); border: 2px solid var(--primary); pointer-events: none; }
     .dx-need { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); color: var(--ink) !important; font-size: 13px; text-decoration: none; }
