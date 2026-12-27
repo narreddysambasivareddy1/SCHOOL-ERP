@@ -509,7 +509,7 @@ interface AttendanceBreakdown {
     .kpi-grid > .dsh-kpi-card > small { margin: 0; color: var(--muted); font-size: 11px; }
     .kpi-grid > .dsh-kpi-card .kpi-arrow { position: absolute; top: 12px; right: 12px; color: var(--muted); font-size: 11px; }
     .kicker, .dsh-panel-heading p, .dsh-section-heading, .role-note { display: none; }
-    .kpi-grid { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+    .kpi-grid { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
     .dsh-kpi-card { min-height: 0; }
     .dsh-dashboard-grid { grid-template-columns: minmax(0, 1fr); gap: 20px; }
     .dsh-main-column, .dsh-side-column { gap: 20px; }
@@ -521,6 +521,11 @@ interface AttendanceBreakdown {
     .pr-chips { display: flex; flex-wrap: wrap; gap: 6px; }
     .pr-chip { padding: 4px 10px; border-radius: 999px; background: #fef3c7; color: #92400e; font-size: 12px; font-weight: 700; text-decoration: none; }
     .pr-chip:hover { background: #fde68a; } .pr-chip.more { background: var(--primary-soft, #e6f4f1); color: var(--primary); }
+    .kpi-grid, .kpi-grid { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)) !important; }
+    .kpi-grid > .dsh-kpi-card { position: relative; }
+    .kpi-grid > .dsh-kpi-card .dsh-kpi-label { padding-right: 18px; }
+    .kpi-grid > .dsh-kpi-card > strong { white-space: normal; overflow: visible; text-overflow: clip; font-size: clamp(18px, 1.6vw, 24px); }
+    .kpi-grid > .dsh-kpi-card > small { line-height: 1.3; }
   `]
 })
 
