@@ -121,6 +121,13 @@ public partial class AppDbContext(DbContextOptions<AppDbContext> options) : DbCo
             e.HasIndex(x => x.OccurredAt));
         modelBuilder.Entity<PlatformSetting>(e =>
             e.HasIndex(x => x.Key).IsUnique());
+        modelBuilder.Entity<Lead>(e =>
+        {
+            e.HasIndex(x => new { x.Status, x.NextFollowUpOn });
+            e.HasIndex(x => x.Phone);
+        });
+        modelBuilder.Entity<LeadActivity>(e =>
+            e.HasOne(x => x.Lead).WithMany(x => x.Activities).HasForeignKey(x => x.LeadId).OnDelete(DeleteBehavior.Cascade));
         modelBuilder.Entity<SubscriptionPlan>(e =>
             e.HasIndex(x => x.Code).IsUnique());
         modelBuilder.Entity<OrganizationSubscription>(e =>

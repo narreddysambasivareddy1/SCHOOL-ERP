@@ -5,7 +5,8 @@ import { platformGuard, platformGuestGuard } from './features/platform/platform.
 
 export const routes: Routes = [
   // Public website
-  { path: '', loadComponent: () => import('./features/home/home.component').then(m => m.HomeComponent), pathMatch: 'full' },
+  // The public sales page now lives in the separate sales-site project; the ERP opens at sign-in.
+  { path: '', redirectTo: 'login', pathMatch: 'full' },
 
   // Login portals
   { path: 'login', loadComponent: () => import('./features/auth/login.component').then(m => m.LoginComponent) },
@@ -25,6 +26,7 @@ export const routes: Routes = [
       { path: 'organizations', loadComponent: () => import('./features/platform/platform-organizations.component').then(m => m.PlatformOrganizationsComponent) },
       { path: 'organizations/create', loadComponent: () => import('./features/platform/platform-organization-create.component').then(m => m.PlatformOrganizationCreateComponent) },
       { path: 'organizations/:id', loadComponent: () => import('./features/platform/platform-organization-detail.component').then(m => m.PlatformOrganizationDetailComponent) },
+      { path: 'leads', loadComponent: () => import('./features/platform/platform-leads.component').then(m => m.PlatformLeadsComponent) },
       { path: 'campuses', loadComponent: () => import('./features/platform/platform-campuses.component').then(m => m.PlatformCampusesComponent) },
       { path: 'administrators', loadComponent: () => import('./features/platform/platform-administrators.component').then(m => m.PlatformAdministratorsComponent) },
       { path: 'subscriptions', loadComponent: () => import('./features/platform/platform-subscriptions.component').then(m => m.PlatformSubscriptionsComponent) },

@@ -26,6 +26,7 @@ public static class DependencyInjection
         services.AddSingleton<INotificationChannel, SmsChannel>();
         services.AddSingleton<IEmailDeliveryService, EmailDeliveryService>();
         services.AddScoped<IEnquiryService, EnquiryService>();
+        services.AddScoped<LeadService>();
         services.AddScoped<RegistrationService>();
         services.AddScoped<AcademicOpsService>();
         services.AddScoped<AttendanceCorrectionService>();

@@ -96,7 +96,8 @@ public class EnquiryService(AppDbContext db, INotificationService notifications,
     public async Task<EnquiryListItem> VerifyOtpAsync(EnquiryVerifyRequest request, string ipAddress, CancellationToken ct = default)
     {
         var challenge = await db.EnquiryOtpChallenges.FirstOrDefaultAsync(c => c.Id == request.ChallengeId, ct);
-        if (challenge is null || challenge.ConsumedAt is not null)
+        // Codes issued for a sales demo request belong to LeadService, never to a school enquiry.
+        if (challenge is null || challenge.ConsumedAt is not null || challenge.PayloadJson.Contains("\"isLead\":true"))
             throw new InvalidOperationException("OTP session not found. Request a new code.");
         if (OtpCodes.IsExpired(challenge.ExpiresAt, DateTime.UtcNow))
             throw new InvalidOperationException("OTP expired. Request a new code.");

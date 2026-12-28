@@ -4,8 +4,7 @@ import { Roles } from './core/auth/roles';
 import { platformGuard, platformGuestGuard } from './features/platform/platform.guard';
 
 export const premiumRoutes: Routes = [
-  // Public website
-  { path: '', loadComponent: () => import('./features/home/home.component').then(m => m.HomeComponent), pathMatch: 'full' },
+  { path: '', redirectTo: 'login', pathMatch: 'full' },
 
   // Login portals
   { path: 'login', loadComponent: () => import('./features/auth/login.component').then(m => m.LoginComponent) },

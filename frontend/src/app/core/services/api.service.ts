@@ -93,6 +93,18 @@ export class ApiService {
   activatePlatformAdministrator(token: string, organizationId: string, userId: string) { return this.http.post<any>(`${this.base}/platform/organizations/${organizationId}/administrators/${userId}/activate`, {}, this.platformAuth(token)); }
   getPlatformAdministratorActivity(token: string, organizationId: string, userId: string) { return this.http.get<any>(`${this.base}/platform/organizations/${organizationId}/administrators/${userId}/activity`, this.platformAuth(token)); }
   resetPlatformAdministrator(token: string, organizationId: string, adminEmail: string) { return this.http.post<any>(`${this.base}/platform/organizations/${organizationId}/reset-admin`, { adminEmail }, this.platformAuth(token)); }
+  getPlatformLeads(token: string, query: { status?: string; search?: string; dueOnly?: boolean }) {
+    let params = new HttpParams();
+    if (query.status) params = params.set('status', query.status);
+    if (query.search) params = params.set('search', query.search);
+    if (query.dueOnly) params = params.set('dueOnly', 'true');
+    return this.http.get<any[]>(`${this.base}/platform/leads`, { ...this.platformAuth(token), params });
+  }
+  getPlatformLeadStats(token: string) { return this.http.get<any>(`${this.base}/platform/leads/stats`, this.platformAuth(token)); }
+  getPlatformLead(token: string, id: string) { return this.http.get<any>(`${this.base}/platform/leads/${id}`, this.platformAuth(token)); }
+  createPlatformLead(token: string, body: any) { return this.http.post<any>(`${this.base}/platform/leads`, body, this.platformAuth(token)); }
+  updatePlatformLead(token: string, id: string, body: any) { return this.http.put<any>(`${this.base}/platform/leads/${id}`, body, this.platformAuth(token)); }
+  addPlatformLeadNote(token: string, id: string, body: any) { return this.http.post<any>(`${this.base}/platform/leads/${id}/notes`, body, this.platformAuth(token)); }
   getPlatformAdmins(token: string) { return this.http.get<any[]>(`${this.base}/platform/admins`, this.platformAuth(token)); }
   createPlatformAdmin(token: string, body: any) { return this.http.post<any>(`${this.base}/platform/admins`, body, this.platformAuth(token)); }
   suspendPlatformAdmin(token: string, id: string) { return this.http.post<any>(`${this.base}/platform/admins/${id}/suspend`, {}, this.platformAuth(token)); }

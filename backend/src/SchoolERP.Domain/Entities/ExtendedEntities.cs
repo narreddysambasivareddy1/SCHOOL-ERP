@@ -562,3 +562,38 @@ public class InventoryMovement : TenantEntity
     public string? Reference { get; set; }
     public string? Notes { get; set; }
 }
+
+/// <summary>
+/// A sales lead for the platform owner (a school that asked for a demo). Not tenant data: it belongs to the
+/// software provider and is only reachable from the platform console.
+/// </summary>
+public class Lead : BaseEntity
+{
+    public string ContactName { get; set; } = string.Empty;
+    public string SchoolName { get; set; } = string.Empty;
+    public string Phone { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
+    public int? StudentCount { get; set; }
+    public string? Notes { get; set; }
+    /// <summary>Website, Phone, Referral, Other.</summary>
+    public string Source { get; set; } = "Website";
+    /// <summary>New, Contacted, DemoScheduled, DemoDone, Won, Lost.</summary>
+    public string Status { get; set; } = "New";
+    public string? AssignedTo { get; set; }
+    public DateOnly? NextFollowUpOn { get; set; }
+    public DateTime? VerifiedAt { get; set; }
+    public DateTime? LastContactedAt { get; set; }
+    public ICollection<LeadActivity> Activities { get; set; } = [];
+}
+
+public class LeadActivity : BaseEntity
+{
+    public Guid LeadId { get; set; }
+    public Lead? Lead { get; set; }
+    public string ActorName { get; set; } = string.Empty;
+    /// <summary>Created, StatusChange, Assigned, FollowUp, Call, Note, Requested again.</summary>
+    public string Action { get; set; } = string.Empty;
+    public string? Note { get; set; }
+    public string? OldStatus { get; set; }
+    public string? NewStatus { get; set; }
+}
