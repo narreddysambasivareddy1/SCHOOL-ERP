@@ -40,6 +40,7 @@ services:
       Maintenance__BackupDir: /app/backups
       SEED_SAMPLE_SCHOOL: ${SEED_SAMPLE_SCHOOL:-false}
       # OTP and notification channels. Nothing is really sent unless NOTIFICATIONS_REAL_SEND=true.
+      Notifications__DemoMode: ${NOTIFICATIONS_DEMO_MODE:-false}
       Notifications__RealSend: ${NOTIFICATIONS_REAL_SEND:-false}
       Notifications__OwnerPhone: ${NOTIFICATIONS_OWNER_PHONE:-}
       Notifications__OwnerEmail: ${NOTIFICATIONS_OWNER_EMAIL:-}
