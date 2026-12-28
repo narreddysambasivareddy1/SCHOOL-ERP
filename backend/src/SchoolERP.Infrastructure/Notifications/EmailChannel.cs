@@ -30,7 +30,7 @@ public sealed class EmailChannel(IConfiguration config, ILogger<EmailChannel> lo
         try
         {
             var mime = new MimeMessage();
-            mime.From.Add(new MailboxAddress(config["Notifications:Email:FromName"] ?? "School ERP", FromAddress));
+            mime.From.Add(new MailboxAddress(config["Notifications:Email:FromName"] ?? "School ERP", FromAddress!));
             mime.To.Add(MailboxAddress.Parse(message.Recipient));
             mime.Subject = string.IsNullOrWhiteSpace(message.Subject) ? "Notification" : message.Subject;
             mime.Body = new BodyBuilder
@@ -48,7 +48,7 @@ public sealed class EmailChannel(IConfiguration config, ILogger<EmailChannel> lo
             };
 
             using var client = new SmtpClient();
-            await client.ConnectAsync(Host, port, security, ct);
+            await client.ConnectAsync(Host!, port, security, ct);
 
             var username = config["Notifications:Email:Username"];
             if (!string.IsNullOrWhiteSpace(username))
