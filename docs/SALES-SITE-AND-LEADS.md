@@ -36,7 +36,7 @@ The database gets two new tables (`Leads`, `LeadActivities`) when the API starts
 Edit `sales-site/public/config.js`. No rebuild is needed; restart the container (`docker compose restart sales-site`) or just refresh.
 
 ```js
-appUrl: "http://localhost:8380",   // where the Sign in buttons go: your demo server's public address
+appUrl: "",   // empty = this same server on port 8380; or a full address such as https://demo.example.com
 contactEmail: "",                  // shown only if filled in
 contactPhone: "",                  // shown only if filled in
 ```

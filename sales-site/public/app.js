@@ -5,7 +5,7 @@
   var $ = function (s) { return document.querySelector(s); };
 
   // Sign-in links point at the ERP.
-  var appUrl = String(cfg.appUrl || "").replace(/\/+$/, "");
+  var appUrl = String(cfg.appUrl || (location.protocol + "//" + location.hostname + ":8380")).replace(/\/+$/, "");
   Array.prototype.forEach.call(document.querySelectorAll("[data-app]"), function (a) {
     a.href = appUrl + a.getAttribute("data-app");
   });
