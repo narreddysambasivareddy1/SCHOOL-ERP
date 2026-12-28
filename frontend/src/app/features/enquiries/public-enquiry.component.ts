@@ -41,9 +41,14 @@ const RESEND_SECONDS = 30;
         <input id="enq-grade" [(ngModel)]="grade" name="grade" placeholder="e.g. Grade 5" />
         <label for="enq-message">Message</label>
         <textarea id="enq-message" [(ngModel)]="message" name="message" rows="3" required></textarea>
+        <label class="consent">
+          <input type="checkbox" [(ngModel)]="consent" name="consent" />
+          <span>I agree to be contacted about this enquiry by phone, WhatsApp, SMS or email.</span>
+        </label>
         <button type="submit" class="primary" [disabled]="busy()">{{ busy() ? 'Sending code…' : 'Send verification code' }}</button>
       } @else {
         <p class="sent">{{ sentNote() }}</p>
+        @if (demoCode()) { <div class="demo" role="status">Demo mode · your code is <b>{{ demoCode() }}</b></div> }
         <label for="enq-otp">6-digit code</label>
         <input id="enq-otp" class="otp" [ngModel]="otp" (ngModelChange)="onOtp($event)" name="otp" maxlength="6"
           inputmode="numeric" autocomplete="one-time-code" placeholder="••••••" required />
@@ -72,6 +77,10 @@ const RESEND_SECONDS = 30;
     .alert { background: var(--warn-soft); color: var(--warn); padding: 10px 12px; border-radius: 10px; margin: 8px 0; }
     .ok { background: #e5f8f1; color: #087d68; padding: 10px 12px; border-radius: 10px; margin: 8px 0; }
     .sent { margin: 12px 0 0; color: var(--ink); }
+    .consent { display: flex; align-items: flex-start; gap: 10px; margin: 14px 0 0; font-size: 13px; font-weight: 500; line-height: 1.4; }
+    .consent input { width: 18px; min-height: 18px; margin-top: 2px; flex: none; }
+    .demo { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; background: #fff7e0; color: #7a5200; font-size: 13px; }
+    .demo b { font-size: 18px; letter-spacing: .25em; }
     .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
   `]
 })
@@ -86,7 +95,9 @@ export class PublicEnquiryComponent implements OnDestroy {
   message = '';
   otp = '';
   hp = '';
+  consent = false;
   challengeId = '';
+  demoCode = signal<string | null>(null);
   step = signal(1);
   busy = signal(false);
   error = signal<string | null>(null);
@@ -115,6 +126,10 @@ export class PublicEnquiryComponent implements OnDestroy {
       this.error.set('Enter a valid email address (for example name@school.com).');
       return;
     }
+    if (!this.consent) {
+      this.error.set('Please tick the box to agree to be contacted.');
+      return;
+    }
     this.busy.set(true);
     this.api.requestEnquiryOtp(this.schoolCode, {
       kind: this.kind, parentName: this.parentName.trim(), phone: this.phone.trim(), email: this.email.trim(),
@@ -123,6 +138,7 @@ export class PublicEnquiryComponent implements OnDestroy {
       next: r => {
         this.challengeId = r.challengeId;
         this.otp = '';
+        this.demoCode.set(r.sandboxOtp || null);
         this.sentNote.set((r.message || 'Verification code sent.') + ' It is valid for 5 minutes.');
         this.step.set(2);
         this.startTimer(RESEND_SECONDS);
@@ -167,6 +183,7 @@ export class PublicEnquiryComponent implements OnDestroy {
     this.error.set(null);
     this.ok.set(null);
     this.otp = '';
+    this.demoCode.set(null);
     this.step.set(1);
   }
 
@@ -195,7 +212,9 @@ export class PublicEnquiryComponent implements OnDestroy {
     this.message = '';
     this.otp = '';
     this.hp = '';
+    this.consent = false;
     this.challengeId = '';
+    this.demoCode.set(null);
     this.step.set(1);
   }
 

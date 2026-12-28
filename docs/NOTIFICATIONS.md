@@ -38,6 +38,7 @@ Empty values fall back to the defaults in `docker-compose.yml`.
 
 | Variable | Meaning |
 |---|---|
+| `NOTIFICATIONS_DEMO_MODE` | `true` on a **demo server only**: nothing is sent and the 6-digit code is shown on the form, so a school demo works with no WhatsApp or email keys. Keep `false` on a live server. |
 | `NOTIFICATIONS_REAL_SEND` | `true` to really send. `false` (default): nothing leaves, and the form cannot deliver codes. |
 | `NOTIFICATIONS_OWNER_PHONE` / `_EMAIL` | Who receives each verified enquiry. Change at go-live, no code change. |
 | `WHATSAPP_ACCESS_TOKEN` | Meta access token. |

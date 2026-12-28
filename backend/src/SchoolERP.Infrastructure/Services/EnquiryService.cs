@@ -64,6 +64,14 @@ public class EnquiryService(AppDbContext db, INotificationService notifications,
         db.EnquiryOtpChallenges.Add(challenge);
         await db.SaveChangesAsync(ct);
 
+        // Demo servers only: nothing is sent and the code is shown on the form, so a school demo works without
+        // WhatsApp or e-mail keys. Leave Notifications:DemoMode off on a live server.
+        if (string.Equals(config["Notifications:DemoMode"], "true", StringComparison.OrdinalIgnoreCase))
+        {
+            log.LogWarning("Enquiry OTP demo mode is ON: the code is returned to the browser instead of being sent.");
+            return new EnquiryOtpRequestResult(challenge.Id, challenge.ExpiresAt, otp, "demo");
+        }
+
         // WhatsApp first; SMS and e-mail only if WhatsApp cannot deliver. The code is never logged or stored.
         var sent = await notifications.SendAsync(new DirectSendRequest(
             school.TenantId, school.SchoolId,

@@ -25,7 +25,10 @@ public class PublicEnquiriesController(IEnquiryService enquiries, IHubContext<En
                 result.ChallengeId,
                 result.ExpiresAt,
                 result.Channel,
-                message = result.Channel is null ? "Verification code sent." : $"Verification code sent by {DescribeChannel(result.Channel)}."
+                sandboxOtp = result.SandboxOtp,
+                message = result.Channel is null ? "Verification code sent."
+                    : result.Channel == "demo" ? "Demo mode: nothing was sent. Your code is shown below."
+                    : $"Verification code sent by {DescribeChannel(result.Channel)}."
             });
         }
         catch (OtpRateLimitException ex)

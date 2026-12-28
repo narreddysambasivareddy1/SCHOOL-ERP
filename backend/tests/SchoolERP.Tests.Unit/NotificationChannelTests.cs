@@ -307,6 +307,34 @@ public class EnquiryOtpFlowTests
     private static readonly (string, string) RealSend = ("Notifications:RealSend", "true");
 
     [Fact]
+    public async Task DemoMode_ReturnsTheCodeOnScreen_SendsNothing_AndStillVerifies()
+    {
+        var whatsapp = new FakeChannel(NotificationChannel.WhatsApp);
+        var (db, service) = await Setup(Config(("Notifications:DemoMode", "true"), RealSend), whatsapp);
+
+        var result = await service.RequestOtpAsync("demo", Request(), Ip);
+
+        result.Channel.Should().Be("demo");
+        result.SandboxOtp.Should().MatchRegex(@"^\d{6}$");
+        whatsapp.Sent.Should().BeEmpty();
+        (await db.EnquiryOtpChallenges.SingleAsync()).CodeHash.Should().NotContain(result.SandboxOtp!);
+
+        var item = await service.VerifyOtpAsync(new EnquiryVerifyRequest(result.ChallengeId, result.SandboxOtp!), Ip);
+        item.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task WithoutDemoMode_TheCodeIsNeverReturnedToTheBrowser()
+    {
+        var whatsapp = new FakeChannel(NotificationChannel.WhatsApp);
+        var (_, service) = await Setup(Config(RealSend), whatsapp);
+
+        var result = await service.RequestOtpAsync("demo", Request(), Ip);
+
+        result.SandboxOtp.Should().BeNull();
+    }
+
+    [Fact]
     public async Task Request_SendsOverWhatsApp_StoresOnlyAHash_AndNeverLogsTheCode()
     {
         var whatsapp = new FakeChannel(NotificationChannel.WhatsApp);
