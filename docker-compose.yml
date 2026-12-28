@@ -102,13 +102,29 @@ services:
     networks:
       - external
 
+  # EduCampus sales site: the public marketing page and the "Book a demo" form. It is a separate, tiny project
+  # (no ERP code inside) and can be hosted on its own domain. It may call only /api/public/sales/ on the API.
+  # Edit sales-site/public/config.js (the ERP address and contact details); no rebuild is needed for that file.
+  sales-site:
+    build:
+      context: ./sales-site
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "${SALES_SITE_PORT:-8300}:80"
+    volumes:
+      - ./sales-site/public/config.js:/usr/share/nginx/html/config.js:ro
+    networks:
+      - internal
+
+  # The ERP application itself (sign-in, dashboards, platform console). Port 8380 is the normal way in.
   frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile
     restart: unless-stopped
     ports:
-      - "${FRONTEND_PORT:-8300}:80"
+      - "${FRONTEND_PORT:-8310}:80"
     networks:
       - internal
 

@@ -23,6 +23,8 @@ docker compose up --build
 - Frontend: http://localhost:8380
 - API: http://localhost:8380/api
 - Swagger: http://localhost:8380/api/swagger (development only)
+- Sales site (public page and demo form): http://localhost:8300. See `docs/SALES-SITE-AND-LEADS.md`.
+- Platform console and Leads: http://localhost:8380/platform/login
 - Health: http://localhost:8301/health
 
 Utility scripts:
