@@ -25,6 +25,26 @@ try
     builder.Services.AddControllers()
         .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
     builder.Services.AddSignalR();
+    // Public enquiry endpoints: a broad per-IP ceiling on top of the per-phone rules inside the service.
+    builder.Services.AddRateLimiter(limits =>
+    {
+        limits.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+        static string ClientKey(HttpContext ctx) => SchoolERP.API.Authorization.ClientAddress.Resolve(
+            ctx.Connection.RemoteIpAddress,
+            ctx.Request.Headers["X-Real-IP"].FirstOrDefault(),
+            ctx.Request.Headers["X-Forwarded-For"].FirstOrDefault());
+        limits.AddPolicy("enquiry-otp", ctx => System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
+            ClientKey(ctx),
+            _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(10), QueueLimit = 0 }));
+        limits.AddPolicy("enquiry-verify", ctx => System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
+            ClientKey(ctx),
+            _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(10), QueueLimit = 0 }));
+        limits.OnRejected = async (context, token) =>
+        {
+            context.HttpContext.Response.ContentType = "application/json";
+            await context.HttpContext.Response.WriteAsJsonAsync(new { error = "Too many requests. Please wait a moment and try again." }, token);
+        };
+    });
     builder.Services.AddEndpointsApiExplorer();
 
     // Health checks
@@ -130,6 +150,7 @@ try
         }
         await next();
     });
+    app.UseRateLimiter();
     app.MapControllers();
     app.MapHub<SchoolERP.API.Hubs.EnquiryHub>("/hubs/enquiries");
     app.MapHealthChecks("/health", new HealthCheckOptions

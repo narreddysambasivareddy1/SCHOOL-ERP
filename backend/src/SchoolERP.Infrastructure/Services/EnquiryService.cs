@@ -6,71 +6,106 @@ using SchoolERP.Application.Interfaces;
 using SchoolERP.Domain.Entities;
 using SchoolERP.Domain.Enums;
 using SchoolERP.Infrastructure.Data;
+using SchoolERP.Infrastructure.Notifications;
+using Microsoft.Extensions.Logging;
 
 namespace SchoolERP.Infrastructure.Services;
 
-public class EnquiryService(AppDbContext db, INotificationService notifications, IConfiguration config) : IEnquiryService
+public class EnquiryService(AppDbContext db, INotificationService notifications, IConfiguration config, ILogger<EnquiryService> log) : IEnquiryService
 {
-    public const int OtpWindowMinutes = 15;
-    public const int MaxOtpRequests = 3;
-    public const int OtpTtlMinutes = 5;
+    public const int OtpTtlMinutes = OtpPolicy.TtlMinutes;
 
     public async Task<EnquiryOtpRequestResult> RequestOtpAsync(string schoolCode, EnquiryOtpRequest request, string ipAddress, CancellationToken ct = default)
     {
-        var phone = NormalizePhone(request.Phone);
-        if (phone.Length is < 10 or > 15) throw new InvalidOperationException("Enter a valid mobile number.");
+        // Honeypot: real visitors never see or fill this field. Answer as if it worked so bots learn nothing.
+        if (!string.IsNullOrWhiteSpace(request.Hp))
+            return new EnquiryOtpRequestResult(Guid.NewGuid(), DateTime.UtcNow.AddMinutes(OtpPolicy.TtlMinutes), null);
+
+        var phone = PhoneNumber.Normalize(request.Phone)
+            ?? throw new InvalidOperationException("Enter a valid mobile number.");
         if (string.IsNullOrWhiteSpace(request.ParentName)) throw new InvalidOperationException("Parent name is required.");
         if (string.IsNullOrWhiteSpace(request.Message)) throw new InvalidOperationException("Message is required.");
         if (string.IsNullOrWhiteSpace(request.Email) || !IsValidEmail(request.Email))
             throw new InvalidOperationException("Enter a valid email address.");
 
         var school = await ResolveSchool(schoolCode, ct);
-        var since = DateTime.UtcNow.AddMinutes(-OtpWindowMinutes);
-        var recent = await db.EnquiryOtpChallenges.CountAsync(c =>
-            c.SchoolId == school.SchoolId && c.CreatedAt >= since &&
-            (c.Phone == phone || c.IpAddress == ipAddress), ct);
-        if (recent >= MaxOtpRequests)
-            throw new InvalidOperationException("Too many OTP requests. Try again after 15 minutes.");
+
+        // Per phone number and per IP address, plus a short pause between resends.
+        var now = DateTime.UtcNow;
+        var since = now.AddHours(-1);
+        var phoneTimes = await db.EnquiryOtpChallenges
+            .Where(c => c.SchoolId == school.SchoolId && c.Phone == phone && c.CreatedAt >= since)
+            .Select(c => c.CreatedAt).ToListAsync(ct);
+        var ipTimes = await db.EnquiryOtpChallenges
+            .Where(c => c.SchoolId == school.SchoolId && c.IpAddress == ipAddress && c.CreatedAt >= since)
+            .Select(c => c.CreatedAt).ToListAsync(ct);
+        var decision = OtpPolicy.Evaluate(phoneTimes, ipTimes, now);
+        if (!decision.Allowed)
+        {
+            var message = decision.Reason == OtpDenyReason.Cooldown
+                ? $"Please wait {decision.RetryAfterSeconds} seconds before asking for another code."
+                : "Too many verification codes requested. Please try again later.";
+            throw new OtpRateLimitException(message, decision.RetryAfterSeconds);
+        }
 
         var kind = ParseKind(request.Kind);
-        var otp = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
+        var otp = OtpCodes.Generate();
         var challenge = new EnquiryOtpChallenge
         {
             TenantId = school.TenantId,
             SchoolId = school.SchoolId,
             Phone = phone,
             IpAddress = ipAddress,
-            CodeHash = BCrypt.Net.BCrypt.HashPassword(otp),
-            ExpiresAt = DateTime.UtcNow.AddMinutes(OtpTtlMinutes),
+            CodeHash = OtpCodes.Hash(otp),
+            ExpiresAt = now.AddMinutes(OtpPolicy.TtlMinutes),
             PayloadJson = JsonSerializer.Serialize(new EnquiryPayload(
                 kind, request.ParentName, phone, request.Email, request.StudentName, request.GradeInterested, request.Message))
         };
         db.EnquiryOtpChallenges.Add(challenge);
         await db.SaveChangesAsync(ct);
 
-        await notifications.DispatchAsync(new NotificationDispatchRequest(
-            school.TenantId, school.SchoolId,
-            "Enquiry verification OTP",
-            $"Your Bright Future verification code is {otp}. It expires in {OtpTtlMinutes} minutes.",
-            [NotificationChannel.Sms, NotificationChannel.WhatsApp],
-            [new NotificationRecipient(phone, null, phone, request.ParentName)],
-            "enquiry.otp"), ct);
+        // Demo servers only: nothing is sent and the code is shown on the form, so a school demo works without
+        // WhatsApp or e-mail keys. Leave Notifications:DemoMode off on a live server.
+        if (string.Equals(config["Notifications:DemoMode"], "true", StringComparison.OrdinalIgnoreCase))
+        {
+            log.LogWarning("Enquiry OTP demo mode is ON: the code is returned to the browser instead of being sent.");
+            return new EnquiryOtpRequestResult(challenge.Id, challenge.ExpiresAt, otp, "demo");
+        }
 
-        return new EnquiryOtpRequestResult(challenge.Id, challenge.ExpiresAt, null);
+        // WhatsApp first; SMS and e-mail only if WhatsApp cannot deliver. The code is never logged or stored.
+        var sent = await notifications.SendAsync(new DirectSendRequest(
+            school.TenantId, school.SchoolId,
+            "Enquiry verification code",
+            $"Your verification code is {otp}. It expires in {OtpPolicy.TtlMinutes} minutes. Do not share it with anyone.",
+            "enquiry.otp",
+            [NotificationChannel.WhatsApp, NotificationChannel.Sms, NotificationChannel.Email],
+            phone, request.Email, request.ParentName,
+            WhatsAppTemplate: "otp", TemplateParameters: [otp],
+            SensitiveBody: true, StopAtFirstSuccess: true), ct);
+
+        if (!sent.Delivered)
+        {
+            challenge.ConsumedAt = now;
+            await db.SaveChangesAsync(ct);
+            throw new InvalidOperationException("We could not send the verification code right now. Please try again shortly.");
+        }
+
+        return new EnquiryOtpRequestResult(challenge.Id, challenge.ExpiresAt, null, sent.Channel?.ToString());
     }
 
     public async Task<EnquiryListItem> VerifyOtpAsync(EnquiryVerifyRequest request, string ipAddress, CancellationToken ct = default)
     {
         var challenge = await db.EnquiryOtpChallenges.FirstOrDefaultAsync(c => c.Id == request.ChallengeId, ct);
-        if (challenge is null || challenge.ConsumedAt is not null)
+        // Codes issued for a sales demo request belong to LeadService, never to a school enquiry.
+        if (challenge is null || challenge.ConsumedAt is not null || challenge.PayloadJson.Contains("\"isLead\":true"))
             throw new InvalidOperationException("OTP session not found. Request a new code.");
-        if (challenge.ExpiresAt < DateTime.UtcNow)
+        if (OtpCodes.IsExpired(challenge.ExpiresAt, DateTime.UtcNow))
             throw new InvalidOperationException("OTP expired. Request a new code.");
-        if (challenge.VerifyAttempts >= 5)
+        if (OtpCodes.AttemptsExhausted(challenge.VerifyAttempts))
             throw new InvalidOperationException("Too many incorrect attempts. Request a new code.");
 
         challenge.VerifyAttempts++;
-        if (!BCrypt.Net.BCrypt.Verify((request.Otp ?? "").Trim(), challenge.CodeHash))
+        if (!OtpCodes.Verify(request.Otp, challenge.CodeHash))
         {
             await db.SaveChangesAsync(ct);
             throw new InvalidOperationException("Incorrect OTP.");
@@ -191,14 +226,50 @@ public class EnquiryService(AppDbContext db, INotificationService notifications,
             })
             .ToListAsync(ct);
         var desk = staff.Where(u => u.roles.Any(r => r is "FrontOffice" or "SchoolAdmin" or "AdmissionOfficer")).ToList();
-        var recipients = desk.Select(u => new NotificationRecipient(u.Id.ToString(), u.Email, config["Integrations:FrontOfficeDeskPhone"] ?? "+910000000000", $"{u.FirstName} {u.LastName}")).ToList();
-        if (recipients.Count == 0) return;
-        await notifications.DispatchAsync(new NotificationDispatchRequest(
-            enquiry.TenantId, enquiry.SchoolId,
-            $"New {enquiry.Kind} enquiry",
-            $"{enquiry.ParentName} ({enquiry.Phone}) — {enquiry.Message}",
-            [NotificationChannel.Email, NotificationChannel.WhatsApp, NotificationChannel.WebPush, NotificationChannel.InApp],
-            recipients, "enquiry.verified"), ct);
+        var recipients = desk.Select(u => new NotificationRecipient(u.Id.ToString(), u.Email, null, $"{u.FirstName} {u.LastName}")).ToList();
+        if (recipients.Count > 0)
+        {
+            await notifications.DispatchAsync(new NotificationDispatchRequest(
+                enquiry.TenantId, enquiry.SchoolId,
+                $"New {enquiry.Kind} enquiry",
+                $"{enquiry.ParentName} ({enquiry.Phone}) — {enquiry.Message}",
+                [NotificationChannel.WebPush, NotificationChannel.InApp],
+                recipients, "enquiry.verified"), ct);
+        }
+
+        await NotifyOwnerAsync(enquiry, ct);
+    }
+
+    /// <summary>
+    /// Sends the verified enquiry to the owner / authorised person on WhatsApp and e-mail.
+    /// Numbers come from settings (Notifications__OwnerPhone, Notifications__OwnerEmail), so they can be changed
+    /// after going live without code changes. A delivery problem never stops the enquiry from being saved.
+    /// </summary>
+    private async Task NotifyOwnerAsync(Enquiry enquiry, CancellationToken ct)
+    {
+        var ownerPhone = PhoneNumber.Normalize(config["Notifications:OwnerPhone"]);
+        var ownerEmail = config["Notifications:OwnerEmail"];
+        if (ownerPhone is null && string.IsNullOrWhiteSpace(ownerEmail)) return;
+
+        var text = $"New verified {enquiry.Kind} enquiry\n"
+                   + $"Parent: {enquiry.ParentName}\nPhone: {enquiry.Phone}\nEmail: {enquiry.Email}\n"
+                   + (string.IsNullOrWhiteSpace(enquiry.StudentName) ? "" : $"Student: {enquiry.StudentName}\n")
+                   + (string.IsNullOrWhiteSpace(enquiry.GradeInterested) ? "" : $"Class: {enquiry.GradeInterested}\n")
+                   + $"Message: {enquiry.Message}";
+        try
+        {
+            await notifications.SendAsync(new DirectSendRequest(
+                enquiry.TenantId, enquiry.SchoolId,
+                $"New {enquiry.Kind} enquiry from {enquiry.ParentName}", text, "enquiry.owner",
+                [NotificationChannel.WhatsApp, NotificationChannel.Email],
+                ownerPhone, ownerEmail, "Owner",
+                WhatsAppTemplate: "enquiry_alert",
+                TemplateParameters: [enquiry.ParentName, enquiry.Phone, enquiry.Kind.ToString()]), ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            log.LogWarning("Owner notification failed: {Error}", ex.GetType().Name);
+        }
     }
 
     private async Task<Enquiry> Require(Guid schoolId, Guid tenantId, Guid enquiryId, CancellationToken ct) =>
@@ -235,9 +306,6 @@ public class EnquiryService(AppDbContext db, INotificationService notifications,
             return EnquiryKind.General;
         return EnquiryKind.Admission;
     }
-
-    private static string NormalizePhone(string? phone) =>
-        new string((phone ?? "").Where(char.IsDigit).ToArray());
 
     private static bool IsValidEmail(string email)
     {

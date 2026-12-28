@@ -39,6 +39,33 @@ services:
       Maintenance__AllowReset: ${ALLOW_DATA_RESET:-false}
       Maintenance__BackupDir: /app/backups
       SEED_SAMPLE_SCHOOL: ${SEED_SAMPLE_SCHOOL:-false}
+      # OTP and notification channels. Nothing is really sent unless NOTIFICATIONS_REAL_SEND=true.
+      Notifications__DemoMode: ${NOTIFICATIONS_DEMO_MODE:-false}
+      Notifications__RealSend: ${NOTIFICATIONS_REAL_SEND:-false}
+      Notifications__OwnerPhone: ${NOTIFICATIONS_OWNER_PHONE:-}
+      Notifications__OwnerEmail: ${NOTIFICATIONS_OWNER_EMAIL:-}
+      # E-mail. Defaults to the Mailpit test inbox below (http://localhost:8025). Set real SMTP values for live.
+      Notifications__Email__Host: ${NOTIFICATIONS_EMAIL_HOST:-mailpit}
+      Notifications__Email__Port: ${NOTIFICATIONS_EMAIL_PORT:-1025}
+      Notifications__Email__Security: ${NOTIFICATIONS_EMAIL_SECURITY:-None}
+      Notifications__Email__Username: ${NOTIFICATIONS_EMAIL_USERNAME:-}
+      Notifications__Email__Password: ${NOTIFICATIONS_EMAIL_PASSWORD:-}
+      Notifications__Email__FromAddress: ${NOTIFICATIONS_EMAIL_FROM:-noreply@school.local}
+      Notifications__Email__FromName: ${NOTIFICATIONS_EMAIL_FROM_NAME:-School ERP}
+      # WhatsApp (Meta Cloud API). Keep the token only in .env.
+      Notifications__WhatsApp__AccessToken: ${WHATSAPP_ACCESS_TOKEN:-}
+      Notifications__WhatsApp__PhoneNumberId: ${WHATSAPP_PHONE_NUMBER_ID:-}
+      Notifications__WhatsApp__ApiVersion: ${WHATSAPP_API_VERSION:-v21.0}
+      Notifications__WhatsApp__UseTemplates: ${WHATSAPP_USE_TEMPLATES:-false}
+      Notifications__WhatsApp__TemplateLanguage: ${WHATSAPP_TEMPLATE_LANGUAGE:-en_US}
+      Notifications__WhatsApp__OtpButton: ${WHATSAPP_OTP_BUTTON:-false}
+      Notifications__WhatsApp__Templates__otp: ${WHATSAPP_TEMPLATE_OTP:-}
+      Notifications__WhatsApp__Templates__enquiry_alert: ${WHATSAPP_TEMPLATE_ENQUIRY_ALERT:-}
+      # SMS. "smsgate" = Android SMS Gateway app (testing). "msg91" = placeholder for a DLT-registered provider.
+      Notifications__Sms__Provider: ${SMS_PROVIDER:-smsgate}
+      Notifications__Sms__BaseUrl: ${SMS_GATEWAY_URL:-}
+      Notifications__Sms__Username: ${SMS_GATEWAY_USERNAME:-}
+      Notifications__Sms__Password: ${SMS_GATEWAY_PASSWORD:-}
     volumes:
       # Persistent storage for diary scans and registration documents.
       # Files survive container restarts and recreations.
@@ -54,6 +81,15 @@ services:
     expose:
       - "8080"
 
+  # Local test inbox for e-mail. Open http://localhost:8025 to read what the API "sent". Nothing leaves your machine.
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
+    networks:
+      - internal
+
   school-website:
     build:
       context: ./school-website
@@ -66,13 +102,29 @@ services:
     networks:
       - external
 
+  # EduCampus sales site: the public marketing page and the "Book a demo" form. It is a separate, tiny project
+  # (no ERP code inside) and can be hosted on its own domain. It may call only /api/public/sales/ on the API.
+  # Edit sales-site/public/config.js (the ERP address and contact details); no rebuild is needed for that file.
+  sales-site:
+    build:
+      context: ./sales-site
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "${SALES_SITE_PORT:-8300}:80"
+    volumes:
+      - ./sales-site/public/config.js:/usr/share/nginx/html/config.js:ro
+    networks:
+      - internal
+
+  # The ERP application itself (sign-in, dashboards, platform console). Port 8380 is the normal way in.
   frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile
     restart: unless-stopped
     ports:
-      - "${FRONTEND_PORT:-8300}:80"
+      - "${FRONTEND_PORT:-8310}:80"
     networks:
       - internal
 

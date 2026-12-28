@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.SignalR;
 using SchoolERP.API.Authorization;
 using SchoolERP.API.Hubs;
@@ -13,6 +14,7 @@ namespace SchoolERP.API.Controllers;
 public class PublicEnquiriesController(IEnquiryService enquiries, IHubContext<EnquiryHub> hub) : ControllerBase
 {
     [HttpPost("otp")]
+    [EnableRateLimiting("enquiry-otp")]
     public async Task<IActionResult> RequestOtp(string schoolCode, [FromBody] EnquiryOtpRequest body, CancellationToken ct)
     {
         try
@@ -22,8 +24,17 @@ public class PublicEnquiriesController(IEnquiryService enquiries, IHubContext<En
             {
                 result.ChallengeId,
                 result.ExpiresAt,
-                message = "Verification code sent."
+                result.Channel,
+                sandboxOtp = result.SandboxOtp,
+                message = result.Channel is null ? "Verification code sent."
+                    : result.Channel == "demo" ? "Demo mode: nothing was sent. Your code is shown below."
+                    : $"Verification code sent by {DescribeChannel(result.Channel)}."
             });
+        }
+        catch (OtpRateLimitException ex)
+        {
+            Response.Headers.RetryAfter = ex.RetryAfterSeconds.ToString();
+            return StatusCode(StatusCodes.Status429TooManyRequests, new { error = ex.Message, retryAfterSeconds = ex.RetryAfterSeconds });
         }
         catch (InvalidOperationException ex)
         {
@@ -32,6 +43,7 @@ public class PublicEnquiriesController(IEnquiryService enquiries, IHubContext<En
     }
 
     [HttpPost("otp/verify")]
+    [EnableRateLimiting("enquiry-verify")]
     public async Task<IActionResult> Verify(string schoolCode, [FromBody] EnquiryVerifyRequest body, CancellationToken ct)
     {
         try
@@ -45,6 +57,14 @@ public class PublicEnquiriesController(IEnquiryService enquiries, IHubContext<En
             return BadRequest(new { error = ex.Message });
         }
     }
+
+    private static string DescribeChannel(string channel) => channel switch
+    {
+        "WhatsApp" => "WhatsApp",
+        "Sms" => "SMS",
+        "Email" => "email",
+        _ => channel
+    };
 
     private string ClientIp()
     {

@@ -53,9 +53,41 @@ public record NotificationDispatchRequest(
     IReadOnlyList<NotificationRecipient> Recipients,
     string TemplateKey);
 
+/// <summary>
+/// One message to one person (phone and/or e-mail), sent for real through the configured channels.
+/// </summary>
+/// <param name="Channels">Channels to try, in order.</param>
+/// <param name="WhatsAppTemplate">Logical template key (for example "otp") mapped to an approved template in configuration.</param>
+/// <param name="TemplateParameters">Values for the template placeholders.</param>
+/// <param name="SensitiveBody">True for one-time codes: the log row then stores "[hidden]" instead of the text.</param>
+/// <param name="StopAtFirstSuccess">True for fallback behaviour (WhatsApp, then SMS, then e-mail).</param>
+public record DirectSendRequest(
+    Guid TenantId,
+    Guid SchoolId,
+    string Title,
+    string Text,
+    string TemplateKey,
+    IReadOnlyList<NotificationChannel> Channels,
+    string? Phone,
+    string? Email,
+    string? RecipientName = null,
+    string? WhatsAppTemplate = null,
+    IReadOnlyList<string>? TemplateParameters = null,
+    bool SensitiveBody = false,
+    bool StopAtFirstSuccess = false);
+
+public record DirectSendResult(bool Delivered, NotificationChannel? Channel, string? Error);
+
 public interface INotificationService
 {
     Task<int> DispatchAsync(NotificationDispatchRequest request, CancellationToken ct = default);
+
+    /// <summary>
+    /// Really sends a message through the channel layer (WhatsApp, SMS, e-mail) and records every attempt
+    /// in the notification log with the recipient masked. Nothing leaves the system unless
+    /// <c>Notifications:RealSend</c> is true.
+    /// </summary>
+    Task<DirectSendResult> SendAsync(DirectSendRequest request, CancellationToken ct = default);
 }
 
 public record EmailDeliveryRequest(string To, string Subject, string HtmlBody, string TextBody);
@@ -73,9 +105,10 @@ public record EnquiryOtpRequest(
     string? Email,
     string? StudentName,
     string? GradeInterested,
-    string Message);
+    string Message,
+    string? Hp = null);
 
-public record EnquiryOtpRequestResult(Guid ChallengeId, DateTime ExpiresAt, string? SandboxOtp);
+public record EnquiryOtpRequestResult(Guid ChallengeId, DateTime ExpiresAt, string? SandboxOtp, string? Channel = null);
 public record EnquiryVerifyRequest(Guid ChallengeId, string Otp);
 
 public record EnquiryListItem(

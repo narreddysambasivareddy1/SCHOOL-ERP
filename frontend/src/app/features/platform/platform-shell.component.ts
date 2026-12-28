@@ -72,6 +72,7 @@ export class PlatformShellComponent {
   navOpen = signal(false);
   nav = [
     { label: 'Dashboard', icon: 'pi pi-th-large', route: '/platform/dashboard' },
+    { label: 'Leads', icon: 'pi pi-megaphone', route: '/platform/leads' },
     { label: 'Organizations', icon: 'pi pi-building', route: '/platform/organizations' },
     { label: 'Campuses', icon: 'pi pi-map-marker', route: '/platform/campuses' },
     { label: 'Administrators', icon: 'pi pi-users', route: '/platform/administrators' },
