@@ -13,7 +13,11 @@ const RESEND_SECONDS = 30;
   template: `
     <form class="box" (ngSubmit)="step() === 1 ? request() : verify()" novalidate>
       <h3>{{ title }}</h3>
-      <p class="text-muted">We verify your mobile number with a 6-digit code first. Unverified submissions are not saved.</p>
+      @if (mode === 'demo') {
+        <p class="text-muted">Tell us about your school. We verify your mobile number with a 6-digit code, then our team contacts you to arrange the demo.</p>
+      } @else {
+        <p class="text-muted">We verify your mobile number with a 6-digit code first. Unverified submissions are not saved.</p>
+      }
 
       @if (error()) { <div class="alert" role="alert">{{ error() }}</div> }
       @if (ok()) { <div class="ok" role="status"><i class="pi pi-check-circle" aria-hidden="true"></i> {{ ok() }}</div> }
@@ -26,24 +30,40 @@ const RESEND_SECONDS = 30;
       <!-- CAPTCHA placeholder: to add one later, render the widget here and send its token with the request. -->
 
       @if (step() === 1) {
-        <label for="enq-kind">Enquiry type</label>
-        <select id="enq-kind" [(ngModel)]="kind" name="kind">
-          <option>Admission</option><option>Fees</option><option>General</option>
-        </select>
-        <label for="enq-parent">Parent name</label>
-        <input id="enq-parent" [(ngModel)]="parentName" name="parentName" required autocomplete="name" />
-        <label for="enq-phone">Mobile number (WhatsApp preferred)</label>
-        <input id="enq-phone" [(ngModel)]="phone" name="phone" required type="tel" inputmode="tel" autocomplete="tel"
-          placeholder="10-digit mobile, e.g. 98765 43210" />
-        <label for="enq-email">Email</label>
-        <input id="enq-email" [(ngModel)]="email" name="email" type="email" required autocomplete="email" placeholder="name@example.com" />
-        <label for="enq-grade">Student / grade</label>
-        <input id="enq-grade" [(ngModel)]="grade" name="grade" placeholder="e.g. Grade 5" />
-        <label for="enq-message">Message</label>
-        <textarea id="enq-message" [(ngModel)]="message" name="message" rows="3" required></textarea>
+        @if (mode === 'demo') {
+          <label for="enq-parent">Your name</label>
+          <input id="enq-parent" [(ngModel)]="parentName" name="parentName" required autocomplete="name" />
+          <label for="enq-school">School name</label>
+          <input id="enq-school" [(ngModel)]="schoolName" name="schoolName" required autocomplete="organization" />
+          <label for="enq-phone">Mobile number (WhatsApp preferred)</label>
+          <input id="enq-phone" [(ngModel)]="phone" name="phone" required type="tel" inputmode="tel" autocomplete="tel"
+            placeholder="10-digit mobile, e.g. 98765 43210" />
+          <label for="enq-email">Work email</label>
+          <input id="enq-email" [(ngModel)]="email" name="email" type="email" required autocomplete="email" placeholder="name@school.com" />
+          <label for="enq-count">Approximate number of students (optional)</label>
+          <input id="enq-count" [(ngModel)]="studentCount" name="studentCount" inputmode="numeric" placeholder="e.g. 800" />
+          <label for="enq-message">Anything you would like to see in the demo? (optional)</label>
+          <textarea id="enq-message" [(ngModel)]="message" name="message" rows="3"></textarea>
+        } @else {
+          <label for="enq-kind">Enquiry type</label>
+          <select id="enq-kind" [(ngModel)]="kind" name="kind">
+            <option>Admission</option><option>Fees</option><option>General</option>
+          </select>
+          <label for="enq-parent">Parent name</label>
+          <input id="enq-parent" [(ngModel)]="parentName" name="parentName" required autocomplete="name" />
+          <label for="enq-phone">Mobile number (WhatsApp preferred)</label>
+          <input id="enq-phone" [(ngModel)]="phone" name="phone" required type="tel" inputmode="tel" autocomplete="tel"
+            placeholder="10-digit mobile, e.g. 98765 43210" />
+          <label for="enq-email">Email</label>
+          <input id="enq-email" [(ngModel)]="email" name="email" type="email" required autocomplete="email" placeholder="name@example.com" />
+          <label for="enq-grade">Student / grade</label>
+          <input id="enq-grade" [(ngModel)]="grade" name="grade" placeholder="e.g. Grade 5" />
+          <label for="enq-message">Message</label>
+          <textarea id="enq-message" [(ngModel)]="message" name="message" rows="3" required></textarea>
+        }
         <label class="consent">
           <input type="checkbox" [(ngModel)]="consent" name="consent" />
-          <span>I agree to be contacted about this enquiry by phone, WhatsApp, SMS or email.</span>
+          <span>I agree to be contacted about this {{ mode === 'demo' ? 'demo request' : 'enquiry' }} by phone, WhatsApp, SMS or email.</span>
         </label>
         <button type="submit" class="primary" [disabled]="busy()">{{ busy() ? 'Sending code…' : 'Send verification code' }}</button>
       } @else {
@@ -87,6 +107,10 @@ const RESEND_SECONDS = 30;
 export class PublicEnquiryComponent implements OnDestroy {
   @Input() schoolCode = 'bright-future';
   @Input() title = 'Admission / fee enquiry';
+  /** 'demo' turns the form into a school demo request for the sales site. */
+  @Input() mode: 'enquiry' | 'demo' = 'enquiry';
+  schoolName = '';
+  studentCount = '';
   kind = 'Admission';
   parentName = '';
   phone = '';
@@ -114,7 +138,12 @@ export class PublicEnquiryComponent implements OnDestroy {
   request(isResend = false) {
     this.error.set(null);
     this.ok.set(null);
-    if (!this.parentName.trim() || !this.message.trim()) {
+    if (this.mode === 'demo') {
+      if (!this.parentName.trim() || !this.schoolName.trim()) {
+        this.error.set('Please fill in your name and your school name.');
+        return;
+      }
+    } else if (!this.parentName.trim() || !this.message.trim()) {
       this.error.set('Please fill in your name and message.');
       return;
     }
@@ -132,8 +161,8 @@ export class PublicEnquiryComponent implements OnDestroy {
     }
     this.busy.set(true);
     this.api.requestEnquiryOtp(this.schoolCode, {
-      kind: this.kind, parentName: this.parentName.trim(), phone: this.phone.trim(), email: this.email.trim(),
-      studentName: null, gradeInterested: this.grade, message: this.message, hp: this.hp
+      kind: this.mode === 'demo' ? 'General' : this.kind, parentName: this.parentName.trim(), phone: this.phone.trim(), email: this.email.trim(),
+      studentName: null, gradeInterested: this.mode === 'demo' ? '' : this.grade, message: this.payloadMessage(), hp: this.hp
     }).subscribe({
       next: r => {
         this.challengeId = r.challengeId;
@@ -162,8 +191,11 @@ export class PublicEnquiryComponent implements OnDestroy {
     this.error.set(null);
     this.api.verifyEnquiryOtp(this.schoolCode, { challengeId: this.challengeId, otp: this.otp }).subscribe({
       next: r => {
+        const demo = this.mode === 'demo';
         this.resetForm();
-        this.ok.set(r.message || 'Thank you. Your number is verified and your enquiry has been received.');
+        this.ok.set(demo
+          ? 'Thank you. Your demo request is received and your number is verified. Our team will contact you shortly.'
+          : (r.message || 'Thank you. Your number is verified and your enquiry has been received.'));
         this.busy.set(false);
       },
       error: e => {
@@ -201,6 +233,15 @@ export class PublicEnquiryComponent implements OnDestroy {
     if (this.timer) { clearInterval(this.timer); this.timer = null; }
   }
 
+  /** A demo request is stored as a General enquiry whose message carries the school details. */
+  private payloadMessage(): string {
+    if (this.mode !== 'demo') return this.message;
+    const parts = ['[Demo request]', `School: ${this.schoolName.trim()}`];
+    if (this.studentCount.trim()) parts.push(`Students: ${this.studentCount.trim()}`);
+    if (this.message.trim()) parts.push(`Notes: ${this.message.trim()}`);
+    return parts.join(' | ');
+  }
+
   private resetForm() {
     this.stopTimer();
     this.resendIn.set(0);
@@ -210,6 +251,8 @@ export class PublicEnquiryComponent implements OnDestroy {
     this.email = '';
     this.grade = '';
     this.message = '';
+    this.schoolName = '';
+    this.studentCount = '';
     this.otp = '';
     this.hp = '';
     this.consent = false;

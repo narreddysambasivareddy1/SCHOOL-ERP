@@ -196,7 +196,7 @@ import { ApiService } from '../../core/services/api.service';
           </div>
         </div>
         <div class="cta-box">
-          <app-public-enquiry schoolCode="bright-future" title="Admission, fees or general enquiry" />
+          <app-public-enquiry mode="demo" schoolCode="bright-future" title="Book a live demo" />
         </div>
       </div>
     </section>
