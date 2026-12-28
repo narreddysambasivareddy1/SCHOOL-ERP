@@ -1,7 +1,9 @@
 (function () {
   "use strict";
   var cfg = window.SALES_CONFIG || {};
-  var API = "/api/public/sales/demo-requests";
+  // Empty apiBase = same address as this page (the Docker setup proxies /api). On a server where the ERP has its own
+  // address, config.js sets apiBase to it.
+  var API = String(cfg.apiBase || "").replace(/\/+$/, "") + "/api/public/sales/demo-requests";
   var $ = function (s) { return document.querySelector(s); };
 
   // Sign-in links point at the ERP.

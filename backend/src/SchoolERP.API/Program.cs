@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.FileProviders;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using Serilog;
@@ -136,6 +137,16 @@ try
 
     app.UseSerilogRequestLogging();
     app.UseStaticFiles();
+
+    // Optional: serve the built Angular app from this process (Windows server without Docker/nginx).
+    // Off unless Hosting:WebRoot points at an existing folder, so Docker and development are unchanged.
+    var webRoot = builder.Configuration["Hosting:WebRoot"];
+    IFileProvider? spaFiles = !string.IsNullOrWhiteSpace(webRoot) && Directory.Exists(webRoot) ? new PhysicalFileProvider(webRoot) : null;
+    if (spaFiles is not null)
+    {
+        app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = spaFiles });
+        app.UseStaticFiles(new StaticFileOptions { FileProvider = spaFiles });
+    }
     app.UseCors("Frontend");
     app.UseAuthentication();
     app.UseAuthorization();
@@ -153,6 +164,24 @@ try
     app.UseRateLimiter();
     app.MapControllers();
     app.MapHub<SchoolERP.API.Hubs.EnquiryHub>("/hubs/enquiries");
+
+    if (spaFiles is not null)
+    {
+        // Any other address belongs to the Angular router. API and hub paths that matched nothing stay 404.
+        app.MapFallback(async ctx =>
+        {
+            var path = ctx.Request.Path;
+            var index = spaFiles.GetFileInfo("index.html");
+            if (path.StartsWithSegments("/api") || path.StartsWithSegments("/hubs") || !index.Exists)
+            {
+                ctx.Response.StatusCode = StatusCodes.Status404NotFound;
+                return;
+            }
+            ctx.Response.Headers.CacheControl = "no-cache";
+            ctx.Response.ContentType = "text/html; charset=utf-8";
+            await ctx.Response.SendFileAsync(index);
+        });
+    }
     app.MapHealthChecks("/health", new HealthCheckOptions
     {
         ResponseWriter = async (ctx, report) =>
